@@ -26,3 +26,16 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+!.env.example
+
+# Tooling caches and reports
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Local data (the SQLite exploration ledger)
+data/

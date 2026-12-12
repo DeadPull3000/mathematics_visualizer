@@ -2,17 +2,20 @@
 Test fixtures and configuration for pytest.
 """
 
-import sys
-from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-# Ensure backend root is on sys.path
-backend_root = Path(__file__).resolve().parent.parent
-if str(backend_root) not in sys.path:
-    sys.path.insert(0, str(backend_root))
+from mde.app import app
+from mde.config import settings
 
-from app import app
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_data_dir(tmp_path_factory):
+    """Keep the exploration ledger written by tests out of the developer's real data directory."""
+    original = settings.data_dir
+    settings.data_dir = tmp_path_factory.mktemp("data")
+    yield settings.data_dir
+    settings.data_dir = original
 
 
 @pytest.fixture(scope="session")

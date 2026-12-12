@@ -8,14 +8,14 @@ Tests:
 - REST API endpoints /api/frontiers/*
 """
 
-import pytest
 import networkx as nx
+import pytest
 from fastapi.testclient import TestClient
 
-from app import create_app
-from services.ihara import compute_ihara_zeta
-from services.ricci import compute_ollivier_ricci
-from services.tropical import analyze_tropical_curve
+from mde.app import create_app
+from mde.services.ihara import compute_ihara_zeta
+from mde.services.ricci import compute_ollivier_ricci
+from mde.services.tropical import analyze_tropical_curve
 
 
 @pytest.fixture

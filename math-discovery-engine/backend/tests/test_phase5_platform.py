@@ -3,8 +3,8 @@ Tests for Phase 5: Platform Features, Domain Registry, and Session Persistence
 ==============================================================================
 """
 
-import storage
-from domains.registry import DomainManifest, DomainRegistry
+from mde import storage
+from mde.domains.registry import DomainManifest, DomainRegistry
 
 
 def test_domain_registry():

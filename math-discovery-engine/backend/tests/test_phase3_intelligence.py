@@ -6,10 +6,11 @@ outlier anomaly detection, mathematical narrator, and GNN playground.
 """
 
 import networkx as nx
-from services.classifier import classify_graph
-from oracle import discover_all_laws, discover_polynomial_laws, detect_anomalies
-from services.narrator import generate_narrative
-from ml_engine import compute_gnn_comparison
+
+from mde.services.classifier import classify_graph
+from mde.services.gnn import compute_gnn_comparison
+from mde.services.narrator import generate_narrative
+from mde.services.oracle import discover_all_laws
 
 
 def test_graph_classifier():
@@ -37,7 +38,7 @@ def test_graph_classifier():
 
 def test_oracle_polynomial_and_anomalies():
     # Synthetic batch of random graphs
-    from batch import generate_batch_data
+    from mde.services.batch import generate_batch_data
     batch = generate_batch_data(25)
     res = discover_all_laws(batch)
 

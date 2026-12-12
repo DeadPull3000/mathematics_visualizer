@@ -6,8 +6,9 @@ and deterministic key hashing.
 """
 
 import time
-from cache import LRUTTLCache, generate_cache_key
-from batch import generate_single_sample, generate_batch_data
+
+from mde.cache import LRUTTLCache, generate_cache_key
+from mde.services.batch import generate_single_sample
 
 
 def test_lru_ttl_cache_basic():

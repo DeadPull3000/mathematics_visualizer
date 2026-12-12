@@ -9,22 +9,21 @@ from __future__ import annotations
 
 import inspect
 import time
-from pathlib import Path
 
 import networkx as nx
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import app
-from complexity import parse_boolean_circuit
-from expressions import ExpressionError, evaluate, parse_expression, polynomial_degree, to_sympy
-from knot_theory import compute_alexander_polynomial
-from ml_engine import compute_gnn_comparison
-from parsers import parse_formula
-from services.classifier import classify_graph
-from topology import compute_simplicial_homology, compute_structural_saliency
-from wl_test import compute_wl_test, exact_isomorphism
+from mde.app import app
+from mde.expressions import ExpressionError, evaluate, parse_expression, polynomial_degree, to_sympy
+from mde.parsers import parse_formula
+from mde.services.circuits import parse_boolean_circuit
+from mde.services.classifier import classify_graph
+from mde.services.gnn import compute_gnn_comparison
+from mde.services.graph_invariants import compute_simplicial_homology, compute_structural_saliency
+from mde.services.knots import compute_alexander_polynomial
+from mde.services.wl import compute_wl_test, exact_isomorphism
 
 # --------------------------------------------------------------------------------------------
 # 0.1  No user formula reaches eval (was: RCE via sympy.sympify)
@@ -226,7 +225,7 @@ def test_girth_is_exact_not_cycle_basis_minimum():
 
 
 def test_ricci_lp_failure_raises(monkeypatch):
-    import services.ricci as ricci
+    import mde.services.ricci as ricci
 
     class Failed:
         success = False
@@ -349,11 +348,11 @@ def test_no_async_route_handlers_except_streaming():
 # --------------------------------------------------------------------------------------------
 
 def test_internal_errors_do_not_leak_details(monkeypatch):
-    import routes.topology
+    import mde.routes.topology
 
     def explode(_graph):
         raise RuntimeError(r"secret internal detail C:\srv\engine\topology.py")
-    monkeypatch.setattr(routes.topology, "compute_full_topology", explode)
+    monkeypatch.setattr(mde.routes.topology, "compute_full_topology", explode)
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.post("/api/process-object", json={"input_type": "formula", "raw_data": "C_5"})
     assert response.status_code == 500
