@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend · lint, types, tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine/backend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.1"
+          enable-cache: true
+          cache-dependency-glob: math-discovery-engine/backend/uv.lock
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Ruff
+        run: uv run ruff check --output-format=github
+
+      - name: Mypy
+        run: uv run mypy
+
+      - name: Pytest with coverage (minimum in pyproject.toml)
+        run: uv run pytest --cov --cov-report=term
+
+  frontend:
+    name: Frontend · types, lint, audit, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine/frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: math-discovery-engine/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: math-discovery-engine/frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    name: Docker · build and smoke test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start the stack and wait for the backend health check
+        run: docker compose up --detach --wait --wait-timeout 180
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --show-error http://localhost:8000/health
+          curl --fail --silent --show-error --output /dev/null http://localhost:3000/
+          curl --fail --silent --show-error -X POST http://localhost:8000/api/process-object \
+            -H 'Content-Type: application/json' \
+            -d '{"input_type": "formula", "raw_data": "C_5"}' --output /dev/null
+
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
