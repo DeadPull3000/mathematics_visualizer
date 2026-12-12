@@ -2,7 +2,7 @@
 
 **Audited:** 2026-12-12 · commit `c67616f` (main) · ~5.9k LOC Python, ~11.7k LOC TypeScript
 
-**Status:** Phase 0 is implemented on branch `fix/phase-0-security-correctness`. See [Phase 0](#phase-0-stop-the-bleeding--3-days--do-this-first) for what changed and what implementation turned up beyond this audit.
+**Status:** Phase 0 is implemented on branch `fix/phase-0-security-correctness`, and Phase 1 on `feat/phase-1-foundation`, which builds on it. Each phase section ends with an outcome note: what changed, and what the implementation turned up beyond this audit.
 
 **Verdict:** The feature set is unusually ambitious and broad, but the foundations under it will not hold. Three defects make the tool give wrong mathematical answers. One is a remote code execution hole. And the way requests are executed means a single 4-character input can freeze the server. None of these are hard to fix. The plan below orders the work so that correctness comes back first and new features come afterwards.
 
@@ -521,6 +521,46 @@ All nine tasks are done. Four of them differ from the plan above:
 
 **Phase complete when:** builds are reproducible, CI passes and is required for merging, and the app can be deployed somewhere other than a laptop.
 
+#### Phase 1 outcome (implemented)
+
+- **1.1 Package:**
+  - The backend is now the installable package `mde`, using a `src/` layout, `pyproject.toml` and hatchling.
+  - The eight flat modules replaced their re-export stubs in `services/`. `ml_engine.py` became `services/gnn.py`, and `topology.py` became `services/graph_invariants.py`.
+  - Package `__init__` files no longer re-export anything, so every name has a single import path. All imports are absolute, and ruff now rejects relative imports.
+  - Tests import the installed package instead of changing `sys.path`.
+- **1.2 Settings:**
+  - Every setting comes from `MDE_*` environment variables or `.env`, through `pydantic-settings`. An invalid value stops the server at startup.
+  - CORS origins are configurable. Credentialed CORS is off, because the API uses no cookies.
+  - The SQLite file lives in `MDE_DATA_DIR` and is created on first use rather than at import.
+  - Tests now use a temporary directory; before, they wrote into the developer's real database. Connections are closed after each transaction, which pulls part of 6.3 forward.
+  - There are three `.env.example` files, one for each thing that reads them: backend, frontend and compose.
+- **1.3 Dependencies:**
+  - `uv.lock` pins 73 packages for every platform, with hashes. The first lock reproduces the environment the tests had passed in, exactly.
+  - Development tools sit in a separate dependency group.
+  - `gudhi` and `numexpr` are removed, since nothing imports them any more.
+  - Linux gets the CPU-only PyTorch wheels; the default wheels would add several GB of CUDA libraries.
+  - Python 3.13 is used everywhere.
+- **1.4 CI:** `.github/workflows/ci.yml` has three jobs.
+  - **Backend:** ruff, mypy, and pytest with a coverage floor of 80% (currently 82%).
+  - **Frontend:** typecheck, lint, `npm audit --omit=dev --audit-level=high`, and build.
+  - **Docker:** builds both images, starts them, waits for their health checks, then runs a smoke test.
+  - Mypy runs with `check_untyped_defs`. Its 28 findings were fixed without changing behaviour.
+  - Ruff made 216 automatic fixes. `zip` calls that pair nodes with per-node vectors now use `strict=True`.
+  - **Not done:** branch protection, which needs a repository admin. Python dependency auditing (`pip-audit`) is not in CI yet.
+- **1.5 Lint:** ESLint went from 10 errors and 10 warnings to none.
+  - Three effects that set state synchronously were rewritten as React recommends.
+  - The props mutation in `ResultView` is now local state. As a side effect, the GNN playground's saliency appears on the graph straight away, instead of on the next unrelated re-render.
+- **1.6 Docker:**
+  - Both images run as non-root users and have health checks. The backend's `.dockerignore` is an allowlist.
+  - The frontend uses standalone output, giving a 333 MB image. `NEXT_PUBLIC_API_URL` is a build argument, and I checked that it ends up in the bundle.
+  - Compose no longer mounts the source over the image or uses the obsolete `version:` key, and it keeps data in a named volume.
+  - The backend image installs the locked dependencies with uv and no longer needs a compiler. It is 1.94 GB, of which PyTorch is 750 MB.
+  - I ran the CI build, start-up and smoke-test sequence locally and it passed.
+- **1.7 Licence and READMEs:**
+  - `LICENSE` is MIT, with the copyright holder named in the README.
+  - There is now one README, at the repository root. The app-level README is deleted, and the frontend's boilerplate README just points to the root one.
+  - The stale branches' remote copies are already deleted. The local copies remain until the owner decides what to do with them.
+
 ---
 
 ### Phase 2: Extract `mathcore` · ~1.5 weeks
@@ -590,7 +630,7 @@ This phase gives the most return for the effort. It is what turns nine special c
 |---|---|
 | 6.1 | Show provenance in the UI: exact vs numerical badges, error bounds, and the algorithm and cost for every invariant |
 | 6.2 | Seed and record the random state for TDA and batch sampling, so a saved exploration replays exactly |
-| 6.3 | Rewrite persistence:<br>• full UUIDs<br>• WAL mode<br>• close connections properly<br>• indexes<br>• migrations with Alembic<br>• limits on payload size<br><br>Then build the UI for opening and deleting sessions on top of the existing `getSession` and `deleteSession` calls |
+| 6.3 | Rewrite persistence:<br>• full UUIDs<br>• WAL mode<br>• close connections properly (done in Phase 1)<br>• indexes<br>• migrations with Alembic<br>• limits on payload size<br><br>Then build the UI for opening and deleting sessions on top of the existing `getSession` and `deleteSession` calls |
 | 6.4 | Shareable links that encode the object and the current view |
 | 6.5 | Observability:<br>• structured JSON logs with correlation ids<br>• Prometheus metrics<br>• OpenTelemetry traces<br>• split `/health` into separate liveness and readiness checks |
 | 6.6 | Optional accounts (session cookie or OIDC) required for writing, with a quota per user |
