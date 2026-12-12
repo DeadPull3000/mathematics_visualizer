@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
+import React, { useState, useCallback } from "react";
 import {
   processObject,
   processKnot,
@@ -115,9 +115,8 @@ export default function HomePage() {
   const isTDADomain = activeDomain === "tda";
   const isWLDomain = activeDomain === "wl_test";
 
-  // Clear results when switching domain
-  const handleDomainSelect = useCallback((d: Domain) => {
-    setSelectedDomain(d);
+  /** Clears every domain's result. Called by the handlers that change the active domain. */
+  const clearResults = useCallback(() => {
     setResult(null);
     setKnotResult(null);
     setManifoldResult(null);
@@ -127,23 +126,17 @@ export default function HomePage() {
     setTDAResult(null);
     setWLResult(null);
     setError(null);
+  }, []);
+
+  // Clear results when switching domain
+  const handleDomainSelect = useCallback((d: Domain) => {
+    setSelectedDomain(d);
+    clearResults();
     setHistory([]);
     setDeletedEdges([]);
     setCurrentEdges([]);
     setPerturbationCount(0);
-  }, []);
-
-  useEffect(() => {
-    setResult(null);
-    setKnotResult(null);
-    setManifoldResult(null);
-    setCircuitResult(null);
-    setAlgebraicResult(null);
-    setBatchData(null);
-    setTDAResult(null);
-    setWLResult(null);
-    setError(null);
-  }, [selectedDomain]);
+  }, [clearResults]);
 
   const handleFileLoad = useCallback((raw: string) => {
     setFileContent(raw);
@@ -428,7 +421,7 @@ export default function HomePage() {
       });
       setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Streamed ${n} graphs (SSE)` }]);
     } catch (err) {
-      let msg = err instanceof Error ? err.message : String(err);
+      const msg = err instanceof Error ? err.message : String(err);
       setError(msg);
     } finally {
       setIsStreaming(false);
@@ -441,6 +434,7 @@ export default function HomePage() {
     (domainId: string, inputType: "edge_list" | "formula" | "json", rawData: string) => {
       const dom = DOMAINS.find((d) => d.id === domainId) ?? DOMAINS[0];
       setSelectedDomain(dom);
+      clearResults();
       setInputMode(inputType === "formula" ? "formula" : "paste");
       if (inputType === "formula") {
         setFormulaText(rawData);
@@ -471,7 +465,7 @@ export default function HomePage() {
         setIsLoading(false);
       }
     },
-    []
+    [clearResults]
   );
 
   /** handleOracle — sends batch data to the SVD Conjecture Oracle. */

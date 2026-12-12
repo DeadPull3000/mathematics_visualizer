@@ -34,6 +34,9 @@ export function ResultView({
   const planarColor = m.is_planar === null ? "#888C8E" : m.is_planar ? "#6B8075" : "#C05640";
 
   const [copiedLatex, setCopiedLatex] = React.useState(false);
+  // Saliency from the GNN playground, shown instead of the default overlay until the result changes.
+  const [gnnSaliency, setGnnSaliency] = React.useState<{ result: MathResponse; scores: Record<string, number> } | null>(null);
+  const playgroundSaliency = gnnSaliency?.result === result ? gnnSaliency.scores : null;
   // betti_numbers is null when exact homology was skipped (complex too large) or failed.
   // Show "—" in that case: a missing value must never be displayed as a 0.
   const homologyKnown = Array.isArray(result.topology?.betti_numbers);
@@ -518,10 +521,11 @@ export function ResultView({
               ))}
               <span
                 style={{ fontSize: 9, color: "#888C8E", marginLeft: 4 }}
-                title={result.topology?.saliency_method || undefined}
+                title={playgroundSaliency ? undefined : result.topology?.saliency_method || undefined}
               >
-                · node size ∝ two-step random-walk in-flow
-                {result.topology?.saliency_note ? ` — ${result.topology.saliency_note}` : ""}
+                {playgroundSaliency
+                  ? "· node size ∝ gradient saliency from the GNN playground (untrained model)"
+                  : `· node size ∝ two-step random-walk in-flow${result.topology?.saliency_note ? ` — ${result.topology.saliency_note}` : ""}`}
               </span>
             </div>
           )}
@@ -531,7 +535,7 @@ export function ResultView({
           edges={result.edges}
           deletedEdges={deletedEdges}
           fiedlerVector={result.topology?.fiedler_vector}
-          saliencyScores={result.topology?.saliency_scores}
+          saliencyScores={playgroundSaliency ?? result.topology?.saliency_scores}
           viewMode={viewMode}
           height={380}
           onEdgeRemove={onEdgeRemove}
@@ -863,11 +867,7 @@ export function ResultView({
       <GNNPlayground
         nodes={result.nodes}
         edges={result.edges}
-        onSaliencyUpdate={(newSaliency) => {
-          if (result.topology) {
-            result.topology.saliency_scores = newSaliency;
-          }
-        }}
+        onSaliencyUpdate={(scores) => setGnnSaliency({ result, scores })}
       />
 
       {/* ── Mathematical Frontiers (Ihara Zeta & Ollivier-Ricci Curvature) ── */}

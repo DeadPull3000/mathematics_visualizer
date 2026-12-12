@@ -39,8 +39,8 @@ export function RightPanel({
   React.useEffect(() => {
     listSessions().then((res) => {
       setSessions(res);
-      if (res.length > 0 && !activeSessionId) {
-        setActiveSessionId(res[0].id);
+      if (res.length > 0) {
+        setActiveSessionId((current) => current || res[0].id);
       }
     }).catch(console.error);
   }, []);

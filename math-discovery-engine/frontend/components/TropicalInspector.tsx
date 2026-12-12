@@ -9,26 +9,32 @@ interface TropicalInspectorProps {
 
 export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: TropicalInspectorProps) {
   const [formula, setFormula] = useState(initialFormula);
+  // The submitted request. A new object per submission, so analysing the same formula again refetches.
+  const [request, setRequest] = useState<{ formula: string }>(() => ({ formula: initialFormula }));
   const [data, setData] = useState<TropicalResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchTropical = async (polyFormula: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await analyzeTropicalCurve(polyFormula);
-      setData(res);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Computation failed");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // The request that finished last. Until it is the current request, the analysis is loading.
+  const [settled, setSettled] = useState<{ request: { formula: string }; error: string | null } | null>(null);
+  const loading = settled?.request !== request;
+  const error = loading ? null : (settled?.error ?? null);
 
   useEffect(() => {
-    fetchTropical(initialFormula);
-  }, [initialFormula]);
+    let cancelled = false;
+    analyzeTropicalCurve(request.formula)
+      .then((res) => {
+        if (cancelled) return;
+        setData(res);
+        setSettled({ request, error: null });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setSettled({ request, error: err instanceof Error ? err.message : "Computation failed" });
+      });
+    return () => {
+      cancelled = true; // a newer request (or unmount) supersedes this one
+    };
+  }, [request]);
+
+  const fetchTropical = (polyFormula: string) => setRequest({ formula: polyFormula });
 
   // SVG grid settings
   const svgSize = 220;
@@ -69,7 +75,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
               Newton Polygon &Delta;(P) &sub; &Ropf;&sup2;
             </div>
             <div style={{ color: "#888C8E", fontSize: 11 }}>
-              Min-Plus Valuation, Dual Subdivision &amp; Pick's Theorem Genus
+              Min-Plus Valuation, Dual Subdivision &amp; Pick&apos;s Theorem Genus
             </div>
           </div>
         </div>
@@ -157,7 +163,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
               }}
             >
               <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>
-                Pick's / Baker's Genus Formula: g = Area − B/2 + 1
+                Pick&apos;s / Baker&apos;s Genus Formula: g = Area − B/2 + 1
               </div>
               <div style={{ color: "#D19E4A", fontFamily: "'Courier New', monospace", fontSize: 11 }}>
                 {data.latex_summary}

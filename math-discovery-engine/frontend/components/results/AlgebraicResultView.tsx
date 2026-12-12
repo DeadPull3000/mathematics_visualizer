@@ -595,7 +595,11 @@ export function AlgebraicResultView({
       )}
 
       {/* Tropical Geometry & Newton Polygons */}
-      <TropicalInspector initialFormula={algebraicResult.formula ?? "y**2 - x**3 - x - 1"} />
+      {/* keyed by formula: a new variety starts a fresh inspector instead of syncing state in an effect */}
+      <TropicalInspector
+        key={algebraicResult.formula ?? ""}
+        initialFormula={algebraicResult.formula ?? "y**2 - x**3 - x - 1"}
+      />
 
       {/* Professor's Notes */}
       <ProfessorNotes domain="algebraic" invariants={algebraicResult as unknown as Record<string, unknown>} />

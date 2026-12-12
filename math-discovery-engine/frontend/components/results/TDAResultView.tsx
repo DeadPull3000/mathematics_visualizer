@@ -11,7 +11,7 @@ export interface TDAResultViewProps {
   domain?: Domain;
 }
 
-export function TDAResultView({ tdaResult, domain: _domain }: TDAResultViewProps) {
+export function TDAResultView({ tdaResult }: TDAResultViewProps) {
   const h0Count = tdaResult.barcodes?.H0?.length ?? 0;
   const h1Count = tdaResult.barcodes?.H1?.length ?? 0;
 

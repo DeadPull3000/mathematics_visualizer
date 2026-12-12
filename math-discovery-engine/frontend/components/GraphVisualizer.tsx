@@ -44,6 +44,9 @@ const COLORS = {
 
 type RawNode = number | string;
 
+/** Colours for Weisfeiler-Lehman colour classes. */
+const WL_PALETTE = ["#E6E4DF", "#C05640", "#6B8075", "#D19E4A", "#888C8E", "#4A5D23", "#9B4F4F", "#C4A484", "#2C3133", "#5C7A89"];
+
 export type ViewMode = "spectral" | "saliency";
 
 export interface GraphVisualizerProps {
@@ -159,7 +162,6 @@ function GraphVisualizerInner({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const ForceGraph3D = (ForceGraph3DComponent as any);
 
-  const PALETTE = ["#E6E4DF", "#C05640", "#6B8075", "#D19E4A", "#888C8E", "#4A5D23", "#9B4F4F", "#C4A484", "#2C3133", "#5C7A89"];
 
   const isCircuitMode = domain === "circuit";
   // Is the visualiser rendering a parametric knot / manifold (fixed coords)?
@@ -355,7 +357,7 @@ function GraphVisualizerInner({
 
       if (wlColors) {
         const wlId = wlColors[key] ?? 0;
-        color = PALETTE[wlId % PALETTE.length];
+        color = WL_PALETTE[wlId % WL_PALETTE.length];
         label = `Node ${key} | WL Color: ${wlId}`;
       } else if (isCircuitMode) {
         const gateType = gateTypes[key] ?? "VAR";

@@ -14,7 +14,6 @@ export interface CircuitResultViewProps {
 
 export function CircuitResultView({
   circuitResult,
-  domain,
   viewMode,
   setViewMode,
 }: CircuitResultViewProps) {

@@ -9,34 +9,39 @@ interface ProfessorNotesProps {
   formula?: string;
 }
 
+function narratorRequestKey(domain: string, invariantsJson: string, formula: string | undefined, reloads: number) {
+  return JSON.stringify([domain, invariantsJson, formula ?? "", reloads]);
+}
+
 export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesProps) {
   const [data, setData] = useState<NarratorResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The request that finished last. Until it matches the current request, the notes are loading.
+  const [settled, setSettled] = useState<{ key: string; error: string | null } | null>(null);
+  const [reloads, setReloads] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const fetchNotes = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await processNarrator({
-        domain,
-        invariants,
-        formula: formula ?? "",
-      });
-      setData(res);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load commentary");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const invariantsJson = JSON.stringify(invariants);
+  const loading = settled?.key !== narratorRequestKey(domain, invariantsJson, formula, reloads);
+  const error = loading ? null : (settled?.error ?? null);
 
   useEffect(() => {
-    fetchNotes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [domain, JSON.stringify(invariants), formula]);
+    const key = narratorRequestKey(domain, invariantsJson, formula, reloads);
+    let cancelled = false;
+    processNarrator({ domain, invariants: JSON.parse(invariantsJson), formula: formula ?? "" })
+      .then((res) => {
+        if (cancelled) return;
+        setData(res);
+        setSettled({ key, error: null });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setSettled({ key, error: err instanceof Error ? err.message : "Failed to load commentary" });
+      });
+    return () => {
+      cancelled = true; // a newer request (or unmount) supersedes this one
+    };
+  }, [domain, invariantsJson, formula, reloads]);
 
   const copyToClipboard = () => {
     if (!data) return;
@@ -103,7 +108,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button
-            onClick={fetchNotes}
+            onClick={() => setReloads((n) => n + 1)}
             disabled={loading}
             style={{
               background: "#2C3133",

@@ -17,7 +17,6 @@ export interface ManifoldResultViewProps {
 
 export function ManifoldResultView({
   manifoldResult,
-  domain: _domain,
   viewMode,
   setViewMode,
   onNodeRemove,

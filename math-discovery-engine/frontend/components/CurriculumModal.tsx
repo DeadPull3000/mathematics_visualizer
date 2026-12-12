@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { Domain } from "@/types/domain";
 
 export interface Scenario {
   id: string;
@@ -254,7 +253,7 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              {currentModule.scenarios.map((sc, idx) => (
+              {currentModule.scenarios.map((sc) => (
                 <div
                   key={sc.id}
                   style={{

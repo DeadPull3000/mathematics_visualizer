@@ -13,7 +13,6 @@ interface FrontiersInspectorProps {
 export function FrontiersInspector({
   initialIhara,
   initialRicci,
-  nodes,
   edges,
 }: FrontiersInspectorProps) {
   const [activeTab, setActiveTab] = useState<"ihara" | "ricci">("ihara");
@@ -136,7 +135,7 @@ export function FrontiersInspector({
           {!ihara ? (
             <div style={{ textAlign: "center", padding: "16px 0" }}>
               <p style={{ color: "#888C8E", fontSize: 12, marginBottom: 10 }}>
-                Compute Bass's determinant formula, non-backtracking poles, and Ramanujan verification.
+                Compute Bass&apos;s determinant formula, non-backtracking poles, and Ramanujan verification.
               </p>
               <button
                 onClick={handleFetchIhara}
@@ -385,7 +384,7 @@ export function FrontiersInspector({
           {!ricci ? (
             <div style={{ textAlign: "center", padding: "16px 0" }}>
               <p style={{ color: "#888C8E", fontSize: 12, marginBottom: 10 }}>
-                Compute edge Ollivier-Ricci curvature using optimal transport Earth Mover's Distance.
+                Compute edge Ollivier-Ricci curvature using optimal transport Earth Mover&apos;s Distance.
               </p>
               <button
                 onClick={handleFetchRicci}

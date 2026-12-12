@@ -5,7 +5,6 @@
  * formats LaTeX academic invariant tables, and captures WebGL canvases.
  */
 
-import { GraphMetadata, TopologyMetadata } from "@/lib/api";
 
 /** Export 3D vertices and triangular faces to Wavefront OBJ format. */
 export function exportToOBJ(
