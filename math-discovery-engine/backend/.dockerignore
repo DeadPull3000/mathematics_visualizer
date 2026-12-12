@@ -1,0 +1,7 @@
+# Send only what the image needs: the project metadata, the lock file and the package source.
+*
+!pyproject.toml
+!uv.lock
+!src/
+**/__pycache__
+**/*.py[cod]

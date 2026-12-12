@@ -1,31 +1,44 @@
-# Mathematical Discovery Engine - Backend Dockerfile
-FROM python:3.11-slim
+# syntax=docker/dockerfile:1
+# Mathematical Discovery Engine - backend image
 
+# ---- Build: install the locked dependencies and the package into /app/.venv ----
+FROM python:3.13-slim AS builder
+COPY --from=ghcr.io/astral-sh/uv:0.11.1 /uv /bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 
-# Install system dependencies for scientific libraries
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    libgomp1 \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+# Dependencies first, so code changes don't invalidate this layer
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project
 
-# Copy dependency specifications
-COPY requirements.txt .
+COPY src ./src
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-editable
 
-# Install python dependencies
-RUN pip install --no-cache-dir -U pip setuptools wheel \
-    && pip install --no-cache-dir -r requirements.txt
+# ---- Runtime: the virtual environment only, run as an unprivileged user ----
+FROM python:3.13-slim AS runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 1001 mde \
+    && useradd --uid 1001 --gid mde --no-create-home --shell /usr/sbin/nologin mde \
+    && mkdir -p /app/data \
+    && chown mde:mde /app/data
 
-# Copy application source code
-COPY . .
+WORKDIR /app
+COPY --from=builder /app/.venv /app/.venv
+ENV PATH="/app/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    MDE_DATA_DIR=/app/data
 
-# Expose FastAPI port
+USER mde
 EXPOSE 8000
+VOLUME ["/app/data"]
 
-# Healthcheck
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -f http://localhost:8000/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
 
-# Start Uvicorn ASGI server
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "mde.app:app", "--host", "0.0.0.0", "--port", "8000"]

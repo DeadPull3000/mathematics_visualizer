@@ -1,36 +1,32 @@
-# Mathematical Discovery Engine - Docker Compose Orchestration
-version: '3.8'
+# Mathematical Discovery Engine - Docker Compose
+# Optional settings: copy .env.example to .env next to this file.
 
 services:
   backend:
     build:
       context: ./backend
-      dockerfile: Dockerfile
     container_name: math-discovery-backend
     ports:
       - "8000:8000"
     environment:
-      - PYTHONUNBUFFERED=1
+      MDE_CORS_ORIGINS: ${MDE_CORS_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      MDE_LOG_LEVEL: ${MDE_LOG_LEVEL:-INFO}
     volumes:
-      - ./backend:/app
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
+      - backend-data:/app/data
     restart: unless-stopped
 
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
     container_name: math-discovery-frontend
     ports:
       - "3000:3000"
-    environment:
-      - NODE_ENV=production
-      - NEXT_PUBLIC_API_URL=http://localhost:8000
     depends_on:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  backend-data:
