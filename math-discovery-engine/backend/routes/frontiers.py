@@ -1,15 +1,14 @@
 """
-Mathematical Frontiers Router
+Mathematical Frontiers Routes
 =============================
-Exposes endpoints for:
-- Ihara Zeta Function & Graph Riemann Hypothesis verification
-- Discrete Ollivier-Ricci Curvature & Bottleneck detection
-- Tropical Geometry, Newton Polygons & Pick's Theorem genus
+Ihara zeta function, Ollivier-Ricci curvature and tropical geometry,
+served under /api/frontiers/*.
 """
 
 from __future__ import annotations
-import logging
-from typing import Dict, Callable
+
+from typing import Callable, Dict
+
 import networkx as nx
 from fastapi import APIRouter, HTTPException, status
 
@@ -26,7 +25,6 @@ from services.ihara import compute_ihara_zeta
 from services.ricci import compute_ollivier_ricci
 from services.tropical import analyze_tropical_curve
 
-log = logging.getLogger("math-engine.routes.frontiers")
 router = APIRouter(prefix="/api/frontiers", tags=["Mathematical Frontiers"])
 
 _PARSERS: Dict[str, Callable[[str], nx.Graph]] = {
@@ -36,30 +34,21 @@ _PARSERS: Dict[str, Callable[[str], nx.Graph]] = {
 }
 
 
+def _bad_request(exc: ValueError) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+
+
 @router.post(
     "/ihara",
     response_model=IharaResponse,
     summary="Compute Ihara Zeta function, Bass determinant, and Ramanujan certificate",
 )
-async def get_ihara_zeta(payload: IharaRequest) -> IharaResponse:
-    parser = _PARSERS.get(payload.input_type, parse_edge_list)
+def get_ihara_zeta(payload: IharaRequest) -> IharaResponse:
     try:
-        graph = parser(payload.raw_data)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Graph parsing failed: {exc}",
-        )
-
-    try:
-        result = compute_ihara_zeta(graph)
-        return IharaResponse(**result)
-    except Exception as exc:
-        log.error(f"Error computing Ihara zeta: {exc}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Computation failed: {exc}",
-        )
+        graph = _PARSERS[payload.input_type](payload.raw_data)
+        return IharaResponse(**compute_ihara_zeta(graph))
+    except ValueError as exc:
+        raise _bad_request(exc) from exc
 
 
 @router.post(
@@ -67,25 +56,12 @@ async def get_ihara_zeta(payload: IharaRequest) -> IharaResponse:
     response_model=RicciResponse,
     summary="Compute discrete Ollivier-Ricci curvature on graph edges",
 )
-async def get_ollivier_ricci(payload: RicciRequest) -> RicciResponse:
-    parser = _PARSERS.get(payload.input_type, parse_edge_list)
+def get_ollivier_ricci(payload: RicciRequest) -> RicciResponse:
     try:
-        graph = parser(payload.raw_data)
-    except Exception as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Graph parsing failed: {exc}",
-        )
-
-    try:
-        result = compute_ollivier_ricci(graph, alpha=payload.alpha)
-        return RicciResponse(**result)
-    except Exception as exc:
-        log.error(f"Error computing Ricci curvature: {exc}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Computation failed: {exc}",
-        )
+        graph = _PARSERS[payload.input_type](payload.raw_data)
+        return RicciResponse(**compute_ollivier_ricci(graph, alpha=payload.alpha))
+    except ValueError as exc:
+        raise _bad_request(exc) from exc
 
 
 @router.post(
@@ -93,13 +69,8 @@ async def get_ollivier_ricci(payload: RicciRequest) -> RicciResponse:
     response_model=TropicalResponse,
     summary="Analyze algebraic curve via Newton polygon and tropical corner locus",
 )
-async def get_tropical_analysis(payload: TropicalRequest) -> TropicalResponse:
+def get_tropical_analysis(payload: TropicalRequest) -> TropicalResponse:
     try:
-        result = analyze_tropical_curve(payload.formula)
-        return TropicalResponse(**result)
-    except Exception as exc:
-        log.error(f"Error computing tropical curve: {exc}", exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Computation failed: {exc}",
-        )
+        return TropicalResponse(**analyze_tropical_curve(payload.formula))
+    except ValueError as exc:
+        raise _bad_request(exc) from exc

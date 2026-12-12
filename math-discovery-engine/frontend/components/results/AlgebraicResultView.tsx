@@ -435,7 +435,9 @@ export function AlgebraicResultView({
                     margin: 0,
                   }}
                 >
-                  Smooth Manifold. The Gröbner basis proves no real singularities exist.
+                  {algebraicResult.grobner_basis?.includes("1")
+                    ? "Smooth: 1 ∈ ⟨F, ∇F⟩, so F = 0 has no singular points, even over ℂ (Nullstellensatz)."
+                    : "The exact solver found no singular points on F = 0."}
                 </p>
               ) : algebraicResult.exact_singularities[0]?.error ? (
                 <div
@@ -546,8 +548,8 @@ export function AlgebraicResultView({
                   )}
                 </div>
               ) : (
-                <div style={{ color: "#555A5D", fontSize: 11, fontStyle: "italic" }}>
-                  Trivial ideal
+                <div style={{ color: "#888C8E", fontSize: 11, fontStyle: "italic" }}>
+                  Not computed{algebraicResult.symbolic_note ? `: ${algebraicResult.symbolic_note}` : "."}
                 </div>
               )}
             </div>

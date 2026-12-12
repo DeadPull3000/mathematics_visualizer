@@ -16,34 +16,42 @@ import sympy as sp
 import numpy as np
 from scipy.spatial import ConvexHull
 
+from expressions import ExpressionError, parse_expression, polynomial_degree, to_sympy
+
 log = logging.getLogger("math-engine.services.tropical")
+
+MAX_TROPICAL_DEGREE = 30
+# The corner-locus search is cubic in the number of monomials.
+MAX_TROPICAL_MONOMIALS = 40
 
 
 def analyze_tropical_curve(formula_str: str) -> Dict[str, Any]:
     """
     Compute the Newton polygon, Pick's theorem genus, interior lattice points,
     and tropical corner locus for an algebraic curve P(x, y) = 0.
+
+    Raises ValueError (-> HTTP 400) when the input is not a polynomial in x and y.
+    A parse failure must never be reported as a genus-0 curve.
     """
     x, y = sp.symbols("x y")
-    clean_formula = formula_str.strip().replace("= 0", "").strip()
-
     try:
-        expr = sp.sympify(clean_formula)
-        poly = sp.Poly(expr, x, y)
-    except Exception as e:
-        log.warning(f"Sympy parse error on '{formula_str}': {e}")
-        return {
-            "formula": formula_str,
-            "monomials": [],
-            "newton_polygon_vertices": [],
-            "area": 0.0,
-            "boundary_points_count": 0,
-            "interior_lattice_points": [],
-            "tropical_genus": 0,
-            "corner_vertices": [],
-            "latex_summary": r"\text{Invalid polynomial formula}",
-            "explanation": f"Failed to parse polynomial: {e}",
-        }
+        parsed = parse_expression(formula_str, ("x", "y"))
+    except ExpressionError as exc:
+        raise ValueError(str(exc)) from None
+
+    degree = polynomial_degree(parsed)
+    if degree is None:
+        raise ValueError("Tropical analysis needs a polynomial in x and y (no division by variables, no functions).")
+    if degree > MAX_TROPICAL_DEGREE:
+        raise ValueError(f"Polynomial degree {degree} exceeds the limit of {MAX_TROPICAL_DEGREE}.")
+
+    poly = sp.Poly(to_sympy(parsed), x, y)
+    if poly.is_zero:
+        raise ValueError("The polynomial is identically zero, so it defines no curve.")
+    if len(poly.monoms()) > MAX_TROPICAL_MONOMIALS:
+        raise ValueError(
+            f"The polynomial has {len(poly.monoms())} monomials; the limit is {MAX_TROPICAL_MONOMIALS}."
+        )
 
     raw_monoms = poly.monoms()
     raw_coeffs = poly.coeffs()

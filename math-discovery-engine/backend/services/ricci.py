@@ -20,6 +20,8 @@ from scipy.optimize import linprog
 
 log = logging.getLogger("math-engine.services.ricci")
 
+MAX_RICCI_EDGES = 1_000
+
 
 def compute_ollivier_ricci(G: nx.Graph, alpha: float = 0.0) -> Dict[str, Any]:
     """
@@ -27,6 +29,13 @@ def compute_ollivier_ricci(G: nx.Graph, alpha: float = 0.0) -> Dict[str, Any]:
     """
     n = G.number_of_nodes()
     m = G.number_of_edges()
+    if m > MAX_RICCI_EDGES:
+        raise ValueError(
+            f"Ollivier-Ricci curvature is limited to {MAX_RICCI_EDGES} edges (this graph has {m}); "
+            "it solves one optimal-transport linear program per edge."
+        )
+    if not 0.0 <= alpha < 1.0:
+        raise ValueError("The idleness parameter alpha must lie in [0, 1).")
 
     if m == 0:
         return {
@@ -100,12 +109,11 @@ def compute_ollivier_ricci(G: nx.Graph, alpha: float = 0.0) -> Dict[str, Any]:
 
             b_eq = np.concatenate([mu, mv])
 
-            try:
-                res = linprog(c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs")
-                w1 = float(res.fun) if res.success else 1.0
-            except Exception as e:
-                log.warning(f"linprog failure for edge ({u}, {v}): {e}")
-                w1 = 1.0
+            res = linprog(c, A_eq=A_eq, b_eq=b_eq, bounds=(0, None), method="highs")
+            if not res.success:
+                # Previously this silently became W1 = 1, i.e. curvature 0 ("flat"). Report it instead.
+                raise RuntimeError(f"Optimal-transport LP failed for edge ({u}, {v}): {res.message}")
+            w1 = float(res.fun)
 
             k_val = round(float(1.0 - w1), 4)
 

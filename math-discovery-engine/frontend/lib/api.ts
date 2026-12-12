@@ -70,13 +70,19 @@ export interface TopologyMetadata {
    *   β₁ — independent 1D cycles / tunnels
    *   β₂ — enclosed 2D voids / bubbles
    */
-  betti_numbers: number[];
+  betti_numbers: number[] | null;
+  /** "skipped" (complex too large) or "failed" means betti_numbers is null — never a guessed value. */
+  homology_status?: "computed" | "skipped" | "failed";
+  homology_note?: string;
   /**
    * Gradient saliency scores from the PyTorch GCN engine.
    * Maps node ID (string key) to a normalized float between 0.0 and 1.0.
    * Higher values indicate structurally anomalous / salient nodes.
    */
   saliency_scores?: Record<string, number>;
+  /** Exact definition of saliency_scores (two-step random-walk in-flow). */
+  saliency_method?: string;
+  saliency_note?: string;
   normalized_eigenvalues?: number[];
   spectral_gap?: number;
   cheeger_bounds?: { lower: number; upper: number };
@@ -497,7 +503,7 @@ export interface CircuitRequest {
 
 /** Single gate/variable node in the circuit DAG. */
 export interface CircuitNode {
-  /** Unique string ID (variable name for VAR nodes, uuid for gates). */
+  /** Unique string ID: the variable name for VAR nodes, "<TYPE>_<n>" (deterministic) for gates. */
   id: string;
   /** Gate type: "VAR", "AND", "OR", "NOT", or "XOR". */
   gate_type: "VAR" | "AND" | "OR" | "NOT" | "XOR";
@@ -517,6 +523,12 @@ export interface CircuitResponse {
     num_gates: number;
     /** Number of input variables (VAR nodes). */
     num_vars: number;
+    /** Largest number of inputs to a single gate. */
+    max_fan_in?: number;
+    /** Unparenthesised chains of one operator form a single n-ary gate. */
+    fan_in_model?: string;
+    /** Operator precedence used by the parser: NOT > AND > XOR > OR. */
+    precedence?: string;
   };
   /** Saliency map: 1.0 for nodes on the critical path, 0.2 otherwise. */
   saliency_scores: Record<string, number>;
@@ -599,6 +611,9 @@ export interface AlgebraicResponse {
   exact_singularities?: Record<string, string>[];
   grobner_basis?: string[];
   hessian_determinant?: string;
+  /** How much of the exact symbolic analysis completed. */
+  symbolic_status?: "complete" | "partial" | "timeout" | "failed";
+  symbolic_note?: string;
 }
 
 /**
@@ -739,7 +754,15 @@ export interface WLResponse {
   /** Color step progression for the second graph. Maps node ID to color ID. */
   wl_steps2: Record<string, number>[];
   /** True if the WL test could not distinguish the graphs (possibly isomorphic). */
-  is_isomorphic: boolean;
+  /**
+   * True when 1-WL colour refinement could not separate the graphs.
+   * This is NOT a proof of isomorphism (e.g. C_6 vs C_3 ⊔ C_3).
+   */
+  wl_indistinguishable: boolean;
+  /** Exact verdict (VF2++). null when the graphs were too large to check exactly. */
+  is_isomorphic: boolean | null;
+  /** How the exact verdict was reached, in plain language. */
+  isomorphism_method: string;
 }
 
 /**
@@ -826,6 +849,10 @@ export interface GNNInspectResponse {
   saliency_scores: Record<string, number>;
   attention_weights: { source: number | string; target: number | string; weight: number }[];
   embeddings_2d: Record<string, [number, number]>;
+  /** "unavailable": gradients vanished and saliency_scores is empty. "uniform": all vertices equivalent. */
+  saliency_status?: "computed" | "uniform" | "unavailable";
+  /** What the (untrained, fixed-seed) model is and is not. */
+  note?: string;
 }
 
 export async function processGNNInspect(request: GNNInspectRequest): Promise<GNNInspectResponse> {

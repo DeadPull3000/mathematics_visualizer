@@ -20,7 +20,7 @@ export function CircuitResultView({
 }: CircuitResultViewProps) {
   const inv = circuitResult.invariants;
   const rows = [
-    { name: "Circuit Depth", value: inv.depth, color: "#C05640", desc: "Longest path (time complexity)" },
+    { name: "Circuit Depth", value: inv.depth, color: "#C05640", desc: "Longest input→output path, unbounded fan-in (NOT > AND > XOR > OR)" },
     { name: "Logic Gates", value: inv.num_gates, color: "#D19E4A", desc: "Total AND · OR · NOT · XOR count" },
     { name: "Input Variables", value: inv.num_vars, color: "#6B8075", desc: "Number of distinct boolean variables" },
   ];

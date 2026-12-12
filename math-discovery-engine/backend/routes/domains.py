@@ -18,7 +18,7 @@ router = APIRouter(tags=["Domain Registry"])
     summary="List all registered mathematical domain plugins",
     status_code=status.HTTP_200_OK,
 )
-async def list_domains() -> List[DomainManifest]:
+def list_domains() -> List[DomainManifest]:
     """Returns all active domains available in the engine."""
     return domain_registry.list_all()
 
@@ -29,7 +29,7 @@ async def list_domains() -> List[DomainManifest]:
     summary="Get specification for a particular domain",
     status_code=status.HTTP_200_OK,
 )
-async def get_domain(domain_id: str) -> DomainManifest:
+def get_domain(domain_id: str) -> DomainManifest:
     """Fetch domain details by ID."""
     domain = domain_registry.get(domain_id)
     if not domain:

@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
+from errors import install_error_handlers
 from routes import api_router
 from cache import math_cache, generate_cache_key
 from starlette.responses import Response
@@ -116,6 +117,9 @@ def create_app() -> FastAPI:
         elapsed_ms = (time.perf_counter() - t0) * 1000
         response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
         return response
+
+    # Unexpected errors: log in full server-side, return only a reference id to the client
+    install_error_handlers(app)
 
     # Mount unified API routes
     app.include_router(api_router)

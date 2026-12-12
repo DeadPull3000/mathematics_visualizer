@@ -1,11 +1,56 @@
-import networkx as nx
+"""
+1-Weisfeiler-Lehman Colour Refinement & Exact Isomorphism
+=========================================================
+1-WL is a *one-sided* test. If the colour histograms ever differ, the graphs
+are certainly non-isomorphic. If refinement stabilises with equal histograms,
+the graphs are merely **WL-indistinguishable**: that does NOT imply
+isomorphism. C_6 and C_3 + C_3 are the smallest counterexample, since both are
+2-regular. Every regular graph pair of equal size and degree is
+indistinguishable to 1-WL.
+
+``exact_isomorphism`` settles the question separately with VF2++.
+"""
+
+from __future__ import annotations
+
 import hashlib
+from typing import Optional
+
+import networkx as nx
+
+# VF2++ is fast in practice but exponential in the worst case; above this size we do not attempt it.
+MAX_EXACT_ISOMORPHISM_NODES = 150
+
+
+def exact_isomorphism(G1: nx.Graph, G2: nx.Graph, wl_indistinguishable: bool) -> tuple[Optional[bool], str]:
+    """
+    Decide isomorphism exactly. Returns (verdict, method). The verdict is None
+    when the graphs are too large to check exactly.
+    """
+    if not wl_indistinguishable:
+        return False, "1-WL colour histograms differ, which certifies the graphs are non-isomorphic."
+    if G1.number_of_nodes() != G2.number_of_nodes() or G1.number_of_edges() != G2.number_of_edges():
+        return False, "Vertex or edge counts differ."
+    if max(G1.number_of_nodes(), G2.number_of_nodes()) > MAX_EXACT_ISOMORPHISM_NODES:
+        return None, (
+            f"Exact check skipped: graphs exceed {MAX_EXACT_ISOMORPHISM_NODES} vertices. "
+            "1-WL indistinguishability alone does not imply isomorphism."
+        )
+    verdict = bool(nx.vf2pp_is_isomorphic(G1, G2))
+    if verdict:
+        return True, "Exact VF2++ search found an explicit vertex bijection preserving all edges."
+    return False, (
+        "Exact VF2++ search proved no isomorphism exists, even though 1-WL could not distinguish the graphs."
+    )
+
 
 def compute_wl_test(G1: nx.Graph, G2: nx.Graph) -> tuple[list, list, bool]:
     """
-    Computes the 1-Weisfeiler-Lehman Isomorphism Test for two graphs G1 and G2.
-    Returns the coloring steps for G1, coloring steps for G2, and a boolean indicating
-    whether they are isomorphic according to the WL test.
+    Run joint 1-WL colour refinement on G1 and G2.
+
+    Returns (colour steps for G1, colour steps for G2, wl_indistinguishable).
+    The final flag is True when refinement stabilised without separating the
+    graphs. That is evidence, not proof, of isomorphism: see exact_isomorphism().
     """
     color_map_1 = {n: "1" for n in G1.nodes()}
     color_map_2 = {n: "1" for n in G2.nodes()}

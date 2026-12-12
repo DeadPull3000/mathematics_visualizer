@@ -1,6 +1,10 @@
 import numpy as np
 import scipy.linalg as la
-import numexpr as ne
+
+from expressions import ExpressionError, evaluate, parse_expression
+
+# Custom parametric surfaces may use the grid parameters u, v and the morphing parameter t.
+PARAMETRIC_VARIABLES = ("u", "v", "t")
 
 
 def compute_cotangent_laplacian(nodes: list[dict], faces: list[list[int]]) -> np.ndarray:
@@ -233,19 +237,21 @@ def generate_manifold(
         v_arr = np.linspace(v_min, v_max, res)
         u, v = np.meshgrid(u_arr, v_arr, indexing='ij')
         
-        local_dict = {'u': u, 'v': v, 'pi': np.pi}
-        
-        try:
-            x_eval = ne.evaluate(expr_x, local_dict=local_dict)
-            y_eval = ne.evaluate(expr_y, local_dict=local_dict)
-            z_eval = ne.evaluate(expr_z, local_dict=local_dict)
-            
-            # Broadcast scalars to full grid if necessary
-            x_eval = np.broadcast_to(np.array(x_eval, dtype=float), (res, res))
-            y_eval = np.broadcast_to(np.array(y_eval, dtype=float), (res, res))
-            z_eval = np.broadcast_to(np.array(z_eval, dtype=float), (res, res))
-        except Exception as e:
-            raise ValueError(f"Failed to evaluate custom formulas: {e}")
+        env = {"u": u, "v": v, "t": float(parameter_t)}
+        evaluated = []
+        for label, text in (("X", expr_x), ("Y", expr_y), ("Z", expr_z)):
+            try:
+                parsed = parse_expression(text, PARAMETRIC_VARIABLES)
+            except ExpressionError as exc:
+                raise ValueError(f"{label}(u, v): {exc}") from None
+            values = np.broadcast_to(evaluate(parsed, env), (res, res))
+            if not np.isfinite(values).all():
+                raise ValueError(
+                    f"{label}(u, v) is undefined or infinite somewhere on the parameter domain "
+                    f"u in [{u_min:g}, {u_max:g}], v in [{v_min:g}, {v_max:g}]."
+                )
+            evaluated.append(values)
+        x_eval, y_eval, z_eval = evaluated
             
         for i in range(res):
             for j in range(res):

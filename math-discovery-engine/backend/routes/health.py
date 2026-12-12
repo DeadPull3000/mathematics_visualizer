@@ -13,7 +13,7 @@ router = APIRouter(tags=["Meta"])
     summary="Health check",
     response_description="Service liveness and library versions",
 )
-async def health_check() -> dict:
+def health_check() -> dict:
     """
     Simple liveness probe.
     Returns 200 when the service is running and core libraries are available.

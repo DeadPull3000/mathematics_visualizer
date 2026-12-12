@@ -34,7 +34,7 @@ _PARSERS: Dict[str, Callable[[str], nx.Graph]] = {
     response_description="1-skeleton nodes, edges, and topological metadata",
     status_code=status.HTTP_200_OK,
 )
-async def process_object(payload: MathRequest) -> MathResponse:
+def process_object(payload: MathRequest) -> MathResponse:
     """
     Accept raw user input, parse it into a NetworkX graph, and return
     the computed 1-skeleton with topological invariants.
@@ -61,15 +61,8 @@ async def process_object(payload: MathRequest) -> MathResponse:
             detail=str(exc),
         ) from exc
 
-    try:
-        metadata = compute_metadata(graph, planarity_limit=settings.PLANARITY_EDGE_LIMIT)
-        topology = compute_full_topology(graph)
-    except Exception as exc:
-        log.exception("Invariant/topology computation failed: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Invariant/topology computation error: {exc}",
-        ) from exc
+    metadata = compute_metadata(graph, planarity_limit=settings.PLANARITY_EDGE_LIMIT)
+    topology = compute_full_topology(graph)
 
     def _sort_key(node):
         return (0, node) if isinstance(node, int) else (1, str(node))
@@ -93,7 +86,7 @@ async def process_object(payload: MathRequest) -> MathResponse:
     status_code=status.HTTP_200_OK,
     tags=["Export"],
 )
-async def export_python(payload: MathRequest) -> str:
+def export_python(payload: MathRequest) -> str:
     """Export the current parsed graph state to a runnable Python script."""
     parser = _PARSERS.get(payload.input_type)
     if not parser:

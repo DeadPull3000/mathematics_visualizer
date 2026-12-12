@@ -8,6 +8,9 @@ from __future__ import annotations
 from typing import Union, Optional
 from pydantic import BaseModel, Field
 
+from .base import InputType
+from .limits import MAX_FORMULA_CHARS, MAX_GRAPH_INPUT_CHARS
+
 
 class IharaPole(BaseModel):
     """Pole of the Ihara zeta function in the complex plane."""
@@ -18,8 +21,8 @@ class IharaPole(BaseModel):
 
 class IharaRequest(BaseModel):
     """Payload to compute the Ihara Zeta function of a graph."""
-    raw_data: str = Field(..., description="Graph representation (edge list or formula)")
-    input_type: str = Field("edge_list", description="Input parser mode: edge_list | formula | json")
+    raw_data: str = Field(..., min_length=1, max_length=MAX_GRAPH_INPUT_CHARS, description="Graph (edge list or formula)")
+    input_type: InputType = Field("edge_list", description="Input parser mode: edge_list | formula | json")
 
 
 class IharaResponse(BaseModel):
@@ -51,9 +54,9 @@ class RicciEdge(BaseModel):
 
 class RicciRequest(BaseModel):
     """Payload to compute Ollivier-Ricci curvature on a graph."""
-    raw_data: str = Field(..., description="Graph representation (edge list or formula)")
-    input_type: str = Field("edge_list", description="Input parser mode")
-    alpha: float = Field(0.0, description="Idleness parameter in [0, 1) for lazy random walk measure")
+    raw_data: str = Field(..., min_length=1, max_length=MAX_GRAPH_INPUT_CHARS, description="Graph (edge list or formula)")
+    input_type: InputType = Field("edge_list", description="Input parser mode")
+    alpha: float = Field(0.0, ge=0.0, lt=1.0, description="Idleness parameter in [0, 1) for lazy random walk measure")
 
 
 class RicciResponse(BaseModel):
@@ -70,7 +73,9 @@ class RicciResponse(BaseModel):
 
 class TropicalRequest(BaseModel):
     """Payload to analyze a polynomial under tropical geometry."""
-    formula: str = Field(..., description="Polynomial in x and y, e.g., 'y**2 - x**3 - x - 1'")
+    formula: str = Field(
+        ..., min_length=1, max_length=MAX_FORMULA_CHARS, description="Polynomial in x and y, e.g., 'y**2 - x**3 - x - 1'"
+    )
 
 
 class TropicalResponse(BaseModel):

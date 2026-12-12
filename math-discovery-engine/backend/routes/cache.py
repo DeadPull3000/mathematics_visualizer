@@ -16,7 +16,7 @@ router = APIRouter(tags=["Computation Cache"])
     summary="Get calculation cache telemetry and hit ratio",
     status_code=status.HTTP_200_OK,
 )
-async def get_cache_stats() -> dict:
+def get_cache_stats() -> dict:
     """Returns real-time cache sizing, hit counts, miss counts, and hit ratio."""
     return math_cache.stats()
 
@@ -26,7 +26,7 @@ async def get_cache_stats() -> dict:
     summary="Purge all cached mathematical computations",
     status_code=status.HTTP_200_OK,
 )
-async def clear_cache() -> dict:
+def clear_cache() -> dict:
     """Flushes the entire LRU cache."""
     math_cache.clear()
     return {"status": "cleared", "timestamp": str(math_cache.stats())}

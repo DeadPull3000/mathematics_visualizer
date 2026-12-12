@@ -1,14 +1,31 @@
 """
-Graph Neural Network Engine & Representation Playground (Phase 3)
-=================================================================
-Implements GCN (Kipf & Welling), GAT (Veličković et al.) with attention extraction,
-and GraphSAGE (Hamilton et al.) with mean aggregation, layer embeddings projection,
-and structural gradient saliency.
+GNN Architecture Playground
+===========================
+Untrained GCN (Kipf & Welling), GAT (Velickovic et al.) and GraphSAGE
+(Hamilton et al.) forward passes, for *inspecting* how each architecture
+mixes information. Reports first-layer attention (GAT), a 2-D PCA projection
+of hidden states, and input-gradient saliency.
+
+Honesty notes (each was a defect in the previous version):
+
+* Weights are **untrained**, initialised from a fixed seed. Identical inputs
+  give identical outputs, so results are reproducible and safe to cache.
+* Input features are structural (degree, clustering, bias), not constant ones.
+  With constant features every node had the same hidden state, so GAT
+  attention was exactly uniform (1/degree) and all embeddings coincided.
+* The output layer has no ReLU. A final ReLU zeroed every gradient whenever
+  the random output weights were negative, so 25-75% of calls returned
+  all-zero "saliency" that the UI displayed as a real result. If gradients
+  still vanish, the response says so (saliency_status = "unavailable").
+
+The topology pipeline does **not** use this module: its saliency is the
+closed-form structural quantity in topology.compute_structural_saliency.
 """
 
 from __future__ import annotations
-import math
+
 from typing import Any, Dict, List, Tuple
+
 import networkx as nx
 import numpy as np
 import scipy.linalg as la
@@ -16,232 +33,162 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
+SEED = 0
+HIDDEN_DIM = 16
+FEATURE_NAMES = ("normalised degree", "local clustering", "bias")
+UNTRAINED_NOTE = (
+    "Untrained network with fixed-seed weights: this shows how the architecture mixes structural "
+    "features (degree, clustering), not anything learned from data."
+)
 
-# ---------------------------------------------------------------------------
-# 1. GCN Architecture (Kipf & Welling)
-# ---------------------------------------------------------------------------
+
+def _xavier(shape: Tuple[int, ...], generator: torch.Generator) -> nn.Parameter:
+    tensor = torch.empty(shape)
+    nn.init.xavier_uniform_(tensor, generator=generator)
+    return nn.Parameter(tensor)
+
+
 class GCNLayer(nn.Module):
-    def __init__(self, in_features: int, out_features: int):
+    def __init__(self, in_features: int, out_features: int, generator: torch.Generator, activate: bool = True):
         super().__init__()
-        self.W = nn.Linear(in_features, out_features, bias=False)
-        nn.init.xavier_uniform_(self.W.weight)
+        self.W = _xavier((in_features, out_features), generator)
+        self.activate = activate
 
     def forward(self, A_norm: torch.Tensor, X: torch.Tensor) -> torch.Tensor:
-        # A_norm @ X @ W
-        AX = torch.matmul(A_norm, X)
-        return F.relu(self.W(AX))
+        out = A_norm @ X @ self.W
+        return F.relu(out) if self.activate else out
 
 
-class SaliencyGCN(nn.Module):
-    def __init__(self, hidden_dim: int = 16):
-        super().__init__()
-        self.layer1 = GCNLayer(1, hidden_dim)
-        self.layer2 = GCNLayer(hidden_dim, 1)
-
-    def forward(self, A_norm: torch.Tensor, X: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        h1 = self.layer1(A_norm, X)
-        out = self.layer2(A_norm, h1)
-        return out, h1
-
-
-# ---------------------------------------------------------------------------
-# 2. GAT Architecture (Graph Attention Network)
-# ---------------------------------------------------------------------------
 class GATLayer(nn.Module):
-    def __init__(self, in_features: int, out_features: int):
+    def __init__(self, in_features: int, out_features: int, generator: torch.Generator, activate: bool = True):
         super().__init__()
-        self.W = nn.Linear(in_features, out_features, bias=False)
-        self.a_src = nn.Parameter(torch.zeros(out_features, 1))
-        self.a_dst = nn.Parameter(torch.zeros(out_features, 1))
-        self.leaky_relu = nn.LeakyReLU(0.2)
-
-        nn.init.xavier_uniform_(self.W.weight)
-        nn.init.xavier_uniform_(self.a_src)
-        nn.init.xavier_uniform_(self.a_dst)
+        self.W = _xavier((in_features, out_features), generator)
+        self.a_src = _xavier((out_features, 1), generator)
+        self.a_dst = _xavier((out_features, 1), generator)
+        self.activate = activate
 
     def forward(self, adj_mask: torch.Tensor, X: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        # X: [N, in_features]
-        # h: [N, out_features]
-        h = self.W(X)
-        N = h.size(0)
-
-        # Self-attention coefficients e_ij = LeakyReLU(a_src^T h_i + a_dst^T h_j)
-        score_src = torch.matmul(h, self.a_src)  # [N, 1]
-        score_dst = torch.matmul(h, self.a_dst)  # [N, 1]
-        e = self.leaky_relu(score_src + score_dst.t())  # [N, N]
-
-        # Mask non-edges with large negative value
-        mask = (adj_mask > 0)
-        e_masked = torch.where(mask, e, torch.full_like(e, -1e9))
-
-        # Softmax over neighborhood
-        alpha = F.softmax(e_masked, dim=1)  # [N, N]
-
-        out = F.relu(torch.matmul(alpha, h))
-        return out, alpha
+        h = X @ self.W
+        scores = F.leaky_relu(h @ self.a_src + (h @ self.a_dst).T, 0.2)
+        scores = torch.where(adj_mask > 0, scores, torch.full_like(scores, -1e9))
+        alpha = F.softmax(scores, dim=1)
+        out = alpha @ h
+        return (F.relu(out) if self.activate else out), alpha
 
 
-class SaliencyGAT(nn.Module):
-    def __init__(self, hidden_dim: int = 16):
+class SAGELayer(nn.Module):
+    def __init__(self, in_features: int, out_features: int, generator: torch.Generator, activate: bool = True):
         super().__init__()
-        self.layer1 = GATLayer(1, hidden_dim)
-        self.layer2 = GATLayer(hidden_dim, 1)
+        self.W = _xavier((2 * in_features, out_features), generator)
+        self.activate = activate
 
-    def forward(self, adj_mask: torch.Tensor, X: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        h1, alpha1 = self.layer1(adj_mask, X)
-        out, alpha2 = self.layer2(adj_mask, h1)
-        return out, h1, alpha1
-
-
-# ---------------------------------------------------------------------------
-# 3. GraphSAGE Architecture (Mean Neighborhood Aggregation)
-# ---------------------------------------------------------------------------
-class GraphSAGELayer(nn.Module):
-    def __init__(self, in_features: int, out_features: int):
-        super().__init__()
-        self.W = nn.Linear(in_features * 2, out_features, bias=False)
-        nn.init.xavier_uniform_(self.W.weight)
-
-    def forward(self, A_norm: torch.Tensor, X: torch.Tensor) -> torch.Tensor:
-        # Neighborhood mean pooling
-        neigh_mean = torch.matmul(A_norm, X)
-        # Concatenate self with neighborhood
-        concat = torch.cat([X, neigh_mean], dim=1)
-        return F.relu(self.W(concat))
+    def forward(self, A_mean: torch.Tensor, X: torch.Tensor) -> torch.Tensor:
+        out = torch.cat([X, A_mean @ X], dim=1) @ self.W
+        return F.relu(out) if self.activate else out
 
 
-class SaliencyGraphSAGE(nn.Module):
-    def __init__(self, hidden_dim: int = 16):
-        super().__init__()
-        self.layer1 = GraphSAGELayer(1, hidden_dim)
-        self.layer2 = GraphSAGELayer(hidden_dim, 1)
+def _structural_features(G: nx.Graph, nodes: list) -> np.ndarray:
+    degrees = np.array([G.degree(v) for v in nodes], dtype=np.float32)
+    max_degree = degrees.max() if degrees.size and degrees.max() > 0 else 1.0
+    clustering = nx.clustering(G)
+    return np.column_stack([
+        degrees / max_degree,
+        np.array([clustering[v] for v in nodes], dtype=np.float32),
+        np.ones(len(nodes), dtype=np.float32),
+    ]).astype(np.float32)
 
-    def forward(self, A_norm: torch.Tensor, X: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        h1 = self.layer1(A_norm, X)
-        out = self.layer2(A_norm, h1)
-        return out, h1
 
-
-# ---------------------------------------------------------------------------
-# Embedding 2D PCA Projection Utility
-# ---------------------------------------------------------------------------
-def _project_embeddings_2d(H_np: np.ndarray, nodes: list) -> Dict[Any, List[float]]:
-    """Projects hidden features onto first 2 principal components."""
-    N = H_np.shape[0]
-    if N == 0:
+def _project_embeddings_2d(H: np.ndarray, nodes: list) -> Dict[Any, List[float]]:
+    """Project hidden states onto their first two principal components, scaled to [-1, 1]."""
+    n = H.shape[0]
+    if n == 0:
         return {}
-    if N <= 2:
-        return {node: [round(float(i * 1.0), 4), 0.0] for i, node in enumerate(nodes)}
-
-    # Center representations
-    H_centered = H_np - np.mean(H_np, axis=0, keepdims=True)
-    U, s, Vt = la.svd(H_centered, full_matrices=False)
-    # 2D projection
-    coords_2d = U[:, :2] * s[:2] if len(s) >= 2 else np.pad(U[:, :1] * s[:1], ((0, 0), (0, 1)))
-
-    # Normalize to [-1, 1] range for visual plotting
-    max_abs = np.max(np.abs(coords_2d))
-    if max_abs > 1e-8:
-        coords_2d = coords_2d / max_abs
-
-    return {node: [round(float(coords_2d[i, 0]), 4), round(float(coords_2d[i, 1]), 4)] for i, node in enumerate(nodes)}
+    if n <= 2:
+        return {node: [float(i), 0.0] for i, node in enumerate(nodes)}
+    centred = H - H.mean(axis=0, keepdims=True)
+    U, s, _ = la.svd(centred, full_matrices=False)
+    coords = U[:, :2] * s[:2] if len(s) >= 2 else np.pad(U[:, :1] * s[:1], ((0, 0), (0, 1)))
+    scale = np.max(np.abs(coords))
+    if scale > 1e-8:
+        coords = coords / scale
+    return {node: [round(float(coords[i, 0]), 4), round(float(coords[i, 1]), 4)] for i, node in enumerate(nodes)}
 
 
-# ---------------------------------------------------------------------------
-# Saliency Computation & Full GNN Inspection
-# ---------------------------------------------------------------------------
 def compute_gnn_comparison(G: nx.Graph, model_type: str = "GCN") -> dict:
-    """
-    Executes specified GNN architecture (GCN, GAT, or GraphSAGE), extracts
-    layer representations, attention coefficients, and structural gradient saliency.
-    """
+    """Run one untrained, fixed-seed forward/backward pass of the chosen architecture."""
     if G.number_of_nodes() == 0:
         return {
             "model_type": model_type,
             "saliency_scores": {},
             "attention_weights": [],
             "embeddings_2d": {},
+            "saliency_status": "unavailable",
+            "note": "The graph has no vertices.",
         }
 
     nodes = list(G.nodes())
+    index = {node: i for i, node in enumerate(nodes)}
     n = len(nodes)
-    node_to_idx = {node: i for i, node in enumerate(nodes)}
+    generator = torch.Generator().manual_seed(SEED)
 
-    # Adjacency matrix with self-loops
-    A_np = nx.adjacency_matrix(G).toarray().astype(np.float32)
-    A_np_loop = A_np + np.eye(n, dtype=np.float32)
+    A = nx.adjacency_matrix(G, nodelist=nodes).toarray().astype(np.float32)
+    A_loop = A + np.eye(n, dtype=np.float32)
+    A_mean = A_loop / A_loop.sum(axis=1, keepdims=True)
 
-    # Row-normalized adjacency
-    deg = A_np_loop.sum(axis=1, keepdims=True)
-    deg[deg == 0] = 1.0
-    A_norm = A_np_loop / deg
+    A_mean_t = torch.tensor(A_mean)
+    mask_t = torch.tensor(A_loop)
+    X = torch.tensor(_structural_features(G, nodes), requires_grad=True)
+    d_in = X.shape[1]
 
-    A_tensor = torch.tensor(A_norm, dtype=torch.float32)
-    A_mask = torch.tensor(A_np_loop, dtype=torch.float32)
-    X = torch.ones((n, 1), dtype=torch.float32, requires_grad=True)
-
-    model_type_upper = model_type.upper()
-    attention_list = []
-
-    if "GAT" in model_type_upper:
-        model = SaliencyGAT()
-        model.eval()
-        out, h1, alpha = model(A_mask, X)
-
-        # Extract attention weights for existing edges
+    attention: List[Dict[str, Any]] = []
+    kind = model_type.upper()
+    if "GAT" in kind:
+        layer1 = GATLayer(d_in, HIDDEN_DIM, generator)
+        layer2 = GATLayer(HIDDEN_DIM, 1, generator, activate=False)
+        h1, alpha = layer1(mask_t, X)
+        out, _ = layer2(mask_t, h1)
         alpha_np = alpha.detach().numpy()
         for u, v in G.edges():
-            iu, iv = node_to_idx[u], node_to_idx[v]
-            attention_list.append({
-                "source": u,
-                "target": v,
-                "weight": round(float(alpha_np[iu, iv]), 4),
-            })
-            attention_list.append({
-                "source": v,
-                "target": u,
-                "weight": round(float(alpha_np[iv, iu]), 4),
-            })
+            iu, iv = index[u], index[v]
+            attention.append({"source": u, "target": v, "weight": round(float(alpha_np[iu, iv]), 4)})
+            attention.append({"source": v, "target": u, "weight": round(float(alpha_np[iv, iu]), 4)})
         arch_name = "Graph Attention Network (GAT)"
-
-    elif "SAGE" in model_type_upper:
-        model = SaliencyGraphSAGE()
-        model.eval()
-        out, h1 = model(A_tensor, X)
+    elif "SAGE" in kind:
+        layer1 = SAGELayer(d_in, HIDDEN_DIM, generator)
+        layer2 = SAGELayer(HIDDEN_DIM, 1, generator, activate=False)
+        h1 = layer1(A_mean_t, X)
+        out = layer2(A_mean_t, h1)
         arch_name = "GraphSAGE (Mean Pooling)"
-
     else:
-        model = SaliencyGCN()
-        model.eval()
-        out, h1 = model(A_tensor, X)
+        layer1 = GCNLayer(d_in, HIDDEN_DIM, generator)
+        layer2 = GCNLayer(HIDDEN_DIM, 1, generator, activate=False)
+        h1 = layer1(A_mean_t, X)
+        out = layer2(A_mean_t, h1)
         arch_name = "Graph Convolutional Network (GCN)"
 
-    # Compute gradient saliency
-    loss = out.sum()
-    loss.backward()
+    out.sum().backward()
+    grads = X.grad.abs().sum(dim=1).numpy()  # per-node L1 norm over input features
 
-    grads = X.grad.abs().squeeze().numpy()
-    if np.ndim(grads) == 0:
-        grads = np.array([float(grads)])
-
-    min_g, max_g = grads.min(), grads.max()
-    if max_g > min_g:
-        grads_norm = (grads - min_g) / (max_g - min_g)
+    note = UNTRAINED_NOTE
+    if float(grads.max()) <= 1e-10:
+        saliency: Dict[Any, float] = {}
+        status = "unavailable"
+        note += " Saliency is unavailable: every input gradient vanished for this graph."
     else:
-        grads_norm = np.zeros_like(grads)
-
-    saliency = {node: round(float(val), 4) for node, val in zip(nodes, grads_norm)}
-    embeddings_2d = _project_embeddings_2d(h1.detach().numpy(), nodes)
+        lo, hi = float(grads.min()), float(grads.max())
+        if hi - lo <= 1e-10 * hi:
+            saliency = {node: 0.0 for node in nodes}
+            status = "uniform"
+            note += " Saliency is uniform: all vertices are structurally equivalent to this model."
+        else:
+            saliency = {node: round(float((g - lo) / (hi - lo)), 4) for node, g in zip(nodes, grads)}
+            status = "computed"
 
     return {
         "model_type": arch_name,
         "saliency_scores": saliency,
-        "attention_weights": attention_list,
-        "embeddings_2d": embeddings_2d,
+        "attention_weights": attention,
+        "embeddings_2d": _project_embeddings_2d(h1.detach().numpy(), nodes),
+        "saliency_status": status,
+        "note": note,
     }
-
-
-def compute_gradient_saliency(G: nx.Graph) -> dict:
-    """Backward-compatible entrypoint used across standard topology pipeline."""
-    res = compute_gnn_comparison(G, model_type="GCN")
-    return res["saliency_scores"]

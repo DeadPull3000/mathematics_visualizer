@@ -17,8 +17,11 @@ parse_json(raw_data)       -- NetworkX node-link JSON format
 
 Safety limits
 -------------
-MAX_NODES = 2,000   prevents DoS via gigantic vertex sets
-MAX_EDGES = 10,000  prevents DoS via dense adjacency matrices
+MAX_NODES = 1,000   the topology pipeline diagonalises two dense |V| x |V| matrices
+                    (~1.7 s each at 1,000 vertices; ~6.8 s at 2,000)
+MAX_EDGES = 10,000
+Formula graphs are size-checked *before* construction, so e.g. G_400_400
+is rejected instantly instead of after building 160,000 vertices.
 """
 
 from __future__ import annotations
@@ -31,8 +34,11 @@ import networkx as nx
 
 # --- Safety thresholds --------------------------------------------------------
 
-MAX_NODES: Final[int] = 2_000
+MAX_NODES: Final[int] = 1_000
 MAX_EDGES: Final[int] = 10_000
+# Erdos-Renyi formulas are seeded so the same formula always denotes the same graph
+# (and so cached responses are correct). Pass a fourth argument to choose another seed.
+DEFAULT_ER_SEED: Final[int] = 0
 
 # --- Formula regex ------------------------------------------------------------
 # Matches various graph formulas with case-insensitive prefixes and arguments
@@ -89,6 +95,8 @@ def _check_size(graph: nx.Graph, context: str) -> None:
         If |V| > MAX_NODES or |E| > MAX_EDGES.
     """
     n, m = graph.number_of_nodes(), graph.number_of_edges()
+    if n == 0:
+        raise ValueError(f"[{context}] The graph has no vertices.")
     if n > MAX_NODES:
         raise ValueError(
             f"[{context}] The resulting graph has {n:,} nodes, which exceeds "
@@ -98,6 +106,15 @@ def _check_size(graph: nx.Graph, context: str) -> None:
         raise ValueError(
             f"[{context}] The resulting graph has {m:,} edges, which exceeds "
             f"the safety limit of {MAX_EDGES:,}. Please use a smaller input."
+        )
+
+
+def _precheck(n: int, m: int, raw: str) -> None:
+    """Reject formula graphs whose size is known to exceed the limits *before* building them."""
+    if n > MAX_NODES or m > MAX_EDGES:
+        raise ValueError(
+            f"[Formula] {raw.strip()!r} would have {n:,} vertices and {m:,} edges; the limits are "
+            f"{MAX_NODES:,} vertices and {MAX_EDGES:,} edges."
         )
 
 
@@ -219,7 +236,7 @@ def parse_formula(raw_data: str) -> nx.Graph:
         raise ValueError(
             f"[Formula] Could not parse {raw_data!r}. "
             "Supported formats: K_n (complete), C_n (cycle), P_n (path), S_n (star), "
-            "B_n_m (barbell), G_n_m (grid_2d), ER_n_p (erdos_renyi). "
+            "B_n_m (barbell), G_n_m (grid_2d), ER_n_p or ER_n_p_seed (erdos_renyi). "
             "Examples: 'K_5', 'B_5_2', 'ER_10_0.5'. The match is case-insensitive."
         )
 
@@ -232,6 +249,8 @@ def parse_formula(raw_data: str) -> nx.Graph:
             n = int(args[0])
             if n <= 0:
                 raise ValueError("n must be a positive integer.")
+            size = {"K": (n, n * (n - 1) // 2), "C": (n, n), "P": (n, n - 1), "S": (n + 1, n)}[kind]
+            _precheck(*size, raw_data)
             if kind == "K": graph = nx.complete_graph(n)
             elif kind == "C": graph = nx.cycle_graph(n)
             elif kind == "P": graph = nx.path_graph(n)
@@ -241,19 +260,24 @@ def parse_formula(raw_data: str) -> nx.Graph:
             if kind == "B":
                 if n < 2 or m < 0:
                     raise ValueError("Barbell graph requires n >= 2 and m >= 0.")
+                _precheck(2 * n + m, n * (n - 1) + m + 1, raw_data)
                 graph = nx.barbell_graph(n, m)
             elif kind == "G":
                 if n <= 0 or m <= 0:
                     raise ValueError("Grid graph requires positive integers n and m.")
+                _precheck(n * m, n * (m - 1) + m * (n - 1), raw_data)
                 graph = nx.grid_2d_graph(n, m)
                 # Relabel tuple nodes to integers to work with our engine
                 graph = nx.convert_node_labels_to_integers(graph)
-        elif kind == "ER" and len(args) == 2:
+        elif kind == "ER" and len(args) in (2, 3):
             n = int(args[0])
             p = float(args[1])
+            seed = int(args[2]) if len(args) == 3 else DEFAULT_ER_SEED
             if n <= 0 or not (0.0 <= p <= 1.0):
                 raise ValueError("n must be a positive integer and p must be between 0.0 and 1.0.")
-            graph = nx.erdos_renyi_graph(n, p)
+            # Expected edge count; the exact count is re-checked after generation.
+            _precheck(n, int(p * n * (n - 1) / 2), raw_data)
+            graph = nx.erdos_renyi_graph(n, p, seed=seed)
         else:
             raise ValueError(f"Unknown formula or wrong number of arguments for {kind}.")
     except ValueError as e:

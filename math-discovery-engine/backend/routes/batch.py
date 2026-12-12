@@ -8,10 +8,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
 from models.batch import BatchRequest, BatchResponse
+from models.limits import BATCH_MAX_SAMPLES
+from errors import new_error_id
 from services.batch import generate_batch_data, generate_single_sample
 
 log = logging.getLogger("math-engine.routes.batch")
@@ -24,17 +27,9 @@ router = APIRouter(tags=["Batch Dataset Explorer"])
     summary="Generate a batch of random graphs and invariants",
     status_code=status.HTTP_200_OK,
 )
-async def process_batch(payload: BatchRequest) -> BatchResponse:
+def process_batch(payload: BatchRequest) -> BatchResponse:
     """Generate a random dataset of Erdos-Renyi graphs with topological invariants."""
-    try:
-        data = generate_batch_data(payload.num_samples)
-        return BatchResponse(data=data)
-    except Exception as exc:
-        log.exception("Batch generation failed: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Batch generation error: {exc}",
-        ) from exc
+    return BatchResponse(data=generate_batch_data(payload.num_samples))
 
 
 @router.get(
@@ -44,14 +39,15 @@ async def process_batch(payload: BatchRequest) -> BatchResponse:
     status_code=status.HTTP_200_OK,
 )
 async def stream_batch(
-    num_samples: int = Query(default=100, ge=5, le=500, description="Total number of graphs to generate and stream"),
+    num_samples: int = Query(default=100, ge=5, le=BATCH_MAX_SAMPLES, description="Total number of graphs to generate and stream"),
 ) -> StreamingResponse:
     """Streams evaluated graph invariant vectors one-by-one via Server-Sent Events (SSE)."""
     async def sse_event_stream():
+        idx = -1  # defined before the loop so the cancellation handler can always log it
         try:
             for idx in range(num_samples):
-                # Generate sample
-                sample = generate_single_sample(idx)
+                # CPU work goes to the threadpool so the event loop keeps serving other requests.
+                sample = await run_in_threadpool(generate_single_sample, idx)
                 payload = json.dumps({
                     "current": idx + 1,
                     "total": num_samples,
@@ -64,9 +60,11 @@ async def stream_batch(
             yield f"event: complete\ndata: {json.dumps({'status': 'complete', 'total': num_samples})}\n\n"
         except asyncio.CancelledError:
             log.info("Batch streaming client disconnected at sample %d", idx)
-        except Exception as exc:
-            log.exception("Streaming batch error: %s", exc)
-            yield f"event: error\ndata: {json.dumps({'error': str(exc)})}\n\n"
+        except Exception:
+            error_id = new_error_id()
+            log.exception("Streaming batch error %s", error_id)
+            payload = {"error": f"Batch streaming failed (reference {error_id}).", "error_id": error_id}
+            yield f"event: error\ndata: {json.dumps(payload)}\n\n"
 
     return StreamingResponse(
         sse_event_stream(),

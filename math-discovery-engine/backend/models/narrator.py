@@ -4,12 +4,16 @@ from __future__ import annotations
 from typing import Any, Dict, List
 from pydantic import BaseModel, Field
 
+from .limits import MAX_GRAPH_INPUT_CHARS, MAX_SHORT_TEXT, NARRATOR_MAX_KEYS
+
 
 class NarratorRequest(BaseModel):
     """Payload for generating mathematical narrative commentary."""
-    domain: str = Field(..., description="Active mathematical domain (topology, algebraic, knot, manifold, circuit, tda)")
-    invariants: Dict[str, Any] = Field(default_factory=dict, description="Invariants dictionary computed for the object")
-    formula: str = Field("", description="Input formula or raw expression")
+    domain: str = Field(..., max_length=MAX_SHORT_TEXT, description="Active mathematical domain")
+    invariants: Dict[str, Any] = Field(
+        default_factory=dict, max_length=NARRATOR_MAX_KEYS, description="Invariants dictionary computed for the object"
+    )
+    formula: str = Field("", max_length=MAX_GRAPH_INPUT_CHARS, description="Input formula or raw expression")
 
 
 class NarratorResponse(BaseModel):

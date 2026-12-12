@@ -58,15 +58,12 @@ def classify_graph(G: nx.Graph) -> dict:
         except Exception:
             pass
 
-    # Girth (length of shortest cycle)
+    # Girth (length of a shortest cycle). The minimum length over a cycle *basis* is not the girth
+    # in general, so use the exact BFS-based algorithm. None for acyclic graphs.
     girth = None
     if n <= 1000:
-        try:
-            cycles = nx.cycle_basis(G)
-            if cycles:
-                girth = min(len(c) for c in cycles)
-        except Exception:
-            pass
+        g = nx.girth(G)
+        girth = None if g == float("inf") else int(g)
 
     # Transitivity and average clustering
     try:

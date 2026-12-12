@@ -14,13 +14,17 @@ import numpy as np
 import scipy.linalg
 
 from models.topology import GraphMetadata, TopologyMetadata
-from ml_engine import compute_gradient_saliency
-from topology import compute_spectral_topology, compute_simplicial_homology
+from topology import compute_simplicial_homology, compute_spectral_topology, compute_structural_saliency
 from .classifier import classify_graph
 from .ihara import compute_ihara_zeta
 from .ricci import compute_ollivier_ricci
 
 log = logging.getLogger("math-engine.services.topology")
+
+# The frontier invariants are dense and super-linear; they are only attached to small graphs here.
+IHARA_MAX_NODES = 60
+RICCI_MAX_EDGES = 200
+SALIENCY_METHOD = "Two-step random-walk in-flow 1ᵀP² (P = row-normalised A + I)"
 
 
 def compute_metadata(graph: nx.Graph, planarity_limit: int = 1000) -> GraphMetadata:
@@ -61,20 +65,20 @@ def compute_full_topology(graph: nx.Graph) -> TopologyMetadata:
     """
     spec = compute_spectral_topology(graph)
     homology = compute_simplicial_homology(graph)
-    saliency = compute_gradient_saliency(graph)
+    saliency = compute_structural_saliency(graph)
     family_classification = classify_graph(graph)
 
     # Phase 6: Mathematical Frontiers (Ihara Zeta & Ollivier-Ricci Curvature)
     ihara_data = None
     ricci_data = None
     try:
-        if graph.number_of_nodes() <= 60:
+        if graph.number_of_nodes() <= IHARA_MAX_NODES:
             ihara_data = compute_ihara_zeta(graph)
     except Exception as e:
         log.warning(f"Ihara zeta calculation skipped: {e}")
 
     try:
-        if graph.number_of_edges() <= 200:
+        if graph.number_of_edges() <= RICCI_MAX_EDGES:
             ricci_data = compute_ollivier_ricci(graph)
     except Exception as e:
         log.warning(f"Ricci curvature calculation skipped: {e}")
@@ -84,7 +88,11 @@ def compute_full_topology(graph: nx.Graph) -> TopologyMetadata:
         fiedler_vector=spec["fiedler_vector"],
         algebraic_connectivity=spec["algebraic_connectivity"],
         betti_numbers=homology["betti_numbers"],
-        saliency_scores=saliency,
+        homology_status=homology["homology_status"],
+        homology_note=homology["homology_note"],
+        saliency_scores=saliency["scores"],
+        saliency_method=SALIENCY_METHOD,
+        saliency_note=saliency["note"],
         normalized_eigenvalues=spec["normalized_eigenvalues"],
         spectral_gap=spec["spectral_gap"],
         cheeger_bounds=spec["cheeger_bounds"],

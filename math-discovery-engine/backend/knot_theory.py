@@ -1,16 +1,33 @@
+"""
+Torus Knots
+===========
+Geometry and classical invariants of the (p, q)-torus knot T(p, q).
+
+The closed-form invariants used here hold only when gcd(p, q) = 1. Otherwise
+T(p, q) is a *link* with gcd(p, q) components, so such inputs are rejected
+rather than reported with knot formulas that do not apply.
+"""
+
+import math
+
 import numpy as np
 import sympy as sp
 
+MAX_PQ = 30
+
+
 def compute_alexander_polynomial(p: int, q: int) -> str:
-    """Computes the exact Alexander polynomial Delta(t) for a (p, q)-torus knot."""
-    try:
-        t = sp.symbols('t')
-        num = (t**(p * q) - 1) * (t - 1)
-        den = (t**p - 1) * (t**q - 1)
-        poly = sp.cancel(num / den)
-        return str(sp.expand(poly))
-    except Exception:
-        return "1"
+    """
+    Exact Alexander polynomial of T(p, q):
+        Delta(t) = (t^(pq) - 1)(t - 1) / ((t^p - 1)(t^q - 1)).
+    Raises on failure. It previously returned "1" (the unknot's polynomial)
+    on any error, which turned a failure into a confident, wrong answer.
+    """
+    t = sp.symbols("t")
+    quotient, remainder = sp.div(sp.expand((t**(p * q) - 1) * (t - 1)), sp.expand((t**p - 1) * (t**q - 1)), t)
+    if remainder != 0:
+        raise ArithmeticError(f"Alexander quotient for T({p},{q}) is not a polynomial; gcd(p, q) must be 1.")
+    return str(sp.expand(quotient))
 
 def compute_gauss_linking_integral(nodes: list[dict]) -> tuple[float, dict]:
     """
@@ -64,10 +81,21 @@ def compute_gauss_linking_integral(nodes: list[dict]) -> tuple[float, dict]:
     
     return float(writhe_total), saliency_dict
 
-def generate_torus_knot(p: int, q: int, num_points: int = 200) -> dict:
+def generate_torus_knot(p: int, q: int, num_points: int | None = None) -> dict:
     """
-    Generate 3D coordinates and edges for a (p, q)-torus knot.
+    Generate 3D coordinates and invariants for the (p, q)-torus knot.
+    Raises ValueError (-> HTTP 400) for parameters that do not define a knot.
     """
+    if not (1 <= p <= MAX_PQ and 1 <= q <= MAX_PQ):
+        raise ValueError(f"Torus knot parameters p and q must be integers between 1 and {MAX_PQ}.")
+    if math.gcd(p, q) != 1:
+        raise ValueError(
+            f"T({p},{q}) is not a knot: gcd({p}, {q}) = {math.gcd(p, q)}, so it is a link with "
+            f"{math.gcd(p, q)} components. Choose coprime p and q, e.g. T_3_2 (trefoil) or T_5_2."
+        )
+    if num_points is None:
+        # Sample densely enough that the polygon follows every winding (the writhe is computed on it).
+        num_points = max(200, 24 * max(p, q))
     t = np.linspace(0, 2 * np.pi, num_points, endpoint=False)
     
     r = np.cos(q * t) + 2

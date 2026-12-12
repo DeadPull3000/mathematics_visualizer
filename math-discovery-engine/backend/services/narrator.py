@@ -42,10 +42,15 @@ def _narrate_topology(inv: Dict[str, Any], formula: str) -> NarratorResponse:
     m = metadata.get("num_edges", 0)
     is_connected = metadata.get("is_connected", True)
     is_planar = metadata.get("is_planar", None)
-    betti = topology.get("betti_numbers", [1, 0, 0])
-    b0 = betti[0] if len(betti) > 0 else 1
-    b1 = betti[1] if len(betti) > 1 else 0
-    b2 = betti[2] if len(betti) > 2 else 0
+    # betti_numbers is None when exact homology was skipped or failed: say so, never assume zeros.
+    betti = topology.get("betti_numbers")
+    homology_known = isinstance(betti, list) and len(betti) == 3
+    if homology_known:
+        b0, b1, b2 = betti
+        homology_text = f"evaluates to (β₀={b0}, β₁={b1}, β₂={b2})"
+    else:
+        b0, b1, b2 = metadata.get("num_connected_components", 1), 0, 0
+        homology_text = "was not computed exactly (the complex exceeds the exact budget)"
     alg_conn = topology.get("algebraic_connectivity", 0.0)
     spec_gap = topology.get("spectral_gap", 0.0)
     cheeger = topology.get("cheeger_bounds", {})
@@ -55,7 +60,7 @@ def _narrate_topology(inv: Dict[str, Any], formula: str) -> NarratorResponse:
     summary = (
         f"This simplicial 1-skeleton complex G comprises |V| = {n} vertices and |E| = {m} edges, "
         f"classified canonically as a {fam_name}. "
-        f"Topological clique complex homology evaluates to (β₀={b0}, β₁={b1}, β₂={b2}) with an "
+        f"Its clique-complex homology {homology_text}, with "
         f"algebraic connectivity λ₁ = {alg_conn:.4f}."
     )
 
@@ -72,7 +77,9 @@ def _narrate_topology(inv: Dict[str, Any], formula: str) -> NarratorResponse:
             f"spanned strictly by the uniform harmonic eigenvector 1."
         )
 
-    if b1 > 0:
+    if not homology_known:
+        pass
+    elif b1 > 0:
         triangles = len(topology.get("triangles", []))
         insights.append(
             f"The clique complex exhibits β₁ = {b1} independent non-bounding 1-cycles (topological voids). "
@@ -106,7 +113,8 @@ def _narrate_topology(inv: Dict[str, Any], formula: str) -> NarratorResponse:
 
     # Theoretical connections
     theorems = [
-        "Euler-Poincaré Characteristic: χ = β₀ - β₁ + β₂ = |V| - |E| + |F₂|.",
+        "Euler-Poincaré Formula: χ = Σₖ (-1)ᵏ βₖ = Σₖ (-1)ᵏ |Cₖ|, the alternating count of k-simplices "
+        "(vertices, edges, triangles, tetrahedra, ...).",
         "Cheeger Inequality: λ₁/2 ≤ h(G) ≤ √(2λ₁), bounding the combinatorial bottleneck ratio via the Fiedler eigenvalue.",
         "Hodge-Helmholtz Decomposition: Ker(Δ₁) ≅ H₁(X, ℝ), identifying harmonic 1-forms with topological cycle generators.",
     ]

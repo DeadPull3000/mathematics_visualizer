@@ -3,12 +3,18 @@
 from __future__ import annotations
 from pydantic import BaseModel, Field
 
+from .limits import MAX_SHORT_TEXT, TDA_MAX_NOISE, TDA_MAX_POINTS, TDA_MIN_POINTS
+
 
 class TDARequest(BaseModel):
     """Payload for Topological Data Analysis (Persistent Homology) computations."""
-    shape: str = Field("noisy_circle", description="Point cloud shape: 'noisy_circle', 'noisy_sphere', or 'random_noise'")
-    num_points: int = Field(150, description="Number of sample points in the cloud")
-    noise_level: float = Field(0.15, description="Standard deviation of Gaussian noise added to coordinates")
+    shape: str = Field(
+        "noisy_circle",
+        max_length=MAX_SHORT_TEXT,
+        description="Point cloud shape: 'noisy_circle', 'noisy_sphere', or 'random_noise'",
+    )
+    num_points: int = Field(150, ge=TDA_MIN_POINTS, le=TDA_MAX_POINTS, description="Number of sample points")
+    noise_level: float = Field(0.15, ge=0.0, le=TDA_MAX_NOISE, description="Std. dev. of Gaussian coordinate noise")
 
 
 class TDAResponse(BaseModel):

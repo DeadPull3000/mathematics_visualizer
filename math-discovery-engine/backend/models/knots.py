@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 class KnotRequest(BaseModel):
     """Payload for Knot Theory computations."""
-    formula: str = Field(..., description="Knot formula, e.g., T_3_2")
+    formula: str = Field(..., min_length=1, max_length=32, description="Knot formula, e.g., T_3_2")
 
 
 class KnotResponse(BaseModel):

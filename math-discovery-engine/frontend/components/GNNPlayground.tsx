@@ -24,7 +24,8 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
         model_type: model,
       });
       setData(res);
-      if (onSaliencyUpdate && res.saliency_scores) {
+      // Never replace the current overlay with an empty map when the model's gradients vanished.
+      if (onSaliencyUpdate && res.saliency_status !== "unavailable") {
         onSaliencyUpdate(res.saliency_scores);
       }
     } catch (err) {
@@ -35,8 +36,8 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
   };
 
   const models = [
-    { id: "GCN" as const, name: "GCN", subtitle: "Kipf & Welling", desc: "Normalized symmetric Laplacian aggregation: D̃^{-1/2} Ã D̃^{-1/2}" },
-    { id: "GAT" as const, name: "GAT", subtitle: "Veličković et al.", desc: "Learned self-attention coefficients: softmax(LeakyReLU(a^T [Wh_i || Wh_j]))" },
+    { id: "GCN" as const, name: "GCN", subtitle: "Kipf & Welling", desc: "Neighbourhood averaging with self-loops: D̃⁻¹ Ã X W" },
+    { id: "GAT" as const, name: "GAT", subtitle: "Veličković et al.", desc: "Attention coefficients softmax(LeakyReLU(aᵀ [Wh_i || Wh_j])) — untrained, fixed-seed weights" },
     { id: "GraphSAGE" as const, name: "GraphSAGE", subtitle: "Hamilton et al.", desc: "Neighborhood mean pooling with skip-connection: W · [h_i || MEAN(h_j)]" },
   ];
 
@@ -123,6 +124,12 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
       >
         {models.find((m) => m.id === activeModel)?.desc}
       </div>
+
+      {data?.note && (
+        <p role="note" style={{ color: "#888C8E", fontSize: 10, lineHeight: 1.5, margin: 0 }}>
+          {data.note}
+        </p>
+      )}
 
       {/* If GAT is active, show attention weights */}
       {activeModel === "GAT" && data && data.attention_weights.length > 0 && (

@@ -1,9 +1,10 @@
 """Pydantic models for spectral topology, graph ingestion, and invariants."""
 
 from __future__ import annotations
-from typing import Union
+from typing import Literal, Optional, Union
 from pydantic import BaseModel, Field, field_validator
 from .base import InputType
+from .limits import MAX_GRAPH_INPUT_CHARS
 
 
 class MathRequest(BaseModel):
@@ -16,6 +17,7 @@ class MathRequest(BaseModel):
     raw_data: str = Field(
         ...,
         min_length=1,
+        max_length=MAX_GRAPH_INPUT_CHARS,
         description="Raw string representation of the mathematical object",
         examples=["0 1\n1 2\n2 3\n3 0"],
     )
@@ -62,7 +64,7 @@ class GraphMetadata(BaseModel):
     )
     num_connected_components: int = Field(
         ...,
-        ge=1,
+        ge=0,
         description=(
             "beta_0: the 0th Betti number -- number of path-connected components."
         ),
@@ -90,14 +92,24 @@ class TopologyMetadata(BaseModel):
         ...,
         description="Second smallest eigenvalue of the Laplacian (algebraic connectivity).",
     )
-    betti_numbers: list[int] = Field(
+    betti_numbers: Optional[list[int]] = Field(
         ...,
-        description="Betti numbers (beta_0, beta_1, beta_2) of the Simplicial Clique Complex.",
+        description=(
+            "Betti numbers (beta_0, beta_1, beta_2) of the clique complex. "
+            "None when homology_status is 'skipped' or 'failed' - never a guess."
+        ),
     )
+    homology_status: Literal["computed", "skipped", "failed"] = Field(
+        "computed",
+        description="Whether betti_numbers were computed, skipped for size, or failed.",
+    )
+    homology_note: str = Field("", description="Caveats about the homology computation, in plain language.")
     saliency_scores: dict[Union[int, str], float] = Field(
         ...,
         description="Structural saliency scores mapping node ID to a float between 0.0 and 1.0.",
     )
+    saliency_method: str = Field("", description="Exact definition of the saliency score.")
+    saliency_note: str = Field("", description="Caveats about the saliency scores (e.g. uniform on regular graphs).")
     normalized_eigenvalues: list[float] = Field(
         default_factory=list,
         description="Sorted eigenvalues of the normalized Laplacian L_norm = D^{-1/2} L D^{-1/2}.",

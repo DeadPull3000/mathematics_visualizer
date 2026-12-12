@@ -1,170 +1,157 @@
+"""
+Algebraic Geometry: Implicit Varieties
+======================================
+Evaluates an implicit equation F(x, y, z) = 0 on a voxel grid, extracts the
+zero-level isosurface with Marching Cubes, and runs exact symbolic analysis
+(Jacobian, Hessian determinant, Gröbner basis of <F, dF>, singular points).
+
+User formulas are parsed by :mod:`expressions`; nothing here calls ``eval``.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Optional
+
 import numpy as np
-import numexpr as ne
+import sympy as sp
 from skimage.measure import marching_cubes
 
-import sympy as sp
-import concurrent.futures
+from config import settings
+from expressions import ExpressionError, evaluate, parse_expression, polynomial_degree, to_sympy
+from timeouts import ComputationTimeout, run_with_timeout
+
+log = logging.getLogger("math-engine.algebraic")
+
+VARIABLES = ("x", "y", "z", "t")
+# Gröbner bases are doubly exponential in the worst case; beyond this total degree we do not attempt them.
+MAX_GROBNER_DEGREE = 8
+DISPLAY_SCALE = 20.0
+
+
+def _jacobian_and_hessian(F: sp.Expr, xyz: tuple[sp.Symbol, ...]) -> tuple[list[str], str]:
+    grads = [sp.diff(F, s) for s in xyz]
+    hessian_det = sp.det(sp.hessian(F, xyz))
+    return [str(g) for g in grads], str(hessian_det)
+
+
+def _grobner_and_singularities(F: sp.Expr, xyz: tuple[sp.Symbol, ...]) -> tuple[list[str], list[dict]]:
+    system = [F] + [sp.diff(F, s) for s in xyz]
+    basis = sp.groebner(system, *xyz, order="lex")
+    solutions = sp.solve(system, xyz, dict=True)
+    return [str(p) for p in basis], [{str(k): str(v) for k, v in sol.items()} for sol in solutions]
+
+
+def _symbolic_analysis(expr, parameter_t: float) -> dict[str, Any]:
+    """Exact symbolic invariants. Never raises: failures are reported in symbolic_status/symbolic_note."""
+    result: dict[str, Any] = {
+        "jacobian": [],
+        "hessian_determinant": "",
+        "grobner_basis": [],
+        "exact_singularities": [],
+        "symbolic_status": "complete",
+        "symbolic_note": "",
+    }
+    budget = settings.ALGEBRAIC_SOLVE_TIMEOUT_SEC
+    x, y, z, t = sp.symbols("x y z t")
+    xyz = (x, y, z)
+    F = to_sympy(expr).subs(t, sp.Rational(repr(float(parameter_t))))
+
+    try:
+        result["jacobian"], result["hessian_determinant"] = run_with_timeout(
+            _jacobian_and_hessian, F, xyz, timeout=budget
+        )
+    except ComputationTimeout:
+        result.update(symbolic_status="timeout", symbolic_note="Jacobian/Hessian did not finish within the time budget.")
+        return result
+    except Exception:  # noqa: BLE001 - SymPy raises a wide variety of internal errors
+        log.exception("Jacobian/Hessian computation failed")
+        result.update(symbolic_status="failed", symbolic_note="Symbolic differentiation failed for this formula.")
+        return result
+
+    degree: Optional[int] = polynomial_degree(expr)
+    if degree is None:
+        note = "F is not a polynomial, so the Gröbner basis and exact singular points were not computed."
+        result.update(symbolic_status="partial", symbolic_note=note)
+        result["exact_singularities"] = [{"error": note}]
+        return result
+    if degree > MAX_GROBNER_DEGREE:
+        note = (
+            f"F has total degree up to {degree}; exact Gröbner/singularity analysis is limited to degree "
+            f"{MAX_GROBNER_DEGREE} because its cost grows doubly exponentially."
+        )
+        result.update(symbolic_status="partial", symbolic_note=note)
+        result["exact_singularities"] = [{"error": note}]
+        return result
+
+    try:
+        result["grobner_basis"], result["exact_singularities"] = run_with_timeout(
+            _grobner_and_singularities, F, xyz, timeout=budget
+        )
+    except ComputationTimeout:
+        note = f"The singular-locus system was too complex to solve exactly within {budget:g}s."
+        result.update(symbolic_status="timeout", symbolic_note=note)
+        result["exact_singularities"] = [{"error": note}]
+    except Exception:  # noqa: BLE001
+        log.exception("Gröbner/singularity computation failed")
+        note = "Exact singularity analysis failed for this formula."
+        result.update(symbolic_status="failed", symbolic_note=note)
+        result["exact_singularities"] = [{"error": note}]
+    return result
+
 
 def generate_algebraic_variety(formula: str, res: int = 30, bounds: float = 3.0, parameter_t: float = 0.0) -> dict:
     """
-    Evaluates an implicit polynomial equation F(x, y, z) = 0 and extracts its
-    isosurface using the Marching Cubes algorithm, computing the Jacobian,
-    Hessian determinant, and Gröbner basis for singular locus identification.
+    Extract the isosurface F(x, y, z) = 0 on [-bounds, bounds]^3 and compute symbolic invariants.
+    Raises ValueError (-> HTTP 400) for malformed or disallowed formulas.
     """
-    # --- EXACT SYMBOLIC COMPUTATION ---
-    jacobian_strs = []
-    exact_sings = []
-    grobner_strs = []
-    hessian_det_str = ""
-    
     try:
-        x_sym, y_sym, z_sym, t_sym = sp.symbols('x y z t')
-        # Substitute parameter_t into formula if t appears
-        F_raw = sp.sympify(formula)
-        F = F_raw.subs(t_sym, parameter_t)
-        
-        Fx = sp.diff(F, x_sym)
-        Fy = sp.diff(F, y_sym)
-        Fz = sp.diff(F, z_sym)
-        
-        jacobian_strs = [str(Fx), str(Fy), str(Fz)]
-        
-        # Hessian matrix & determinant
-        H = sp.hessian(F, (x_sym, y_sym, z_sym))
-        hessian_det_str = str(sp.det(H))
+        expr = parse_expression(formula, VARIABLES)
+    except ExpressionError as exc:
+        raise ValueError(str(exc)) from None
 
-        # Gröbner basis computation under lexicographic term order
-        try:
-            gb = sp.groebner([F, Fx, Fy, Fz], (x_sym, y_sym, z_sym), order='lex')
-            grobner_strs = [str(poly) for poly in gb]
-        except Exception:
-            grobner_strs = []
-        
-        def solve_singularities():
-            return sp.solve([F, Fx, Fy, Fz], (x_sym, y_sym, z_sym), dict=True)
-            
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-            future = executor.submit(solve_singularities)
-            # Timeout after 3 seconds to avoid blocking the server
-            sols = future.result(timeout=3.0)
-            
-        for sol in sols:
-            exact_sings.append({str(k): str(v) for k, v in sol.items()})
-    except concurrent.futures.TimeoutError:
-        exact_sings = [{"error": "System too complex for exact real-time solution"}]
-    except Exception as e:
-        exact_sings = [{"error": f"Symbolic computation failed: {str(e)}"}]
-    # ----------------------------------
-    
-    # 1. Generate 3D grid
-    x = np.linspace(-bounds, bounds, res)
-    y = np.linspace(-bounds, bounds, res)
-    z = np.linspace(-bounds, bounds, res)
-    
-    # We use indexing='ij' to match standard marching_cubes expectations
-    X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
-    
-    # 2. Evaluate the formula using numexpr
-    local_dict = {'x': X, 'y': Y, 'z': Z, 't': parameter_t}
+    symbolic = _symbolic_analysis(expr, parameter_t)
+
+    # --- Numeric isosurface ---------------------------------------------------
+    axis = np.linspace(-bounds, bounds, res)
+    X, Y, Z = np.meshgrid(axis, axis, axis, indexing="ij")
+    V = np.broadcast_to(evaluate(expr, {"x": X, "y": Y, "z": Z, "t": float(parameter_t)}), X.shape)
+    if not np.isfinite(V).any():
+        raise ValueError("The formula is undefined everywhere inside the sampling box.")
+
     try:
-        # V is a 3D numpy array of shape (res, res, res)
-        V = ne.evaluate(formula, local_dict=local_dict)
-    except Exception as e:
-        raise ValueError(f"Failed to evaluate formula: {e}")
-        
-    # 3. Extract isosurface at level=0.0
-    try:
-        verts, faces, normals, values = marching_cubes(V, level=0.0)
-    except ValueError as e:
-        raise ValueError("No zero-level surface found within the specified bounds.") from e
-        
-    # verts contains indices into the 3D grid [0, res-1]
-    # 4. Map them back to the actual [-bounds, bounds] mathematical coordinates
-    # For a grid of size `res`, index `i` maps to:
-    # x_val = -bounds + (i / (res - 1)) * (2 * bounds)
-    scale_factor = (2.0 * bounds) / (res - 1)
-    
-    # Mathematical coordinates
-    math_verts = -bounds + verts * scale_factor
-    
-    # Scale coordinates by 20 for 3D viewer (fx, fy, fz)
-    display_verts = math_verts * 20.0
-    
-    # 5. Calculate Singularities (gradient magnitude of V)
-    # np.gradient returns a list of 3 arrays (gradient along axis 0, 1, 2)
+        verts, faces, _normals, _values = marching_cubes(np.ascontiguousarray(V, dtype=float), level=0.0)
+    except (ValueError, RuntimeError) as exc:
+        raise ValueError("No zero-level surface found within the specified bounds.") from exc
+
+    scale = (2.0 * bounds) / (res - 1)
+    display_verts = (-bounds + verts * scale) * DISPLAY_SCALE
+
+    # Singularity score: high where the sampled gradient |grad F| is small.
     grad_x, grad_y, grad_z = np.gradient(V)
-    
-    # For each vertex (which are floating point indices into V), we can grab the nearest grid point
-    # or interpolate. Nearest grid point is easiest:
-    nearest_indices = np.round(verts).astype(int)
-    # Clip to be safe
-    nearest_indices = np.clip(nearest_indices, 0, res - 1)
-    
-    idx_x = nearest_indices[:, 0]
-    idx_y = nearest_indices[:, 1]
-    idx_z = nearest_indices[:, 2]
-    
-    # Gradients at these points
-    gx = grad_x[idx_x, idx_y, idx_z]
-    gy = grad_y[idx_x, idx_y, idx_z]
-    gz = grad_z[idx_x, idx_y, idx_z]
-    
-    mag = np.sqrt(gx**2 + gy**2 + gz**2)
-    
-    # Singularity Score = 1.0 / (1.0 + mag)
-    raw_scores = 1.0 / (1.0 + mag)
-    
-    # Normalize scores to be between 0.0 and 1.0 (though it's already bounded, it might not span the range)
-    min_score = np.min(raw_scores)
-    max_score = np.max(raw_scores)
-    
-    if max_score > min_score:
-        scores = (raw_scores - min_score) / (max_score - min_score)
-    else:
-        scores = np.zeros_like(raw_scores)
-        
-    saliency_scores = {int(i): float(scores[i]) for i in range(len(verts))}
-    
-    # 6. Create nodes
-    nodes = []
-    for i, v in enumerate(display_verts):
-        nodes.append({
-            "id": int(i),
-            "fx": float(v[0]),
-            "fy": float(v[1]),
-            "fz": float(v[2])
-        })
-        
-    # 7. Create faces and edges
-    faces_list = []
-    edges_set = set()
-    
-    for face in faces:
-        v0, v1, v2 = int(face[0]), int(face[1]), int(face[2])
-        faces_list.append([v0, v1, v2])
-        
-        # Add edges (sorted to avoid duplicates in opposite directions)
-        e1 = tuple(sorted((v0, v1)))
-        e2 = tuple(sorted((v1, v2)))
-        e3 = tuple(sorted((v2, v0)))
-        
-        edges_set.add(e1)
-        edges_set.add(e2)
-        edges_set.add(e3)
-        
-    edges_list = [[e[0], e[1]] for e in edges_set]
-    
+    idx = np.clip(np.round(verts).astype(int), 0, res - 1)
+    gx = grad_x[idx[:, 0], idx[:, 1], idx[:, 2]]
+    gy = grad_y[idx[:, 0], idx[:, 1], idx[:, 2]]
+    gz = grad_z[idx[:, 0], idx[:, 1], idx[:, 2]]
+    raw_scores = 1.0 / (1.0 + np.sqrt(gx**2 + gy**2 + gz**2))
+    raw_scores = np.nan_to_num(raw_scores, nan=0.0)
+    lo, hi = float(np.min(raw_scores)), float(np.max(raw_scores))
+    scores = (raw_scores - lo) / (hi - lo) if hi > lo else np.zeros_like(raw_scores)
+
+    nodes = [
+        {"id": i, "fx": float(v[0]), "fy": float(v[1]), "fz": float(v[2])}
+        for i, v in enumerate(display_verts)
+    ]
+    faces_list = [[int(a), int(b), int(c)] for a, b, c in faces]
+    edges_set: set[tuple[int, int]] = set()
+    for a, b, c in faces_list:
+        edges_set.update({tuple(sorted((a, b))), tuple(sorted((b, c))), tuple(sorted((c, a)))})
+
     return {
         "nodes": nodes,
         "faces": faces_list,
-        "edges": edges_list,
-        "invariants": {
-            "num_vertices": len(nodes),
-            "num_faces": len(faces_list)
-        },
-        "saliency_scores": saliency_scores,
-        "jacobian": jacobian_strs,
-        "exact_singularities": exact_sings,
-        "grobner_basis": grobner_strs,
-        "hessian_determinant": hessian_det_str,
+        "edges": [[a, b] for a, b in edges_set],
+        "invariants": {"num_vertices": len(nodes), "num_faces": len(faces_list)},
+        "saliency_scores": {i: float(s) for i, s in enumerate(scores)},
+        **symbolic,
     }

@@ -3,10 +3,12 @@
 from __future__ import annotations
 from pydantic import BaseModel, Field
 
+from .limits import MAX_CIRCUIT_CHARS
+
 
 class CircuitRequest(BaseModel):
     """Payload for Complexity Theory boolean circuit computations."""
-    formula: str = Field(..., description="Boolean logic formula string")
+    formula: str = Field(..., min_length=1, max_length=MAX_CIRCUIT_CHARS, description="Boolean logic formula string")
 
 
 class CircuitResponse(BaseModel):

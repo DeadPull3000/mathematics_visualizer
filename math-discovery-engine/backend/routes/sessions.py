@@ -5,24 +5,36 @@ Endpoints for saving, loading, listing, and organizing mathematical exploration 
 """
 
 from __future__ import annotations
+import json
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, HTTPException, Path, status
+from pydantic import BaseModel, Field, field_validator
 
 import storage
+from models.limits import MAX_GRAPH_INPUT_CHARS, MAX_SHORT_TEXT
+
+MAX_RESULT_BYTES = 2_000_000
+SessionId = Path(..., min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 router = APIRouter(tags=["Session Persistence"])
 
 
 class CreateSessionRequest(BaseModel):
-    title: str = Field("Untitled Session", description="Human-readable session title")
+    title: str = Field("Untitled Session", max_length=MAX_SHORT_TEXT, description="Human-readable session title")
 
 
 class SaveExplorationRequest(BaseModel):
-    domain: str = Field(..., description="Active domain identifier")
-    input_type: str = Field(..., description="Input parsing type: 'edge_list' | 'formula' | 'json'")
-    raw_data: str = Field(..., description="Input string submitted")
+    domain: str = Field(..., min_length=1, max_length=MAX_SHORT_TEXT, description="Active domain identifier")
+    input_type: str = Field(..., max_length=MAX_SHORT_TEXT, description="Input parsing type")
+    raw_data: str = Field(..., max_length=MAX_GRAPH_INPUT_CHARS, description="Input string submitted")
     result_data: Any = Field(..., description="Full mathematical result response dictionary")
+
+    @field_validator("result_data")
+    @classmethod
+    def _bounded_result(cls, value: Any) -> Any:
+        if len(json.dumps(value, default=str)) > MAX_RESULT_BYTES:
+            raise ValueError(f"result_data exceeds {MAX_RESULT_BYTES:,} bytes when serialised.")
+        return value
 
 
 @router.get(
@@ -30,7 +42,7 @@ class SaveExplorationRequest(BaseModel):
     summary="List all persistent exploration sessions",
     status_code=status.HTTP_200_OK,
 )
-async def list_sessions() -> List[Dict[str, Any]]:
+def list_sessions() -> List[Dict[str, Any]]:
     """Returns all saved exploration sessions sorted by update time."""
     return storage.list_sessions()
 
@@ -40,7 +52,7 @@ async def list_sessions() -> List[Dict[str, Any]]:
     summary="Create a new exploration session",
     status_code=status.HTTP_201_CREATED,
 )
-async def create_session(payload: CreateSessionRequest) -> Dict[str, Any]:
+def create_session(payload: CreateSessionRequest) -> Dict[str, Any]:
     """Initializes a new session ledger."""
     return storage.create_session(payload.title)
 
@@ -50,7 +62,7 @@ async def create_session(payload: CreateSessionRequest) -> Dict[str, Any]:
     summary="Get session details and all saved mathematical explorations",
     status_code=status.HTTP_200_OK,
 )
-async def get_session(session_id: str) -> Dict[str, Any]:
+def get_session(session_id: str = SessionId) -> Dict[str, Any]:
     """Retrieve full session history and results."""
     sess = storage.get_session(session_id)
     if not sess:
@@ -66,9 +78,9 @@ async def get_session(session_id: str) -> Dict[str, Any]:
     summary="Save a mathematical exploration result to a session",
     status_code=status.HTTP_201_CREATED,
 )
-async def save_exploration_to_session(
-    session_id: str,
+def save_exploration_to_session(
     payload: SaveExplorationRequest,
+    session_id: str = SessionId,
 ) -> Dict[str, Any]:
     """Records an exploration into the session history."""
     return storage.save_exploration(
@@ -85,7 +97,7 @@ async def save_exploration_to_session(
     summary="Delete a session and all associated explorations",
     status_code=status.HTTP_200_OK,
 )
-async def delete_session(session_id: str) -> Dict[str, Any]:
+def delete_session(session_id: str = SessionId) -> Dict[str, Any]:
     """Deletes the specified session."""
     success = storage.delete_session(session_id)
     if not success:

@@ -34,9 +34,15 @@ export function ResultView({
   const planarColor = m.is_planar === null ? "#888C8E" : m.is_planar ? "#6B8075" : "#C05640";
 
   const [copiedLatex, setCopiedLatex] = React.useState(false);
+  // betti_numbers is null when exact homology was skipped (complex too large) or failed.
+  // Show "—" in that case: a missing value must never be displayed as a 0.
+  const homologyKnown = Array.isArray(result.topology?.betti_numbers);
   const betti = result.topology?.betti_numbers ?? [];
+  const bettiText = (i: number): string => (homologyKnown ? String(betti[i] ?? 0) : "—");
   const beta1 = betti[1] ?? 0;
   const beta2 = betti[2] ?? 0;
+  const unknownColor = "#888C8E";
+  const homologyNote = result.topology?.homology_note ?? "";
 
   const rows = [
     { name: "Vertices |V|", value: m.num_nodes, color: "#D19E4A", desc: "Cardinality of the vertex set" },
@@ -55,15 +61,15 @@ export function ResultView({
     },
     {
       name: "β₁ Cycles (Holes)",
-      value: beta1,
-      color: beta1 === 0 ? "#888C8E" : "#C05640",
-      desc: "1st Betti number — 1D loops / tunnels",
+      value: bettiText(1),
+      color: !homologyKnown || beta1 === 0 ? unknownColor : "#C05640",
+      desc: homologyKnown ? "1st Betti number — 1D loops / tunnels" : "Not computed — see the homology note",
     },
     {
       name: "β₂ Voids (Bubbles)",
-      value: beta2,
-      color: beta2 === 0 ? "#888C8E" : "#D19E4A",
-      desc: "2nd Betti number — 2D enclosed voids",
+      value: bettiText(2),
+      color: !homologyKnown || beta2 === 0 ? unknownColor : "#D19E4A",
+      desc: homologyKnown ? "2nd Betti number — 2D enclosed voids" : "Not computed — see the homology note",
     },
     { name: "Density", value: `${densityPct}%`, color: densityColor, desc: "2|E| / (|V|(|V|−1))  ∈ [0, 1]" },
     { name: "Planar", value: planarLabel, color: planarColor, desc: "Boyer–Myrvold planarity test" },
@@ -510,8 +516,12 @@ export function ResultView({
                   {label}
                 </span>
               ))}
-              <span style={{ fontSize: 9, color: "#888C8E", marginLeft: 4 }}>
-                · node size ∝ saliency score
+              <span
+                style={{ fontSize: 9, color: "#888C8E", marginLeft: 4 }}
+                title={result.topology?.saliency_method || undefined}
+              >
+                · node size ∝ two-step random-walk in-flow
+                {result.topology?.saliency_note ? ` — ${result.topology.saliency_note}` : ""}
               </span>
             </div>
           )}
@@ -648,25 +658,28 @@ export function ResultView({
             >
               <span style={{ color: "#888C8E" }}>(β₀, β₁, β₂) =</span>{" "}
               <span style={{ color: "#D19E4A", fontWeight: 700, fontSize: 18 }}>
-                ({result.topology.betti_numbers[0] ?? 0},{" "}
-                {result.topology.betti_numbers[1] ?? 0},{" "}
-                {result.topology.betti_numbers[2] ?? 0})
+                ({bettiText(0)}, {bettiText(1)}, {bettiText(2)})
               </span>
             </div>
+            {homologyNote && (
+              <p role="note" style={{ color: "#888C8E", fontSize: 10, lineHeight: 1.5, margin: "0 0 8px" }}>
+                {homologyNote}
+              </p>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {[
-                { label: "β₀", desc: "Components", val: result.topology.betti_numbers[0] ?? 0, color: "#6B8075" },
+                { label: "β₀", desc: "Components", val: bettiText(0), color: homologyKnown ? "#6B8075" : unknownColor },
                 {
                   label: "β₁",
                   desc: "1D Holes",
-                  val: result.topology.betti_numbers[1] ?? 0,
-                  color: result.topology.betti_numbers[1] ? "#C05640" : "#888C8E",
+                  val: bettiText(1),
+                  color: homologyKnown && beta1 ? "#C05640" : unknownColor,
                 },
                 {
                   label: "β₂",
                   desc: "2D Voids",
-                  val: result.topology.betti_numbers[2] ?? 0,
-                  color: result.topology.betti_numbers[2] ? "#D19E4A" : "#888C8E",
+                  val: bettiText(2),
+                  color: homologyKnown && beta2 ? "#D19E4A" : unknownColor,
                 },
               ].map(({ label, desc, val, color }) => (
                 <div key={label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -807,7 +820,7 @@ export function ResultView({
             <div style={{ fontSize: 12, color: "#888C8E" }}>
               H₁ Homology Rank (Holes):{" "}
               <span style={{ color: "#C05640", fontWeight: 700 }}>
-                {result.topology.betti_numbers[1] ?? 0}
+                {bettiText(1)}
               </span>
             </div>
           </div>

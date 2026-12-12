@@ -19,6 +19,8 @@ import numpy as np
 
 log = logging.getLogger("math-engine.services.ihara")
 
+MAX_IHARA_NODES = 200
+
 
 def compute_ihara_zeta(G: nx.Graph) -> Dict[str, Any]:
     """
@@ -27,6 +29,11 @@ def compute_ihara_zeta(G: nx.Graph) -> Dict[str, Any]:
     """
     n = G.number_of_nodes()
     m = G.number_of_edges()
+    if n > MAX_IHARA_NODES:
+        raise ValueError(
+            f"Ihara zeta analysis is limited to {MAX_IHARA_NODES} vertices (this graph has {n}); "
+            "it evaluates 2n+1 dense determinants."
+        )
 
     if n == 0 or m == 0:
         return {
@@ -128,12 +135,9 @@ def compute_ihara_zeta(G: nx.Graph) -> Dict[str, Any]:
 
     is_ramanujan = bool(lambda_2 <= ramanujan_bound + 1e-4) if is_regular and d >= 3 else False
 
-    # 4. Girth (length of shortest cycle)
-    try:
-        cycles = nx.cycle_basis(G)
-        girth = int(min(len(c) for c in cycles)) if cycles else None
-    except Exception:
-        girth = None
+    # 4. Girth (length of a shortest cycle): exact, not the minimum over a cycle basis.
+    g = nx.girth(G)
+    girth = None if g == float("inf") else int(g)
 
     # 5. LaTeX formula representation
     poly_terms = []

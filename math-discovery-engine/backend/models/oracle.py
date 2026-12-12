@@ -4,10 +4,14 @@ from __future__ import annotations
 from typing import Any, Dict, List
 from pydantic import BaseModel, Field
 
+from .limits import ORACLE_MAX_ROWS
+
 
 class OracleRequest(BaseModel):
     """Payload for Conjecture Oracle linear law discovery."""
-    batch_data: List[Dict[str, Any]] = Field(..., description="List of graph invariants dictionaries")
+    batch_data: List[Dict[str, Any]] = Field(
+        ..., max_length=ORACLE_MAX_ROWS, description="List of graph invariants dictionaries"
+    )
 
 
 class OracleResponse(BaseModel):
