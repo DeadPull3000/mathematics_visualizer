@@ -1,0 +1,642 @@
+# Visual Mathematical Discovery Engine: Audit, Architecture & Phased Plan
+
+**Audited:** 2026-12-12 · commit `c67616f` (main) · ~5.9k LOC Python, ~11.7k LOC TypeScript
+
+**Status:** Phase 0 is implemented on branch `fix/phase-0-security-correctness`. See [Phase 0](#phase-0-stop-the-bleeding--3-days--do-this-first) for what changed and what implementation turned up beyond this audit.
+
+**Verdict:** The feature set is unusually ambitious and broad, but the foundations under it will not hold. Three defects make the tool give wrong mathematical answers. One is a remote code execution hole. And the way requests are executed means a single 4-character input can freeze the server. None of these are hard to fix. The plan below orders the work so that correctness comes back first and new features come afterwards.
+
+---
+
+## 0. What exists today
+
+The app has a FastAPI backend with 27 endpoints across 9 mathematical domains. The frontend is Next.js 16 with React 19 and draws results in a 3D force-graph viewport.
+
+| Layer | State |
+|---|---|
+| Backend routes | 16 routers. Calls always go in one direction: `routes → services → math` |
+| Backend math | Spectral topology, simplicial homology, knots, manifolds, circuits, algebraic varieties, TDA, WL, Ihara zeta, Ollivier-Ricci, tropical curves, GNN, SVD "oracle" |
+| Tests | 31 pytest tests. All pass, in 2.85 s total |
+| Frontend | 1 page, 51 `useState` hooks, 7 dropzones, 8 result views |
+| Typecheck | `tsc --noEmit` passes with no errors |
+| Lint | **Fails with 10 errors** |
+| CI | **None** |
+| Licence | **None** (the README says MIT) |
+
+---
+
+## 1. Audit findings
+
+Severity key:
+- **S1**: blocks release, or the app is giving wrong output right now
+- **S2**: serious
+- **S3**: worth fixing
+- **S4**: hygiene
+
+I reproduced every S1 and S2 finding below against the current checkout. The evidence is quoted.
+
+### 1.1 Mathematical correctness: the findings that matter most
+
+The whole point of this tool is to be *right*. Three defects break that.
+
+#### S1: The Weisfeiler-Lehman domain states false theorems
+
+`wl_test.py` returns `True` whenever 1-WL **cannot tell** two graphs apart. The field holding that value is named `is_isomorphic`, and `WLResultView.tsx:42` displays it as **"ISOMORPHIC (Mathematical Twins)"**. But 1-WL failing to tell two graphs apart does not mean they are isomorphic. That is the first thing any course teaches about the algorithm.
+
+```
+C_6  vs  C_3 ⊔ C_3
+  truly isomorphic?              False
+  engine reports is_isomorphic = True
+  UI renders:                    'ISOMORPHIC (Mathematical Twins)'
+```
+
+The counterexample has six nodes, and a user can reach it straight from the default UI.
+
+The fix:
+- Rename the API field to `wl_indistinguishable`.
+- Show "1-WL cannot distinguish these graphs", with an explicit caveat.
+- Next to it, show an exact verdict from `nx.is_isomorphic`.
+
+Students can then *see* the gap between the heuristic and the truth. Right now the product hides that gap, and it is exactly what students need to learn here.
+
+#### S1: "Neural saliency" changes between runs and often returns all zeros without warning
+
+`ml_engine.py` builds a new, **untrained** GCN for every request, with random Xavier initial weights and no seed. Here are three identical calls on the same graph:
+
+```
+barbell_graph(4,2), compute_gradient_saliency × 3
+  [0.318, 0.318, 0.318, 1.0, 0.0, 0.0, 1.0, 0.318, 0.318, 0.318]
+  [0.0,   0.0,   0.0,   0.0, 0.0, 0.0, 0.0, 0.0,   0.0,   0.0  ]
+  [0.0,   0.0,   0.0,   0.0, 0.0, 0.0, 0.0, 0.0,   0.0,   0.0  ]
+```
+
+Two failures make this worse together:
+- **No seed.** The "discovery" changes from run to run.
+- **All-zero output.** Layer 2 uses `F.relu`. Whenever the random output weights come out negative, it kills every gradient. A large fraction of requests return all zeros as a result, and the UI shows that as a normal, uniform result rather than an error.
+
+On top of that, the response cache keeps whichever random result came first for an hour.
+
+This feature runs on the default topology domain, on every request. There are two acceptable options:
+- Seed it, and describe it honestly as a *structural* diffusion probe. That is what it is: a function of the Laplacian, not of anything learned.
+- Replace it with a measure that has a defensible definition, such as personalised PageRank, effective resistance or spectral centrality.
+
+Showing the output of an untrained random network as insight is not acceptable.
+
+#### S1: Boolean circuits are parsed with Python's operator precedence
+
+`complexity.py` turns `XOR` into `^` and passes the string to `ast.parse`. In Python, `^` binds tighter than `and`. Standard Boolean precedence is the reverse: NOT, then AND, then XOR, then OR.
+
+```
+'a AND b XOR c'  →  root gate: AND     (a AND (b XOR c))
+expected         →  root gate: XOR     ((a AND b) XOR c)
+```
+
+For any formula that mixes AND and XOR, the circuit depth, the critical path and the saliency overlay are all wrong. The fix is a dedicated precedence-climbing parser, instead of borrowing Python's rules.
+
+#### S2: Failures are quietly turned into wrong answers
+
+- `knot_theory.compute_alexander_polynomial` catches every exception and returns `"1"`, which is the Alexander polynomial of the unknot. A failed computation shows up as a confident, specific and wrong answer.
+- `topology.compute_simplicial_homology` catches every exception and returns `[n_components, 0, 0]`. That quietly claims β₁ = β₂ = 0.
+
+In a mathematics tool, a failed computation must show as "could not compute". It must never show as a value.
+
+#### S2: The Conjecture Oracle has no statistical checks
+
+`oracle.py` runs SVD on the raw matrix `[V, E, β₀, λ₁, 1]` **without scaling the columns**. The columns differ by orders of magnitude, so which vectors fall below the null-space threshold depends on the units, not on the mathematics.
+
+It also lacks:
+- a reported residual for each law
+- validation on held-out samples
+- a search for counterexamples
+- any measure of significance
+
+Discovered "conjectures" and status sentences sit in the same `list[str]`. The code then tells them apart by substring matching (`"No exact" not in c`).
+
+Each discovered law should come with its residual and its sample size. It should also pass a check against freshly generated graphs. Without these, the output is just patterns in noise presented with nice formatting.
+
+#### S3: Results can't be reproduced
+
+`tda.py` draws its point clouds from the global `np.random` without a seed. So a saved exploration cannot be reproduced, which defeats the point of the Phase-5 exploration ledger.
+
+---
+
+### 1.2 Security
+
+#### S1: Remote code execution via `POST /api/process-algebraic` and `POST /api/frontiers/tropical`
+
+`algebraic.py:30` calls `sp.sympify(formula)` on user input that is never validated. `services/tropical.py:31` does the same with the tropical polynomial, so there are two entry points. SymPy's own documentation warns that `sympify` runs its input through `eval`. Reproduced:
+
+```python
+>>> sp.sympify("__import__('sys').version_info[0]")
+3                                  # the import executed
+>>> sp.sympify("open")
+<built-in function open>           # builtins reachable
+```
+
+The endpoint needs no login, allows requests from any origin (CORS is open), and can be called from a browser. Anyone who reaches it can run arbitrary code as the server process.
+
+**Fix this before anything else:**
+- Do not rely on `sp.parse_expr` with `global_dict={}`: it also calls `eval`, so it is not a safe boundary.
+- Parse with Python's `ast`, check every node against a whitelist of operators, variables and functions, and convert the tree directly to SymPy and NumPy. Nothing should ever call `eval`.
+- Add a length cap, a node-count cap and a cap on constant sub-expressions, so inputs like `2**2**2**2**2` are rejected before they are computed.
+- The same string also goes to `ne.evaluate`. Evaluate through the same whitelist instead.
+
+This is what Phase 0 implemented, in `backend/expressions.py`.
+
+#### S2: No authentication, authorisation or rate limiting anywhere
+
+All 27 endpoints are open:
+- Any caller can list, read, write and delete any session through `/api/sessions/*`.
+- `SaveExplorationRequest.result_data: Any` writes JSON of any size and shape into the server's SQLite file.
+
+There is no quota, no notion of who owns what, and no limit on abuse.
+
+#### S2: Internal error text is sent to clients
+
+Every route does `detail=f"...error: {exc}"`. Library internals, file paths and sometimes pieces of the input end up in the browser. Write the detail to the log and return only a correlation id.
+
+#### S3: Dependency vulnerabilities
+
+On the frontend, `npm audit --omit=dev` reports **26 vulnerabilities, 3 of them critical**. One of the critical ones is a middleware/proxy bypass in Next.js itself.
+
+Many of the vulnerable packages come in through `shadcn`. `shadcn` is a CLI tool, but it is listed as a **runtime** dependency, so it pulls in `@modelcontextprotocol/sdk`, `systeminformation`, `ts-morph` and `sharp`. Moving it (and `@types/three`) to `devDependencies` removes most of that exposure at no cost.
+
+On the Python side:
+- `requirements.txt` pins only half its packages. `scipy`, `gudhi`, `torch`, `scikit-image`, `numexpr`, `ripser` and `scikit-learn` have no version pin.
+- There is no lock file and there are no hashes, so two builds can produce different environments.
+- `pytest` and `httpx` are installed into the production image.
+
+---
+
+### 1.3 How requests run, and performance
+
+#### S1: 27 of 28 handlers are `async def` but do blocking CPU work
+
+FastAPI runs `async def` handlers **directly on the event loop**, while plain `def` handlers go to a threadpool. Because of this, every heavy computation blocks the whole server: health checks, other users and SSE streams all stall until it finishes.
+
+Together with the next finding, one request is enough to take the server down.
+
+#### S1: Input limits are far higher than the algorithms can handle
+
+`parsers.py` accepts up to 2,000 nodes and 10,000 edges. But `compute_simplicial_homology` builds the full clique complex using `nx.enumerate_all_cliques`, and the cost of that grows exponentially:
+
+```
+K_12:      96.7 ms
+K_16:     504.3 ms
+K_18:    2259.3 ms
+K_20:   10844.1 ms      ← twenty nodes, eleven seconds
+```
+
+`K_25` would take minutes and `K_30` hours. Typing `K_25` is just four characters, and the server blocks on the event loop while it runs. Computing eigenvalues of the dense Laplacian with `eigh` costs O(n³), a second wall at about the same size.
+
+Three more problems with the limits:
+- **They are checked after the graph is built.** `G_400_400` spends 1.93 s building a 160,000-node grid before it is rejected.
+- **No request model has any constraint.** No Pydantic request model has a single field limit:
+  - `AlgebraicRequest.resolution` has no maximum. `resolution=2000` asks for a 64 GB array.
+  - `TDARequest.num_points` has no maximum.
+  - `BatchRequest.num_samples` has no maximum. `config.DEFAULT_BATCH_MAX_SAMPLES = 500` exists, but nothing reads it.
+- **They are global.** Limits should be set per algorithm, based on measured cost. They should be checked before any work starts, and paired with a hard time limit.
+
+#### S2: The response cache has no limit on memory size
+
+`LRUTTLCache` caps the *number* of entries at 2048 but not their size. A large batch or isosurface response is several megabytes, so 2048 of them can reach gigabytes. The cache needs a total memory budget and a size cap per entry.
+
+It also has no version in its key, so after a code change it keeps serving old results until they expire.
+
+#### S3: Database connections are never closed
+
+`storage._get_connection()` returns a connection that callers use in a `with` block. For SQLite, `with conn` commits or rolls back, but it does **not** close the connection. So every call leaks a connection until garbage collection.
+
+Other database problems:
+- WAL mode is not enabled.
+- There is no index on `explorations.session_id`.
+- IDs are cut down to 8 hex characters, which is only 32 bits. Duplicate IDs become likely at around 77k rows, and a duplicate raises `IntegrityError`, which shows as a 500.
+
+#### S3: `stream_batch` can crash inside its own error handler
+
+`except asyncio.CancelledError: log.info(..., idx)` uses `idx`. If the client cancels before the first loop iteration, `idx` doesn't exist yet and the handler itself throws an error.
+
+---
+
+### 1.4 Architecture
+
+#### S1: The plugin registry is wired to nothing
+
+`domains/registry.py` defines a `DomainManifest` registry and serves it at `/api/domains`. The frontend **never calls it**: `listDomainManifests` is dead code.
+
+Instead, `types/domain.ts` hardcodes its own list, and the two lists don't match:
+- The frontend has `combinatorics`; the backend doesn't.
+- The backend has `manifold`; the frontend doesn't.
+- Labels and colours differ between the two.
+
+Adding one domain today means editing **nine files**, plus adding a new branch to the if-chain in `page.tsx`:
+1. `models/x.py`
+2. `services/x.py`
+3. `routes/x.py`
+4. `routes/__init__.py`
+5. `registry.py`
+6. `lib/api.ts`
+7. `types/domain.ts`
+8. a dropzone
+9. a result view
+
+That cost is what really limits how far this project can grow, and fixing it matters more than anything else in the plan.
+
+#### S2: `services/` mostly just re-exports old modules
+
+Eight of the fourteen files in `services/` are five-line files that only re-export something:
+
+```python
+"""Knot Theory computation service."""
+from knot_theory import generate_torus_knot
+__all__ = ["generate_torus_knot"]
+```
+
+The real logic still lives in flat top-level modules: `knot_theory.py`, `manifolds.py`, `complexity.py`, `algebraic.py`, `tda.py`, `wl_test.py`, `oracle.py` and `batch.py`. Each of them can be imported under two different names. The Phase-2 "modularisation" changed the folder structure but left the code where it was.
+
+It also breaks the layering the refactor was meant to create. `tda.py` imports `from models import TDARequest`, so a math routine depends on an HTTP request schema.
+
+#### S2: The backend is not a Python package
+
+Imports are flat throughout (`from config import settings`). There is no `pyproject.toml`, no `__init__.py` at the root, and nothing that can be installed. The app only runs if the process's working directory is `backend/`. Tests, tooling and deployment all inherit that fragility.
+
+#### S2: Configuration is hardcoded
+
+`config.py` reads **no** environment variables, even though `.env.example` lists `PORT`, `HOST` and `LOG_LEVEL`. CORS origins are a hardcoded list of localhost addresses. So the app can't be deployed anywhere except a developer laptop without changing the code.
+
+The Docker setup has a related bug. `docker-compose.yml` sets `NEXT_PUBLIC_API_URL` as an environment variable at **run** time. But Next.js bakes `NEXT_PUBLIC_*` values into the bundle at **build** time, which happens inside the Dockerfile, where that variable isn't set. The containerised frontend therefore always falls back to `http://127.0.0.1:8000`, so the Docker setup doesn't work as shipped.
+
+#### S3: The Phase 6 routes are never cached
+
+*Corrected after the first draft:* the three newest routes are correctly mounted under `/api/frontiers/` (`ihara`, `ricci`, `tropical`), so they do follow the naming pattern.
+
+The real problem is in the cache middleware. It caches only the exact paths listed in a fixed `CACHED_PREFIXES` set, and the frontier routes are not in it. Nothing warns about this. Two possible fixes:
+- Match the cache on the whole `/api` prefix.
+- Better: move caching into the service layer, where it belongs.
+
+#### S3: Unused code
+
+The UI never calls `listDomainManifests`, `getCacheStats`, `clearCache`, `getSession` or `deleteSession`. Users can create sessions and save to them, but can never open or delete them, so the Phase 5 persistence only ever writes.
+
+---
+
+### 1.5 Frontend
+
+#### S1: `page.tsx` is a single 1,171-line component with 51 `useState` hooks
+
+`handleDiscover` is a 240-line chain of `if` branches, one per domain. Each branch repeats the same try/catch/finally and the same six lines for working out the error type. Each domain's result has its own nullable state variable, and the code clears all of them by hand at the start of every run.
+
+This already causes problems:
+- **No cancellation.** If you switch domains while a request is running, the old response can overwrite the new state.
+- **No timeout.** Nothing in `lib/api.ts` has one, so if the backend hangs, the UI spins forever.
+- **No retry and no caching.**
+- **One loading state for everything.** Individual parts of the page can't show their own loading state.
+
+#### S2: `lib/api.ts` is a 1,083-line copy of the Pydantic models, maintained by hand
+
+There are two hand-written copies of the same schema, and only discipline keeps them in sync. FastAPI already publishes the API description at `/openapi.json`. This file should be generated from it, and the build should fail if the two drift apart.
+
+#### S2: Props are mutated
+
+`ResultView.tsx:855` does `result.topology.saliency_scores = newSaliency`. React won't re-render from this change, and it corrupts any shared or cached copy of the object. Lint catches this, but lint isn't enforced (see next).
+
+#### S2: Lint fails on main
+
+```
+✖ 20 problems (10 errors, 10 warnings)
+```
+
+The errors include `react-hooks/immutability`, `react-hooks/set-state-in-effect` and unescaped entities. There is no CI, so nobody is warned.
+
+#### S2: No accessibility support at all
+
+There isn't a single `aria-*` attribute or `role=` anywhere in the frontend. You can't use the 3D viewport from the keyboard, screen readers get no text for any result, and modals don't manage focus. For a tool aimed at students, this is an ethical problem, and in most university deployments it would also block adoption.
+
+#### S3: The heavy components aren't memoised
+
+`ResultView.tsx` (872 lines) and `Microscope.tsx` (565 lines) use no `useMemo`, no `useCallback` and no `React.memo`. The parent holds 51 state variables, so every keystroke re-renders the 3D canvas and everything inside it.
+
+#### S3: No frontend tests
+
+There is no Vitest, no Testing Library and no Playwright. `package.json` has no `typecheck` script either.
+
+---
+
+### 1.6 Quality and operations
+
+| Gap | Detail |
+|---|---|
+| **No CI** | There is no `.github/` folder. Lint fails and nothing reports it. |
+| **Tests only check that endpoints respond** | 31 tests in 2.85 s. They assert HTTP 200 and that certain keys exist. None check known values, mathematical properties or counterexamples, and none would catch any finding in this report. |
+| **No coverage measurement** | Coverage is unknown and not enforced. |
+| **No `.dockerignore`** | `COPY . .` copies `venv/`, `data/explorations.db`, `__pycache__` and `.pytest_cache` into the image. |
+| **Backend container runs as root** | The frontend image correctly switches to the `nextjs` user. The backend doesn't. |
+| **Compose mounts source code over the built image** | `./backend:/app` hides the built image's code. That's fine for development but wrong for production. |
+| **No `output: "standalone"`** | The final stage copies all of `node_modules`, so the image is several times larger than it needs to be. |
+| **Python version mismatch** | The README says 3.13 and the Dockerfile uses 3.11. |
+| **No LICENSE file** | The README says MIT. |
+| **The two READMEs disagree** | The roadmap in the root README shows Steps 2–6 as not done, but Phase 6 is implemented. |
+| **Stale branches** | `feat/step-1-scaffolding` and `feat/step-4-saliency`. The second is 62 commits behind main and has 1 unmerged commit. |
+| **No observability** | No structured logging, metrics, tracing or error tracking. The `X-Process-Time-Ms` header is all there is. |
+
+---
+
+## 2. Improvements and additions worth making
+
+### 2.1 Make the mathematics trustworthy: this is the differentiator
+
+This is where the project can stand out, and it costs less than the feature work already done.
+
+- **Show where each number came from.** Every invariant should carry:
+  - the algorithm used and its complexity
+  - whether the result is *exact* (symbolic or integer) or *numerical*, with an error bound if numerical
+  - the library and version that produced it
+  - how long it took
+
+  Display exact and approximate results differently. Other visualisers in this space don't do this well, so the tool's honesty becomes a selling point.
+- **A regression set of graphs with known answers.** Include Petersen, Möbius–Kantor, Heawood, the trefoil, the figure-eight knot, the Klein bottle, the Shrikhande/rook pair and C₆ vs 2C₃, each with invariants taken from the literature, and check them in CI. This set would have caught every bug in this report.
+- **Property-based tests** using Hypothesis, checking for every generated graph that:
+  - β₀ equals `nx.number_connected_components`
+  - the Cheeger bounds really do bracket the conductance
+  - λ₂ = 0 exactly when the graph is disconnected
+  - the number of WL colour classes never decreases from one round to the next
+  - Alexander polynomials are symmetric and satisfy Δ(1) = ±1
+- **Show proof, not just a number.** β₁ already comes with explicit H₁ generators. Extend the same idea to other invariants:
+  - planarity: an embedding, or a Kuratowski subgraph
+  - bipartiteness: the two-colouring
+  - isomorphism: the vertex permutation, or an invariant that tells the graphs apart
+
+  "Here is *why*" beats "here is the number" for every audience the tool serves.
+- **Exact arithmetic where it is affordable.** For example:
+  - homology over ℤ using an integer Smith normal form. The current floating-point rank computation can't see torsion.
+  - exact characteristic polynomials for small graphs
+- **Statistical checks on the Oracle.** Scale the columns, report residuals, hold out some samples, actively search for counterexamples, and re-rank the conjectures that survive.
+
+### 2.2 Turn nine special cases into a platform
+
+- **One domain contract.** The backend declares each domain once, and the frontend reads that declaration. Each declaration covers:
+  - id and label
+  - input schema (JSON Schema) and result schema
+  - which kind of renderer to use
+  - a cost model
+  - documentation
+
+  Adding a domain then takes one backend module and one renderer: two files instead of nine.
+- **A generated TypeScript client**, built from the live OpenAPI document, with a CI check that fails if it drifts.
+- **A computation library separate from the web layer.** Call it `mathcore`: a pure library of graph, knot, manifold and variety routines, with no FastAPI, no Pydantic and no I/O. It can be tested on its own, published, and used from a notebook. That also gives researchers a second way to use the project.
+
+### 2.3 New features worth prioritising
+
+Ordered by value for the effort.
+
+1. **Graph editor.** Edit directly in the viewport: add and remove vertices and edges, drag them, undo. Invariants update live as you edit. At the moment you type text and get a picture back, but students learn most from seeing how the numbers *change* when the graph changes.
+2. **Comparison mode.** Show two or more objects side by side, with a table of how their invariants differ. The WL domain already needs this, and so does every "why are these different?" question.
+3. **Parameter sweeps and animation.** Drag a slider for a parameter and watch the invariants change. Examples: ER density, torus knot (p,q), or the `t` already in `AlgebraicRequest`. This makes phase transitions visible.
+4. **Shareable links.** Encode the whole object and the current view in the URL. This is essential for teaching and for bug reports.
+5. **Export the mathematics, not just the picture.** Add SageMath, Macaulay2 and LaTeX/TikZ exports next to the existing Python and OBJ/STL ones.
+6. **Guided labs.** `CurriculumModal` is a start. Store each lab as data, with checkpoints and checks of the student's answers.
+7. **Notebook client.** A small Python client for `mathcore`, so a researcher can start in the UI and carry on in Jupyter.
+8. **Real third-party plugins.** Once the domain contract is real, other people can add domains.
+
+---
+
+## 3. Target architecture
+
+```
+mathematics_visualizer/
+├── packages/
+│   ├── mathcore/                  # pure math. no HTTP, no Pydantic, no I/O.
+│   │   ├── graph/                 # spectral, homology, families, certificates
+│   │   ├── knot/  manifold/  variety/  tda/  frontiers/
+│   │   ├── provenance.py          # Result[T]: value + exactness + bounds + cost
+│   │   └── limits.py              # measured cost models per algorithm
+│   │
+│   ├── api/                       # FastAPI. transport only.
+│   │   ├── app.py  config.py      # pydantic-settings, env-driven
+│   │   ├── domains/               # one module per domain = the plugin unit
+│   │   │   └── topology/ {manifest.py, schema.py, handler.py}
+│   │   ├── runtime/               # executor pool, budgets, cancellation, cache
+│   │   ├── persistence/           # repositories, migrations
+│   │   └── observability/         # structured logs, metrics, tracing
+│   │
+│   └── web/                       # Next.js
+│       ├── app/                   # routes; no business logic
+│       ├── features/<domain>/     # input form + renderer, registered by id
+│       ├── lib/generated/         # OpenAPI-generated client — never hand-edited
+│       └── lib/runtime/           # query layer, cancellation, error boundaries
+│
+├── corpus/                        # golden objects + literature-sourced invariants
+├── docs/
+└── .github/workflows/
+```
+
+**Four rules hold the design together:**
+
+1. **`mathcore` never imports from `api`.** A CI check enforces this. It is what lets the mathematics be tested and reused on its own.
+2. **Every computation returns a `Result`, never a bare float.** A `Result` carries the value, whether it is exact, its error bound, the algorithm, the library versions and the cost.
+3. **Every domain lives in one folder** that exports a manifest, an input schema and a handler. The frontend gets the list of domains from `/api/domains`, so the hardcoded `DOMAINS` array goes away.
+4. **Nothing CPU-heavy runs on the event loop.** Short work uses plain `def` handlers, which FastAPI runs in a threadpool. Long work goes to a bounded process pool with a time limit and support for cancelling.
+
+---
+
+## 4. Phased implementation plan
+
+There are eight phases:
+- **Phase 0** is urgent.
+- **Phases 1–3** are the structural work that makes everything after them cheap.
+
+Durations assume one developer and are deliberately cautious.
+
+---
+
+### Phase 0: Stop the bleeding · ~3 days · **do this first**
+
+Merge nothing else until this phase is done.
+
+| # | Task | Done when |
+|---|---|---|
+| 0.1 | Replace `sympify` with `parse_expr`, an explicit symbol whitelist and `global_dict={}`. Cap formula length. Validate input to `ne.evaluate` | A test passes that checks `__import__('sys')` and `open` are rejected |
+| 0.2 | Rename `is_isomorphic` to `wl_indistinguishable`. Add an exact `nx.is_isomorphic` verdict. Rewrite the UI text | `C_6` vs `C_3 ⊔ C_3` shows "1-WL cannot distinguish — but these are NOT isomorphic" |
+| 0.3 | Seed the GNN with `torch.manual_seed`. Detect the dead-ReLU case and return "saliency unavailable" instead of zeros | Three identical calls return the same vector, and it isn't all zeros |
+| 0.4 | Stop `compute_alexander_polynomial` and `compute_simplicial_homology` from quietly falling back. Report the failure in the response instead | Failures show as `status: "failed"`, never as a value |
+| 0.5 | Add `ge`/`le`/`max_length` constraints to **every** request model | `resolution=2000`, `num_points=10**6` and `num_samples=10**6` all return 422 |
+| 0.6 | Hard-cap clique-complex homology by vertex count and edge density. Check formula parameters *before* building the graph | `K_25` returns a clear "too large for exact homology" in under 50 ms |
+| 0.7 | Change all 27 handlers from `async def` to `def` | A slow request no longer blocks `/health` |
+| 0.8 | Stop returning raw exception text. Log it with a correlation id and return only the id | No 4xx or 5xx response body contains library internals |
+| 0.9 | Move `shadcn` and `@types/three` to `devDependencies`. Run `npm audit fix`. Upgrade Next.js to a version that fixes the critical advisory | `npm audit --omit=dev` reports no critical vulnerabilities |
+
+**Phase complete when:** there is no RCE, no false theorem, no way for one request to take the server down, and no answer that is wrong without saying so.
+
+#### Phase 0 outcome (implemented)
+
+All nine tasks are done. Four of them differ from the plan above:
+
+- **0.1:** The fix does not use `parse_expr`, because it also calls `eval`. The new `backend/expressions.py` parses with `ast`, accepts only whitelisted nodes, caps length, node count and constant size, and converts the tree straight to SymPy or NumPy. It closes both RCE entry points (algebraic and tropical) and replaces `numexpr` in the manifold domain.
+- **0.3:** The topology viewport no longer trains an untrained GCN for its saliency overlay. With constant input features, 21 of 48 random initialisations collapsed to all-zero output. Every one that did not collapse (27 of 27) matched the closed form 1ᵀP², where P is the row-normalised A + I. The viewport now computes that closed form directly, so it is exact, deterministic and instant. The GNN playground is seeded, uses structural input features, and reports `saliency_status: "unavailable"` instead of zeros.
+- **0.6:** Formula prechecks reject oversized graphs in under 50 ms. A full `K_25` request takes about 340 ms over HTTP, because the spectral analysis still runs. Exact homology is reported as `skipped` with a reason.
+- **0.7:** Every handler except `/api/stream-batch` is now `def`. That one stays `async` and sends each sample to the threadpool. While a 6.2 s request ran, `/health` answered 13 probes with a median of 171 ms and a maximum of 1.57 s. On the old code `/health` did not answer within 30 s. The remaining delay comes from the GIL, and the process pool in 4.1 removes it.
+
+**Found and fixed during implementation:** these defects were missing from this audit, or found but left out of the Phase 0 table.
+
+| # | Defect | Fix |
+|---|---|---|
+| 0.10 | Boolean circuits used Python precedence (§1.1) | Precedence-climbing parser: NOT > AND > XOR > OR. Same-operator chains without parentheses are one gate with unbounded fan-in. Gate ids are deterministic |
+| 0.11 | Girth was taken as the shortest cycle in a cycle basis. That is wrong on 5 of 400 random graphs; for example `gnm(14, 22, seed=55)` gave 4, but the true girth is 3 | Use `nx.girth`, in both the classifier and the Ihara service |
+| 0.12 | The algebraic solver's 3 s timeout never fired, because a `ThreadPoolExecutor` used in a `with` block waits for its threads on exit | A module-level executor in `backend/timeouts.py`. Note: a thread that has timed out keeps running until it finishes, which 4.1 fixes |
+| 0.13 | Extracting H₁ generators had no bound. One `ER_1000_0.018` request ran for more than 120 s and blocked `/health` for more than 30 s | Budgets on simplices, boundary-matrix size and generator count. The same request now finishes in 6.2 s |
+| 0.14 | Homology raised a `TypeError` on graphs whose node labels mix types | Cliques are enumerated on integer indices |
+| 0.15 | If the Ollivier–Ricci LP failed, it quietly used W₁ = 1.0 | Raises an error instead |
+| 0.16 | The narrator stated the Euler–Poincaré formula wrongly | Uses the alternating sum over all k |
+| 0.17 | The algebraic view said "Smooth" or "Trivial ideal" even when the exact solver had not run | Text depends on `symbolic_status`. "Smooth" appears only when 1 is in the Gröbner basis |
+| 0.18 | `T(p,q)` with gcd(p,q) ≠ 1 is a link, not a knot, but it was accepted | Rejected with a clear message. The Alexander polynomial uses exact division and raises if there is a remainder |
+| 0.19 | Invalid tropical input returned genus 0 | Returns 400 |
+| 0.20 | `ER_n_p` graphs had no seed, so results could not be reproduced | Default seed 0. `ER_n_p_seed` is accepted |
+| 0.21 | Unbound `idx` in the `stream_batch` error handler (planned as 4.5) | Fixed |
+
+**Verification:**
+- **Backend:** 134 tests pass (31 existing, 103 new, in `tests/test_phase0_safety.py`).
+- **Negative control:** a targeted subset of the new tests run against `main` gives 10 failures and 5 passes, so the tests do detect the original defects. One of the failures was a side-effect test, which showed that the RCE really writes a file.
+- **Frontend:** `tsc --noEmit` is clean and `next build` succeeds on Next 16.5.1. `npm audit` went from 26 vulnerabilities (3 critical) to 0.
+- **Lint:** still 10 errors, the same ones as before Phase 0. They are task 1.5.
+
+**Not done yet:**
+- TDA point clouds are still unseeded (task 6.2).
+- There is still no authentication or rate limiting (tasks 4.4 and 6.6).
+- A computation that has timed out cannot be killed (task 4.1).
+- Some dev tools want Node ≥ 20.19. Next.js itself needs ≥ 20.9.
+
+---
+
+### Phase 1: Foundation · ~1 week
+
+| # | Task |
+|---|---|
+| 1.1 | Add a `pyproject.toml` and make the backend an installable package with absolute imports throughout. Move the real logic out of the flat top-level modules into the package, and delete the eight re-export files |
+| 1.2 | Use `pydantic-settings` so every setting comes from the environment. Read `CORS_ORIGINS` from config. Make `.env.example` match what the code actually reads |
+| 1.3 | Lock dependencies with hashes using `uv` or `pip-tools`. Separate production from development dependencies. Keep only one of `gudhi` and `ripser`, since both compute persistent homology |
+| 1.4 | **Add CI** with GitHub Actions: ruff, mypy, pytest with a minimum coverage, `tsc --noEmit`, eslint, `npm audit` and a Docker build. Turn on branch protection for `main` |
+| 1.5 | Fix the 10 lint errors, including the prop mutation in `ResultView.tsx` (line 868 after Phase 0). Add a `typecheck` script |
+| 1.6 | Fix the Docker setup:<br>• add `.dockerignore` for both images<br>• run the backend as a non-root user<br>• set `output: "standalone"`<br>• pass `NEXT_PUBLIC_API_URL` as a build argument<br>• remove the source bind-mount and the obsolete `version:` key from compose<br>• use the same Python version everywhere |
+| 1.7 | Add a `LICENSE` file. Merge the two READMEs into one accurate document. Delete the stale branches |
+
+**Phase complete when:** builds are reproducible, CI passes and is required for merging, and the app can be deployed somewhere other than a laptop.
+
+---
+
+### Phase 2: Extract `mathcore` · ~1.5 weeks
+
+| # | Task |
+|---|---|
+| 2.1 | Create `packages/mathcore` and move every mathematical routine into it. It must not import FastAPI, Pydantic or `models`; this also fixes `tda.py` depending on the HTTP schema |
+| 2.2 | Define `Result[T]`, holding the value, exactness (`exact`/`numeric`/`heuristic`), error bound, algorithm name, library versions and cost. Every public function returns one |
+| 2.3 | Write `limits.py`: cost models per algorithm, based on measurements, with a `max_input_for(algorithm, budget)` query. The K_n timings above are the starting data |
+| 2.4 | Build the regression set of graphs with known answers and check it in CI |
+| 2.5 | Add Hypothesis property tests for the invariant relationships listed in §2.1 |
+| 2.6 | Add an import-linter rule to CI that stops `mathcore` from importing `api` |
+
+**Phase complete when:** the mathematics is a tested library with a minimum coverage level, and it can be used without the web app.
+
+---
+
+### Phase 3: Domain plugin contract · ~1.5 weeks
+
+This phase gives the most return for the effort. It is what turns nine special cases into a platform.
+
+| # | Task |
+|---|---|
+| 3.1 | Define `DomainPlugin`: manifest, input JSON Schema, result schema, kind of renderer, cost model, documentation |
+| 3.2 | Convert all nine existing domains to the contract. Generate the routes from the registry |
+| 3.3 | Delete the hardcoded `DOMAINS` list in the frontend. The UI fetches `/api/domains` and builds input forms from each schema |
+| 3.4 | Generate the TypeScript client from OpenAPI and delete the hand-written types in `lib/api.ts`. Add a CI check that fails on drift |
+| 3.5 | Version the whole API as `/api/v1`. Make sure the `/api/frontiers/*` routes are cached like every other domain |
+| 3.6 | Write `docs/adding-a-domain.md`, then test it by adding a tenth domain in under an hour |
+
+**Phase complete when:** adding a new domain takes two files, and the frontend can't fall out of sync with the backend.
+
+---
+
+### Phase 4: Execution runtime · ~1 week
+
+| # | Task |
+|---|---|
+| 4.1 | Run heavy work in a bounded process pool, with a time limit per request and support for cancelling. Use a queue that pushes back when full and returns a clear 503 |
+| 4.2 | Turn long computations into jobs. The server returns `202` and a job id, reports progress over SSE, and offers a cancel endpoint. This reuses the SSE code that already works in `stream-batch` |
+| 4.3 | Move caching out of the HTTP middleware and into the service layer. Key it on the normalised input plus the algorithm version. Add a total memory budget and a size cap per entry |
+| 4.4 | Add rate limiting per IP (token bucket) and a cap on request body size |
+| 4.5 | Add SSE heartbeats and reconnection to `stream_batch`. (The unbound `idx` was fixed in Phase 0) |
+
+**Phase complete when:** under heavy load the server slows down instead of freezing, and large inputs become slow rather than fatal.
+
+---
+
+### Phase 5: Frontend rebuild · ~2 weeks
+
+| # | Task |
+|---|---|
+| 5.1 | Adopt TanStack Query for caching, cancel-on-unmount, retries, and loading and error states. Give every call an `AbortSignal` and a timeout |
+| 5.2 | Replace the 51 `useState` hooks with a reducer that has one slice of state per domain. Replace the 240-line if-chain with a lookup in the domain registry |
+| 5.3 | Split `page.tsx` (1,171 lines), `ResultView.tsx` (872) and `Microscope.tsx` (565) into feature folders. Memoise the viewport and its children |
+| 5.4 | **Accessibility:**<br>• semantic landmarks and labelled controls<br>• full keyboard navigation<br>• focus traps in modals and visible focus rings<br>• a text version of every visualisation<br>• `jsx-a11y` and axe checks in CI |
+| 5.5 | Add an error boundary to each panel, so one failing renderer doesn't blank the whole page |
+| 5.6 | Add Vitest and Testing Library for logic and components, and one Playwright smoke test per domain |
+
+**Phase complete when:** the UI copes with switching domains, a slow backend and keyboard-only use, and it has tests.
+
+---
+
+### Phase 6: Provenance, persistence and observability · ~1.5 weeks
+
+| # | Task |
+|---|---|
+| 6.1 | Show provenance in the UI: exact vs numerical badges, error bounds, and the algorithm and cost for every invariant |
+| 6.2 | Seed and record the random state for TDA and batch sampling, so a saved exploration replays exactly |
+| 6.3 | Rewrite persistence:<br>• full UUIDs<br>• WAL mode<br>• close connections properly<br>• indexes<br>• migrations with Alembic<br>• limits on payload size<br><br>Then build the UI for opening and deleting sessions on top of the existing `getSession` and `deleteSession` calls |
+| 6.4 | Shareable links that encode the object and the current view |
+| 6.5 | Observability:<br>• structured JSON logs with correlation ids<br>• Prometheus metrics<br>• OpenTelemetry traces<br>• split `/health` into separate liveness and readiness checks |
+| 6.6 | Optional accounts (session cookie or OIDC) required for writing, with a quota per user |
+
+**Phase complete when:** every result can be reproduced, traced back to how it was computed, and shared. A "discovery engine" needs this to be believed.
+
+---
+
+### Phase 7: New capabilities · ongoing
+
+Work through the list in §2.3 in order. Each item is now a self-contained change instead of a nine-file edit.
+
+| Priority | Item |
+|---|---|
+| 1 | Interactive graph editor with live recomputation |
+| 2 | Comparison mode with an invariant diff |
+| 3 | Parameter sweeps and animation |
+| 4 | Oracle v2: scaled columns, residuals, held-out validation, counterexample search |
+| 5 | Exact integer homology (Smith normal form, torsion) |
+| 6 | Proof objects for every yes/no invariant |
+| 7 | SageMath / Macaulay2 / TikZ export |
+| 8 | Guided labs stored as data, with answer checking |
+| 9 | `mathcore` notebook client on PyPI |
+| 10 | Third-party domain plugins |
+
+---
+
+## 5. Why this order
+
+```
+Phase 0  ███                          security + correctness — blocks everything
+Phase 1  ███████                      foundation — CI must exist before refactors
+Phase 2  ███████████                  mathcore — tests must exist before Phase 3 moves code
+Phase 3  ███████████                  plugin contract — the leverage point
+Phase 4  ███████                      runtime — safe to do once domains are uniform
+Phase 5  ███████████████              frontend — depends on the generated client from 3.4
+Phase 6  ███████████                  provenance + ops
+Phase 7  ────────────────────────→    capability, now cheap
+```
+
+For one developer, reaching the end of Phase 6 takes about ten weeks.
+
+Phases 0 and 1 have to come first, with no exceptions:
+- Phase 0 fixes a live remote code execution hole and a false theorem.
+- Phase 1 adds the safety net that makes the rest of the work survivable.
+
+**Phase 3 is where the investment starts to pay back.** Until the domain contract is real, every new feature means editing nine files. That cost is why the codebase already has two domain lists that disagree, and session storage that can be written but never read.
+
+It will be tempting to skip Phase 2 and go straight to the plugin contract. Don't. Phase 3 moves a lot of mathematical code. Without Phase 2's known-answer tests and property tests, there is no way to tell whether the move broke anything. As this audit shows, when this codebase breaks, it usually does so silently.
