@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     planarity_edge_limit: int = Field(default=1000, ge=0)
     algebraic_solve_timeout_sec: float = Field(default=5.0, gt=0, le=60)
 
+    # BLAS and OpenMP threads per process. More threads rarely help matrices this small, and the default
+    # (one per CPU, in each of NumPy's and SciPy's pools) can be a hundred times slower: see mathcore.threads.
+    blas_threads: int = Field(default=1, ge=1, le=64)
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _normalise_log_level(cls, value: Any) -> Any:

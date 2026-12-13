@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
 
+from mathcore.tda.persistence import process_tda
 from mde.models.tda import TDARequest, TDAResponse
-from mde.services.tda import process_tda
 
 router = APIRouter(tags=["Persistent Homology"])
 
@@ -19,7 +19,7 @@ router = APIRouter(tags=["Persistent Homology"])
 def api_process_tda(payload: TDARequest) -> TDAResponse:
     """Samples a point cloud and computes its Vietoris-Rips persistence barcodes (H0, H1)."""
     try:
-        data = process_tda(payload)
+        data = process_tda(payload.shape, payload.num_points, payload.noise_level).unwrap()
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    return TDAResponse(**data) if isinstance(data, dict) else data
+    return TDAResponse(**data)

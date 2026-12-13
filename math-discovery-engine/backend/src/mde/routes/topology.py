@@ -9,9 +9,9 @@ import networkx as nx
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import PlainTextResponse
 
+from mathcore.graph.parsing import parse_edge_list, parse_formula, parse_json
 from mde.config import settings
 from mde.models.topology import MathRequest, MathResponse
-from mde.parsers import parse_edge_list, parse_formula, parse_json
 from mde.services.topology import (
     compute_full_topology,
     compute_metadata,

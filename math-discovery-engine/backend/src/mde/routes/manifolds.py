@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
 
+from mathcore.manifold.surfaces import generate_manifold
 from mde.models.manifolds import ManifoldRequest, ManifoldResponse
-from mde.services.manifolds import generate_manifold
 
 router = APIRouter(tags=["Topology & Manifolds"])
 
@@ -32,7 +32,7 @@ def process_manifold(payload: ManifoldRequest) -> ManifoldResponse:
             v_min=payload.v_min,
             v_max=payload.v_max,
             deleted_nodes=payload.deleted_nodes,
-        )
+        ).unwrap()
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return ManifoldResponse(**data)

@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.responses import Response
 
+from mathcore.threads import limit_threads
 from mde import __version__
 from mde.cache import generate_cache_key, math_cache
 from mde.config import DESCRIPTION, PROJECT_NAME, settings
@@ -31,6 +32,9 @@ log = logging.getLogger("math-engine")
 
 def create_app() -> FastAPI:
     """Application factory for the Mathematical Discovery Engine backend."""
+    # Before any request: the default BLAS pools oversubscribe many-core machines (mathcore.threads).
+    limit_threads(settings.blas_threads)
+
     app = FastAPI(
         title=PROJECT_NAME,
         description=DESCRIPTION,

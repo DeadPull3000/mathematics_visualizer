@@ -12,6 +12,10 @@ from collections.abc import Callable
 import networkx as nx
 from fastapi import APIRouter, HTTPException, status
 
+from mathcore.frontiers.ihara import compute_ihara_zeta
+from mathcore.frontiers.ricci import compute_ollivier_ricci
+from mathcore.frontiers.tropical import analyze_tropical_curve
+from mathcore.graph.parsing import parse_edge_list, parse_formula, parse_json
 from mde.models.frontiers import (
     IharaRequest,
     IharaResponse,
@@ -20,10 +24,6 @@ from mde.models.frontiers import (
     TropicalRequest,
     TropicalResponse,
 )
-from mde.parsers import parse_edge_list, parse_formula, parse_json
-from mde.services.ihara import compute_ihara_zeta
-from mde.services.ricci import compute_ollivier_ricci
-from mde.services.tropical import analyze_tropical_curve
 
 router = APIRouter(prefix="/api/frontiers", tags=["Mathematical Frontiers"])
 
@@ -46,7 +46,7 @@ def _bad_request(exc: ValueError) -> HTTPException:
 def get_ihara_zeta(payload: IharaRequest) -> IharaResponse:
     try:
         graph = _PARSERS[payload.input_type](payload.raw_data)
-        return IharaResponse(**compute_ihara_zeta(graph))
+        return IharaResponse(**compute_ihara_zeta(graph).unwrap())
     except ValueError as exc:
         raise _bad_request(exc) from exc
 
@@ -59,7 +59,7 @@ def get_ihara_zeta(payload: IharaRequest) -> IharaResponse:
 def get_ollivier_ricci(payload: RicciRequest) -> RicciResponse:
     try:
         graph = _PARSERS[payload.input_type](payload.raw_data)
-        return RicciResponse(**compute_ollivier_ricci(graph, alpha=payload.alpha))
+        return RicciResponse(**compute_ollivier_ricci(graph, alpha=payload.alpha).unwrap())
     except ValueError as exc:
         raise _bad_request(exc) from exc
 
@@ -71,6 +71,6 @@ def get_ollivier_ricci(payload: RicciRequest) -> RicciResponse:
 )
 def get_tropical_analysis(payload: TropicalRequest) -> TropicalResponse:
     try:
-        return TropicalResponse(**analyze_tropical_curve(payload.formula))
+        return TropicalResponse(**analyze_tropical_curve(payload.formula).unwrap())
     except ValueError as exc:
         raise _bad_request(exc) from exc

@@ -14,10 +14,10 @@ from fastapi import APIRouter, Query, status
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
+from mathcore.graph.sampling import generate_batch_data, generate_single_sample
 from mde.errors import new_error_id
 from mde.models.batch import BatchRequest, BatchResponse
 from mde.models.limits import BATCH_MAX_SAMPLES
-from mde.services.batch import generate_batch_data, generate_single_sample
 
 log = logging.getLogger("math-engine.routes.batch")
 router = APIRouter(tags=["Batch Dataset Explorer"])
@@ -31,7 +31,7 @@ router = APIRouter(tags=["Batch Dataset Explorer"])
 )
 def process_batch(payload: BatchRequest) -> BatchResponse:
     """Generate a random dataset of Erdos-Renyi graphs with topological invariants."""
-    return BatchResponse(data=generate_batch_data(payload.num_samples))
+    return BatchResponse(data=generate_batch_data(payload.num_samples).unwrap())
 
 
 @router.get(
@@ -49,7 +49,7 @@ async def stream_batch(
         try:
             for idx in range(num_samples):
                 # CPU work goes to the threadpool so the event loop keeps serving other requests.
-                sample = await run_in_threadpool(generate_single_sample, idx)
+                sample = (await run_in_threadpool(generate_single_sample, idx)).unwrap()
                 payload = json.dumps({
                     "current": idx + 1,
                     "total": num_samples,

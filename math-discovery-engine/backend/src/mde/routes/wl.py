@@ -5,9 +5,9 @@ from __future__ import annotations
 import networkx as nx
 from fastapi import APIRouter, HTTPException, status
 
+from mathcore.graph.isomorphism import compute_wl_test, exact_isomorphism
+from mathcore.graph.parsing import parse_edge_list, parse_formula
 from mde.models.wl import WLRequest, WLResponse
-from mde.parsers import parse_edge_list, parse_formula
-from mde.services.wl import compute_wl_test, exact_isomorphism
 
 router = APIRouter(tags=["Graph Theory"])
 
@@ -43,8 +43,11 @@ def process_wl(payload: WLRequest) -> WLResponse:
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    steps1, steps2, indistinguishable = compute_wl_test(g1, g2)
-    verdict, method = exact_isomorphism(g1, g2, indistinguishable)
+    steps1, steps2, indistinguishable = compute_wl_test(g1, g2).unwrap()
+    exact = exact_isomorphism(g1, g2, indistinguishable)
+    # A skipped exact check (graphs too large) has no verdict; its note says why.
+    verdict = exact.value.isomorphic if exact.value is not None else None
+    method = exact.value.reason if exact.value is not None else exact.note
 
     return WLResponse(
         graph1_nodes=[{"id": n} for n in g1.nodes()],

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, status
 
+from mathcore.oracle.laws import discover_all_laws
 from mde.models.oracle import OracleRequest, OracleResponse
-from mde.services.oracle import discover_all_laws
 
 router = APIRouter(tags=["Conjecture Oracle"])
 
@@ -18,7 +18,7 @@ router = APIRouter(tags=["Conjecture Oracle"])
 )
 def process_oracle(payload: OracleRequest) -> OracleResponse:
     """Discovers null-space linear and polynomial relationships and flags batch anomalies."""
-    discovery = discover_all_laws(payload.batch_data)
+    discovery = discover_all_laws(payload.batch_data).unwrap()
     return OracleResponse(
         conjectures=discovery["conjectures"],
         linear_conjectures=discovery["linear_conjectures"],

@@ -6,8 +6,8 @@ import re
 
 from fastapi import APIRouter, HTTPException, status
 
+from mathcore.knot.torus import generate_torus_knot
 from mde.models.knots import KnotRequest, KnotResponse
-from mde.services.knots import generate_torus_knot
 
 router = APIRouter(tags=["Knot Theory"])
 _TORUS = re.compile(r"^T_(\d{1,3})_(\d{1,3})$", re.IGNORECASE)
@@ -29,6 +29,6 @@ def process_knot(payload: KnotRequest) -> KnotResponse:
             detail=f"Unsupported knot formula: {formula!r}. Expected T_p_q, e.g. T_3_2 for the trefoil.",
         )
     try:
-        return KnotResponse(**generate_torus_knot(int(match.group(1)), int(match.group(2))))
+        return KnotResponse(**generate_torus_knot(int(match.group(1)), int(match.group(2))).unwrap())
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc

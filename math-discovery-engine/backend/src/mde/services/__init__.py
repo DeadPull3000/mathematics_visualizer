@@ -1,4 +1,4 @@
-"""Domain computations, one module per domain.
+"""API-side orchestration: combines mathcore results into the response models.
 
-Import from the defining module, e.g. ``from mde.services.knots import generate_torus_knot``.
+The mathematics itself lives in the ``mathcore`` package.
 """

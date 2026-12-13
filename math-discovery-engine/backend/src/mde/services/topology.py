@@ -1,8 +1,8 @@
 """
-Topology Service
-================
-Pure mathematical routines for graph invariants, Combinatorial Laplacian,
-spectral embeddings, simplicial homology, and code exports.
+Topology orchestration
+======================
+Combines the mathcore graph invariants into the topology response models,
+and generates the Python export of a graph.
 """
 
 from __future__ import annotations
@@ -11,77 +11,73 @@ import logging
 
 import networkx as nx
 
+from mathcore.frontiers.ihara import compute_ihara_zeta
+from mathcore.frontiers.ricci import compute_ollivier_ricci
+from mathcore.graph.families import classify_graph
+from mathcore.graph.homology import compute_simplicial_homology
+from mathcore.graph.saliency import METHOD as SALIENCY_METHOD
+from mathcore.graph.saliency import compute_structural_saliency
+from mathcore.graph.spectral import compute_spectral_topology
+from mathcore.graph.summary import graph_summary
 from mde.models.topology import GraphMetadata, TopologyMetadata
-from mde.services.classifier import classify_graph
-from mde.services.graph_invariants import (
-    compute_simplicial_homology,
-    compute_spectral_topology,
-    compute_structural_saliency,
-)
-from mde.services.ihara import compute_ihara_zeta
-from mde.services.ricci import compute_ollivier_ricci
 
 log = logging.getLogger("math-engine.services.topology")
 
 # The frontier invariants are dense and super-linear; they are only attached to small graphs here.
 IHARA_MAX_NODES = 60
 RICCI_MAX_EDGES = 200
-SALIENCY_METHOD = "Two-step random-walk in-flow 1ᵀP² (P = row-normalised A + I)"
+# Homology status as reported by the API
+_HOMOLOGY_STATUS = {"ok": "computed", "skipped": "skipped"}
 
 
 def compute_metadata(graph: nx.Graph, planarity_limit: int = 1000) -> GraphMetadata:
-    """
-    Derive topological invariants from a validated NetworkX graph.
-    """
-    n: int = graph.number_of_nodes()
-    m: int = graph.number_of_edges()
+    """Size, density, connectivity and planarity of a validated graph."""
+    summary = graph_summary(graph, planarity_edge_limit=planarity_limit)
+    if summary.note:
+        log.info(summary.note)
+    return GraphMetadata(**summary.unwrap())
 
-    density: float = nx.density(graph)
-    is_connected: bool = nx.is_connected(graph) if n > 0 else False
-    num_components: int = nx.number_connected_components(graph) if n > 0 else 0
 
-    if m <= planarity_limit:
-        is_planar, _ = nx.check_planarity(graph)
-    else:
-        is_planar = None
-        log.info(
-            "Planarity check skipped: |E| = %d > %d limit.",
-            m,
-            planarity_limit,
-        )
-
-    return GraphMetadata(
-        num_nodes=n,
-        num_edges=m,
-        density=round(density, 6),
-        is_connected=is_connected,
-        num_connected_components=num_components,
-        is_planar=is_planar,
-    )
+def _homology(graph: nx.Graph) -> dict:
+    """Homology fields of the topology response. A failure is reported as such, never as Betti numbers."""
+    try:
+        result = compute_simplicial_homology(graph)
+    except Exception:  # noqa: BLE001 - report, never guess
+        log.exception("Simplicial homology computation failed")
+        return {
+            "betti_numbers": None,
+            "triangles": [],
+            "h1_generators": [],
+            "homology_status": "failed",
+            "homology_note": "Exact homology computation failed for this graph.",
+        }
+    value = result.value or {"betti_numbers": None, "triangles": [], "h1_generators": []}
+    return {**value, "homology_status": _HOMOLOGY_STATUS[result.status], "homology_note": result.note}
 
 
 def compute_full_topology(graph: nx.Graph) -> TopologyMetadata:
     """
     Compute Combinatorial Laplacian eigenvalues, Normalized Laplacian, Cheeger bounds,
-    Heat Kernel Signatures, Betti numbers, triangles, H1 cycle generators, and neural saliency.
+    Heat Kernel Signatures, Betti numbers, triangles, H1 cycle generators and structural saliency,
+    plus the Ihara zeta function and Ollivier-Ricci curvature for small graphs.
     """
-    spec = compute_spectral_topology(graph)
-    homology = compute_simplicial_homology(graph)
+    spec = compute_spectral_topology(graph).unwrap()
+    homology = _homology(graph)
     saliency = compute_structural_saliency(graph)
-    family_classification = classify_graph(graph)
+    family_classification = classify_graph(graph).unwrap()
 
     # Phase 6: Mathematical Frontiers (Ihara Zeta & Ollivier-Ricci Curvature)
     ihara_data = None
     ricci_data = None
     try:
         if graph.number_of_nodes() <= IHARA_MAX_NODES:
-            ihara_data = compute_ihara_zeta(graph)
+            ihara_data = compute_ihara_zeta(graph).value
     except Exception as e:
         log.warning(f"Ihara zeta calculation skipped: {e}")
 
     try:
         if graph.number_of_edges() <= RICCI_MAX_EDGES:
-            ricci_data = compute_ollivier_ricci(graph)
+            ricci_data = compute_ollivier_ricci(graph).value
     except Exception as e:
         log.warning(f"Ricci curvature calculation skipped: {e}")
 
@@ -92,9 +88,9 @@ def compute_full_topology(graph: nx.Graph) -> TopologyMetadata:
         betti_numbers=homology["betti_numbers"],
         homology_status=homology["homology_status"],
         homology_note=homology["homology_note"],
-        saliency_scores=saliency["scores"],
+        saliency_scores=saliency.unwrap(),
         saliency_method=SALIENCY_METHOD,
-        saliency_note=saliency["note"],
+        saliency_note=saliency.note,
         normalized_eigenvalues=spec["normalized_eigenvalues"],
         spectral_gap=spec["spectral_gap"],
         cheeger_bounds=spec["cheeger_bounds"],
