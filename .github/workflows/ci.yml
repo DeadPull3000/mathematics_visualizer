@@ -13,12 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend · lint, types, tests
+  workspace:
+    name: Python workspace · lint, types, backend tests
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: math-discovery-engine/backend
+        working-directory: math-discovery-engine
     steps:
       - uses: actions/checkout@v5
 
@@ -26,9 +26,9 @@ jobs:
         with:
           version: "0.11.1"
           enable-cache: true
-          cache-dependency-glob: math-discovery-engine/backend/uv.lock
+          cache-dependency-glob: math-discovery-engine/uv.lock
 
-      - name: Install locked dependencies
+      - name: Install the locked workspace (backend, mathcore, every dev group)
         run: uv sync --locked
 
       - name: Ruff
@@ -37,8 +37,56 @@ jobs:
       - name: Mypy
         run: uv run mypy
 
-      - name: Pytest with coverage (minimum in pyproject.toml)
-        run: uv run pytest --cov --cov-report=term
+      # From backend/, so that pytest and coverage read backend/pyproject.toml, which holds the minimum.
+      - name: Backend tests with coverage (minimum in backend/pyproject.toml)
+        working-directory: math-discovery-engine/backend
+        run: uv run --no-sync pytest --cov --cov-report=term
+
+  mathcore:
+    name: mathcore · standalone install, tests, import contracts
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.1"
+          enable-cache: true
+          cache-dependency-glob: math-discovery-engine/uv.lock
+          # This job installs only part of the workspace: keep its cache apart from the workspace job's.
+          cache-suffix: mathcore
+
+      # mathcore with its gnn extra and dev group, and no backend: no FastAPI, no pydantic.
+      # Later steps use `uv run --no-sync`. A plain `uv run` syncs first, and from math-discovery-engine/
+      # it would install the whole workspace, so the checks below would prove nothing.
+      - name: Install mathcore on its own
+        run: uv sync --locked --package mathcore --extra gnn
+
+      - name: Check that the web layer is not installed
+        run: |
+          uv run --no-sync python -I - <<'EOF'
+          import importlib.util
+          import sys
+
+          found = [name for name in ("fastapi", "pydantic", "mde") if importlib.util.find_spec(name) is not None]
+          if found:
+              sys.exit(f"Importable next to mathcore: {', '.join(found)}. mathcore must not need the web layer.")
+          print("fastapi, pydantic and mde are not importable.")
+          EOF
+
+      # From mathcore/, so that pytest and coverage read mathcore/pyproject.toml, which holds the minimum.
+      - name: Tests with coverage (minimum in mathcore/pyproject.toml)
+        working-directory: math-discovery-engine/mathcore
+        env:
+          HYPOTHESIS_PROFILE: ci
+        run: uv run --no-sync pytest --cov --cov-report=term
+
+      - name: Import contracts (in mathcore/pyproject.toml)
+        working-directory: math-discovery-engine/mathcore
+        run: uv run --no-sync lint-imports
 
   frontend:
     name: Frontend · types, lint, audit, build
