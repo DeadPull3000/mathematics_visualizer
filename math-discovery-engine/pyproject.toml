@@ -1,0 +1,56 @@
+# uv workspace for the Python side of the engine. It is not a package itself.
+#
+#   mathcore/  the mathematics, as a library: no web framework, no I/O
+#   backend/   the FastAPI service (`mde`), which calls mathcore
+#
+# One lockfile (uv.lock) pins both. Shared tool settings live here.
+
+[tool.uv.workspace]
+members = ["backend", "mathcore"]
+
+[tool.uv.sources]
+mathcore = { workspace = true }
+# torch: CPU-only wheels on Linux. The default PyPI wheels pull in several GB of CUDA libraries.
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[dependency-groups]
+dev = [
+    "ruff>=0.14",
+    "mypy>=1.18",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+src = ["backend/src", "backend/tests", "mathcore/src", "mathcore/tests"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle errors, import order, bugbear, pyupgrade, no relative imports
+select = ["E4", "E7", "E9", "F", "I", "B", "UP", "TID"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.isort]
+known-first-party = ["mde", "mathcore"]
+
+[tool.mypy]
+python_version = "3.13"
+files = ["mathcore/src", "backend/src"]
+plugins = ["pydantic.mypy"]
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_unused_configs = true
+strict_equality = true
+
+# Scientific libraries without type information
+[[tool.mypy.overrides]]
+module = ["networkx.*", "scipy.*", "sklearn.*", "skimage.*", "ripser.*", "sympy.*", "threadpoolctl.*"]
+ignore_missing_imports = true

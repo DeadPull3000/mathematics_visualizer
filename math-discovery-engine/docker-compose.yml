@@ -4,7 +4,10 @@
 services:
   backend:
     build:
-      context: ./backend
+      # The uv workspace root, so the image can include mathcore and uv.lock.
+      # backend/Dockerfile.dockerignore limits what the build is sent.
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: math-discovery-backend
     ports:
       - "8000:8000"
