@@ -1,0 +1,27 @@
+# Triangulated surfaces from mathcore.manifold.surfaces. A closed surface satisfies the
+# discrete Gauss-Bonnet theorem exactly: the angle deficits sum to 2 pi chi.
+
+[[surface]]
+name = "Sphere"
+shape = "sphere"
+resolutions = [4, 8, 15, 32]
+euler_characteristic = 2
+closed = true
+source = "chi(S^2) = 2"
+
+[[surface]]
+name = "Torus"
+shape = "torus"
+resolutions = [4, 8, 15, 32]
+euler_characteristic = 0
+closed = true
+source = "chi(T^2) = 0"
+
+[[surface]]
+name = "Disc (flat parametric patch)"
+shape = "custom"
+expr = ["u", "v", "0"]
+resolutions = [4, 8, 15]
+euler_characteristic = 1
+closed = false
+source = "A triangulated disc is contractible: chi = 1"

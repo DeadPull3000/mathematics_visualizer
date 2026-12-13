@@ -1,0 +1,65 @@
+# Torus knots T(p, q), gcd(p, q) = 1. Alexander polynomials are normalised with
+# lowest term t^0 and positive leading coefficient.
+#
+# genus = (p-1)(q-1)/2 (Seifert), crossing number = min(p(q-1), q(p-1)) (Murasugi 1991),
+# bridge index = min(p, q) (Schubert 1954). Names and polynomials: KnotInfo / Rolfsen's table.
+
+[[knot]]
+name = "Unknot T(1,7)"
+p = 1
+q = 7
+alexander = "1"
+genus = 0
+crossing_number = 0
+bridge_index = 1
+source = "T(1, q) is the unknot"
+
+[[knot]]
+name = "Trefoil 3_1 = T(3,2)"
+p = 3
+q = 2
+alexander = "t**2 - t + 1"
+genus = 1
+crossing_number = 3
+bridge_index = 2
+source = "Rolfsen table 3_1"
+
+[[knot]]
+name = "Cinquefoil 5_1 = T(5,2)"
+p = 5
+q = 2
+alexander = "t**4 - t**3 + t**2 - t + 1"
+genus = 2
+crossing_number = 5
+bridge_index = 2
+source = "Rolfsen table 5_1"
+
+[[knot]]
+name = "7_1 = T(7,2)"
+p = 7
+q = 2
+alexander = "t**6 - t**5 + t**4 - t**3 + t**2 - t + 1"
+genus = 3
+crossing_number = 7
+bridge_index = 2
+source = "Rolfsen table 7_1"
+
+[[knot]]
+name = "8_19 = T(4,3)"
+p = 4
+q = 3
+alexander = "t**6 - t**5 + t**3 - t + 1"
+genus = 3
+crossing_number = 8
+bridge_index = 3
+source = "Rolfsen table 8_19; Delta = Phi_6 Phi_12"
+
+[[knot]]
+name = "10_124 = T(5,3)"
+p = 5
+q = 3
+alexander = "t**8 - t**7 + t**5 - t**4 + t**3 - t + 1"
+genus = 4
+crossing_number = 10
+bridge_index = 3
+source = "Rolfsen table 10_124; Delta = Phi_15"

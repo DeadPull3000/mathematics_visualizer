@@ -1,0 +1,250 @@
+# Graphs with known invariants. See README.md for the conventions.
+#
+# build:  "formula:<text>"  -> mathcore.graph.parsing.parse_formula
+#         "networkx:<name>" -> a named networkx generator, called without arguments
+#         "special:<name>"  -> a construction in tests/test_corpus.py (Shrikhande, rook, RP2, ...)
+#
+# Spectra are listed in increasing order with multiplicity. Betti numbers are
+# those of the clique (flag) complex, over the reals.
+
+[[graph]]
+name = "Petersen graph"
+build = "networkx:petersen_graph"
+source = "Godsil & Royle, Algebraic Graph Theory (2001), §1.6 and §8.1; Brouwer & Haemers, Spectra of Graphs (2012), §1.4"
+vertices = 10
+edges = 15
+regular_degree = 3
+girth = 5
+diameter = 2
+radius = 2
+bipartite = false
+planar = false
+# Adjacency spectrum 3, 1^5, (-2)^4, so L = 3I - A has 0, 2^5, 5^4.
+laplacian_spectrum = [0, 2, 2, 2, 2, 2, 5, 5, 5, 5]
+# Triangle-free, so the clique complex is the graph: b1 = |E| - |V| + 1 (derived).
+betti = [1, 6, 0]
+triangles = 0
+ramanujan = true
+# Every edge: m_u and m_v live on {v, a, b} and {u, c, d} with d(a, c) = 2 (girth 5, every
+# non-adjacent pair has one common neighbour); the optimal coupling costs (1 + 1 + 2)/3 (derived).
+ricci_curvature = -0.3333
+
+[[graph]]
+name = "Möbius–Kantor graph GP(8,3)"
+build = "networkx:moebius_kantor_graph"
+source = "Coxeter (1950); characteristic polynomial (x-3)(x-1)^3(x+1)^3(x+3)(x^2-3)^4, Brouwer's table of graph spectra"
+vertices = 16
+edges = 24
+regular_degree = 3
+girth = 6
+diameter = 4
+radius = 4
+bipartite = true
+planar = false
+# L = 3I - A: 0, (3-sqrt3)^4, 2^3, 4^3, (3+sqrt3)^4, 6.
+laplacian_spectrum = [0, 1.26795, 1.26795, 1.26795, 1.26795, 2, 2, 2, 4, 4, 4, 4.73205, 4.73205, 4.73205, 4.73205, 6]
+betti = [1, 9, 0]
+triangles = 0
+ramanujan = true
+
+[[graph]]
+name = "Heawood graph"
+build = "networkx:heawood_graph"
+source = "Heawood (1890); incidence graph of the Fano plane, adjacency spectrum ±3, (±sqrt2)^6 (Brouwer & Haemers §1.4)"
+vertices = 14
+edges = 21
+regular_degree = 3
+girth = 6
+diameter = 3
+radius = 3
+bipartite = true
+planar = false
+laplacian_spectrum = [0, 1.58579, 1.58579, 1.58579, 1.58579, 1.58579, 1.58579, 4.41421, 4.41421, 4.41421, 4.41421, 4.41421, 4.41421, 6]
+betti = [1, 8, 0]
+triangles = 0
+ramanujan = true
+
+[[graph]]
+name = "Shrikhande graph"
+build = "special:shrikhande"
+source = "Shrikhande (1959); strongly regular (16,6,2,2), spectrum 6, 2^6, (-2)^9; its clique complex is the 6-regular triangulation of the torus"
+vertices = 16
+edges = 48
+regular_degree = 6
+diameter = 2
+bipartite = false
+# A planar simple graph has E <= 3V - 6 = 42 < 48 (Euler's formula, derived).
+planar = false
+laplacian_spectrum = [0, 4, 4, 4, 4, 4, 4, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+# The torus: b = (1, 2, 1) (derived: every edge lies in exactly two triangles and each link is a hexagon).
+betti = [1, 2, 1]
+triangles = 32
+
+[[graph]]
+name = "4x4 rook's graph K4 □ K4"
+build = "special:rook4"
+source = "Strongly regular (16,6,2,2), cospectral with the Shrikhande graph (Brouwer & Haemers §9.1)"
+vertices = 16
+edges = 48
+regular_degree = 6
+diameter = 2
+bipartite = false
+# A planar simple graph has E <= 3V - 6 = 42 < 48 (Euler's formula, derived).
+planar = false
+laplacian_spectrum = [0, 4, 4, 4, 4, 4, 4, 8, 8, 8, 8, 8, 8, 8, 8, 8]
+# Eight solid tetrahedra (rows and columns) glued at vertices: homotopy equivalent to K_{4,4}, so
+# b1 = 16 - 8 + 1 = 9 (derived).
+betti = [1, 9, 0]
+triangles = 32
+
+[[graph]]
+name = "Octahedron K_{2,2,2}"
+build = "networkx:octahedral_graph"
+source = "Boundary of the cross-polytope: a flag triangulation of the 2-sphere"
+vertices = 6
+edges = 12
+regular_degree = 4
+# The 1-skeleton of a convex polyhedron is planar: a Schlegel diagram embeds it (derived).
+planar = true
+laplacian_spectrum = [0, 4, 4, 4, 6, 6]
+betti = [1, 0, 1]
+triangles = 8
+
+[[graph]]
+name = "Icosahedron"
+build = "networkx:icosahedral_graph"
+source = "Boundary of the icosahedron: a flag triangulation of the 2-sphere; adjacency spectrum 5, sqrt5^3, (-1)^5, (-sqrt5)^3"
+vertices = 12
+edges = 30
+regular_degree = 5
+girth = 3
+diameter = 3
+# The 1-skeleton of a convex polyhedron is planar: a Schlegel diagram embeds it (derived).
+planar = true
+laplacian_spectrum = [0, 2.76393, 2.76393, 2.76393, 6, 6, 6, 6, 6, 7.23607, 7.23607, 7.23607]
+betti = [1, 0, 1]
+triangles = 20
+
+[[graph]]
+name = "Complete graph K5"
+build = "formula:K_5"
+source = "K_n: Laplacian spectrum 0, n^(n-1); clique complex is the (contractible) 4-simplex"
+vertices = 5
+edges = 10
+regular_degree = 4
+# Kuratowski (1930); also E = 10 > 3V - 6 = 9.
+planar = false
+laplacian_spectrum = [0, 5, 5, 5, 5]
+betti = [1, 0, 0]
+triangles = 10
+# kappa = 1 - 1/(n - 1) on every edge (alpha = 0): move mass 1/(n-1) across the edge (derived).
+ricci_curvature = 0.75
+
+[[graph]]
+name = "Cycle C6"
+build = "formula:C_6"
+source = "C_n: Laplacian eigenvalues 2 - 2 cos(2 pi k / n)"
+vertices = 6
+edges = 6
+regular_degree = 2
+girth = 6
+bipartite = true
+# A cycle embeds as a polygon.
+planar = true
+laplacian_spectrum = [0, 1, 1, 3, 3, 4]
+betti = [1, 1, 0]
+triangles = 0
+ricci_curvature = 0.0
+
+[[graph]]
+name = "Two disjoint triangles 2C3"
+build = "special:two_triangles"
+source = "Two filled triangles: two contractible components"
+vertices = 6
+edges = 6
+regular_degree = 2
+laplacian_spectrum = [0, 0, 3, 3, 3, 3]
+betti = [2, 0, 0]
+triangles = 2
+
+[[graph]]
+name = "Path P10"
+build = "formula:P_10"
+source = "P_n: Laplacian eigenvalues 2 - 2 cos(pi k / n), k = 0..n-1; lambda_2 is the smallest of any connected graph on n vertices (Fiedler 1973)"
+vertices = 10
+edges = 9
+# The eccentricity of vertex i is max(i, 9 - i): diameter 9 and radius 5, which differ, unlike in the
+# vertex-transitive graphs above (derived).
+diameter = 9
+radius = 5
+laplacian_spectrum = [0, 0.09789, 0.38197, 0.82443, 1.38197, 2, 2.61803, 3.17557, 3.61803, 3.90211]
+betti = [1, 0, 0]
+triangles = 0
+
+[[graph]]
+name = "16-gonal prism C16 □ K2"
+build = "special:prism16"
+source = "Cartesian product: its adjacency eigenvalues are the sums 2 cos(2 pi k / 16) ± 1 of those of C16 and K2 (Brouwer & Haemers §1.4)"
+vertices = 32
+edges = 48
+regular_degree = 3
+# Bipartite, as C16 is an even cycle, so there are no triangles; consecutive rungs bound 4-cycles (derived).
+girth = 4
+# Distances in a Cartesian product add: at most 8 around C16 plus 1 across a rung. The graph is
+# vertex-transitive, so every eccentricity is 9 (derived).
+diameter = 9
+radius = 9
+bipartite = true
+# Two concentric 16-gons joined by rungs.
+planar = true
+# Triangle-free, so the clique complex is the graph: b1 = |E| - |V| + 1 (derived).
+betti = [1, 17, 0]
+triangles = 0
+# The largest non-trivial eigenvalue is 1 + 2 cos(pi/8) = 2.8478 > 2 sqrt 2 = 2.8284 (derived). This entry
+# keeps the Ramanujan check two-sided.
+ramanujan = false
+
+[[graph]]
+name = "RP2: barycentric subdivision of the 6-vertex projective plane"
+build = "special:rp2"
+source = "Hemi-icosahedron (Kühnel); a barycentric subdivision is a flag complex. H_1(RP2; Z) = Z/2, H_2 = 0"
+vertices = 31
+edges = 90
+betti = [1, 0, 0]
+triangles = 60
+# Over the integers H_1 = Z/2. Real ranks cannot see it; an exact Smith normal form must.
+integral_torsion_h1 = [2]
+
+# --- Pairs ------------------------------------------------------------------------------------
+
+[[pair]]
+name = "C6 vs 2C3"
+first = "formula:C_6"
+second = "special:two_triangles"
+source = "Both 2-regular on six vertices: 1-WL cannot separate any two regular graphs of equal size and degree"
+wl_indistinguishable = true
+isomorphic = false
+
+[[pair]]
+name = "Shrikhande vs 4x4 rook's graph"
+first = "special:shrikhande"
+second = "special:rook4"
+source = "Strongly regular with equal parameters: cospectral and 1-WL (even 2-WL) indistinguishable, yet non-isomorphic"
+wl_indistinguishable = true
+isomorphic = false
+
+[[pair]]
+name = "Petersen vs a relabelled Petersen"
+first = "networkx:petersen_graph"
+second = "special:petersen_relabelled"
+source = "Relabelling preserves isomorphism type"
+wl_indistinguishable = true
+isomorphic = true
+
+[[pair]]
+name = "Path P4 vs star S3"
+first = "formula:P_4"
+second = "formula:S_3"
+source = "Same size, different degree sequences: 1-WL separates them after one round"
+wl_indistinguishable = false
+isomorphic = false

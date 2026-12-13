@@ -1,0 +1,43 @@
+# Plane curves P(x, y) = 0. For a curve that is smooth with respect to its Newton polygon,
+# the genus is the number of interior lattice points (Baker 2008; Khovanskii 1978), and
+# Pick's theorem gives area = interior + boundary/2 - 1.
+
+[[curve]]
+name = "Generic conic"
+formula = "x**2 + y**2 + x*y + x + y + 1"
+area = 2.0
+boundary_points = 6
+genus = 0
+source = "Plane curves of degree d have genus (d-1)(d-2)/2"
+
+[[curve]]
+name = "Weierstrass cubic"
+formula = "y**2 - x**3 - x - 1"
+area = 3.0
+boundary_points = 6
+genus = 1
+source = "Elliptic curve in Weierstrass form"
+
+[[curve]]
+name = "Generic plane cubic"
+formula = "x**3 + y**3 + 1 + x*y"
+area = 4.5
+boundary_points = 9
+genus = 1
+source = "(d-1)(d-2)/2 = 1 for d = 3"
+
+[[curve]]
+name = "Fermat quartic"
+formula = "x**4 + y**4 - 1"
+area = 8.0
+boundary_points = 12
+genus = 3
+source = "(d-1)(d-2)/2 = 3 for d = 4"
+
+[[curve]]
+name = "Hyperelliptic curve of genus 2"
+formula = "y**2 - x**5 - x - 1"
+area = 5.0
+boundary_points = 8
+genus = 2
+source = "y^2 = f(x) with deg f = 5 has genus 2"
