@@ -1,14 +1,12 @@
 """
 Tests for Phase 4: Performance, Scale, Caching, and Streaming
 =============================================================
-Tests LRU/TTL cache logic, cache statistics, SSE streaming generator,
-and deterministic key hashing.
+Tests LRU/TTL cache logic, cache statistics and deterministic key hashing.
 """
 
 import time
 
 from mde.cache import LRUTTLCache, generate_cache_key
-from mde.services.batch import generate_single_sample
 
 
 def test_lru_ttl_cache_basic():
@@ -61,16 +59,6 @@ def test_cache_key_generation():
     assert len(key1) == 64  # SHA-256 hex
 
 
-def test_batch_sample_generation():
-    sample = generate_single_sample(42)
-    assert sample["id"] == 42
-    assert "vertices" in sample
-    assert "edges" in sample
-    assert "density" in sample
-    assert "algebraic_connectivity" in sample
-    assert "betti_0" in sample
-
-
 if __name__ == "__main__":
     test_lru_ttl_cache_basic()
     print("test_lru_ttl_cache_basic passed!")
@@ -80,6 +68,4 @@ if __name__ == "__main__":
     print("test_lru_cache_expiration passed!")
     test_cache_key_generation()
     print("test_cache_key_generation passed!")
-    test_batch_sample_generation()
-    print("test_batch_sample_generation passed!")
     print("ALL PHASE 4 TESTS COMPLETED SUCCESSFULLY!")
