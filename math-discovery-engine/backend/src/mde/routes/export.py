@@ -1,108 +1,28 @@
-"""Topology and Graph Theory routes."""
+"""Export a graph as a runnable Python script."""
 
 from __future__ import annotations
 
-import logging
-from collections.abc import Callable
-
-import networkx as nx
 from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import PlainTextResponse
 
-from mathcore.graph.parsing import parse_edge_list, parse_formula, parse_json
-from mde.config import settings
-from mde.models.topology import MathRequest, MathResponse
-from mde.services.topology import (
-    compute_full_topology,
-    compute_metadata,
-    generate_python_export,
-)
+from mde.domains.graph_input import parse_graph
+from mde.models.topology import MathRequest
+from mde.services.topology import generate_python_export
 
-log = logging.getLogger("math-engine.routes.topology")
-router = APIRouter(tags=["Topology & Graph Theory"])
-
-_PARSERS: dict[str, Callable[[str], nx.Graph]] = {
-    "edge_list": parse_edge_list,
-    "formula": parse_formula,
-    "json": parse_json,
-}
+router = APIRouter(tags=["Export"])
 
 
 @router.post(
-    "/api/process-object",
-    response_model=MathResponse,
-    summary="Parse input and compute graph invariants",
-    response_description="1-skeleton nodes, edges, and topological metadata",
-    status_code=status.HTTP_200_OK,
-)
-def process_object(payload: MathRequest) -> MathResponse:
-    """
-    Accept raw user input, parse it into a NetworkX graph, and return
-    the computed 1-skeleton with topological invariants.
-    """
-    log.info(
-        "Request received: input_type=%r, raw_data_length=%d",
-        payload.input_type,
-        len(payload.raw_data),
-    )
-
-    parser = _PARSERS.get(payload.input_type)
-    if not parser:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unknown input_type: {payload.input_type}",
-        )
-
-    try:
-        graph: nx.Graph = parser(payload.raw_data)
-    except ValueError as exc:
-        log.warning("Parse error for input_type=%r: %s", payload.input_type, exc)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-
-    metadata = compute_metadata(graph, planarity_limit=settings.planarity_edge_limit)
-    topology = compute_full_topology(graph)
-
-    def _sort_key(node):
-        return (0, node) if isinstance(node, int) else (1, str(node))
-
-    sorted_nodes = sorted(graph.nodes(), key=_sort_key)
-    edges_list = [[u, v] for u, v in graph.edges()]
-
-    return MathResponse(
-        nodes=sorted_nodes,
-        edges=edges_list,
-        metadata=metadata,
-        topology=topology,
-    )
-
-
-@router.post(
-    "/api/export-python",
+    "/export-python",
     response_class=PlainTextResponse,
-    summary="Export graph to a Python script",
-    response_description="A runnable Python script reproducing the current graph",
+    summary="Export a graph to a Python script",
+    response_description="A runnable Python script reproducing the graph",
     status_code=status.HTTP_200_OK,
-    tags=["Export"],
 )
 def export_python(payload: MathRequest) -> str:
-    """Export the current parsed graph state to a runnable Python script."""
-    parser = _PARSERS.get(payload.input_type)
-    if not parser:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unknown input_type: {payload.input_type}",
-        )
-
+    """Export the parsed graph to a runnable Python script."""
     try:
-        graph: nx.Graph = parser(payload.raw_data)
+        graph = parse_graph(payload.input_type, payload.raw_data)
     except ValueError as exc:
-        log.warning("Parse error in export_python: %s", exc)
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        ) from exc
-
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     return generate_python_export(graph)

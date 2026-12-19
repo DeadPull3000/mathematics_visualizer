@@ -40,7 +40,7 @@ class SaveExplorationRequest(BaseModel):
 
 
 @router.get(
-    "/api/sessions",
+    "/sessions",
     summary="List all persistent exploration sessions",
     status_code=status.HTTP_200_OK,
 )
@@ -50,7 +50,7 @@ def list_sessions() -> list[dict[str, Any]]:
 
 
 @router.post(
-    "/api/sessions",
+    "/sessions",
     summary="Create a new exploration session",
     status_code=status.HTTP_201_CREATED,
 )
@@ -60,7 +60,7 @@ def create_session(payload: CreateSessionRequest) -> dict[str, Any]:
 
 
 @router.get(
-    "/api/sessions/{session_id}",
+    "/sessions/{session_id}",
     summary="Get session details and all saved mathematical explorations",
     status_code=status.HTTP_200_OK,
 )
@@ -76,7 +76,7 @@ def get_session(session_id: str = SessionId) -> dict[str, Any]:
 
 
 @router.post(
-    "/api/sessions/{session_id}/explorations",
+    "/sessions/{session_id}/explorations",
     summary="Save a mathematical exploration result to a session",
     status_code=status.HTTP_201_CREATED,
 )
@@ -95,7 +95,7 @@ def save_exploration_to_session(
 
 
 @router.delete(
-    "/api/sessions/{session_id}",
+    "/sessions/{session_id}",
     summary="Delete a session and all associated explorations",
     status_code=status.HTTP_200_OK,
 )

@@ -1,0 +1,40 @@
+"""Algebraic varieties: isosurfaces F(x, y, z) = 0 and their exact singular points."""
+
+from __future__ import annotations
+
+from mathcore.variety.implicit import generate_algebraic_variety
+from mde.config import settings
+from mde.domains.contract import DomainPlugin, Workspace
+from mde.models.algebraic import AlgebraicRequest, AlgebraicResponse
+
+
+def compute(payload: AlgebraicRequest) -> AlgebraicResponse:
+    data = generate_algebraic_variety(
+        formula=payload.formula,
+        res=payload.resolution,
+        bounds=payload.bounds,
+        parameter_t=payload.parameter_t,
+        solve_timeout=settings.algebraic_solve_timeout_sec,
+    ).unwrap()
+    return AlgebraicResponse(**data)
+
+
+PLUGIN = DomainPlugin(
+    id="variety",
+    name="Algebraic Varieties & Singularity Theory",
+    summary="The surface F(x, y, z) = 0 by marching cubes, with its singular points solved exactly.",
+    category="Algebraic Geometry",
+    input_model=AlgebraicRequest,
+    result_model=AlgebraicResponse,
+    compute=compute,
+    renderer="isosurface",
+    docs=(
+        "Accepts a polynomial (or elementary) expression in x, y, z and an optional parameter t. The surface is "
+        "extracted numerically from a resolution^3 grid; the singular locus F = grad F = 0 is solved symbolically "
+        "within a time budget, and symbolic_status says whether that finished."
+    ),
+    cost_model="variety.isosurface",
+    examples=({"formula": "x**2 + y**2 - z**2"}, {"formula": "x**2 + y**2 + z**2 - 1", "bounds": 2}),
+    legacy_path="/api/process-algebraic",
+    workspace=Workspace(label="Algebraic Geometry", subtitle="Varieties & Schemes", icon="∿", color="#D19E4A", order=50),
+)

@@ -1,7 +1,8 @@
 """
-Batch Dataset Explorer Routes & Server-Sent Events (SSE) (Phase 4)
-==================================================================
-Provides synchronous batch evaluation and real-time incremental SSE streaming.
+Batch Streaming (Server-Sent Events)
+====================================
+Streams a random graph ensemble one sample at a time. The whole ensemble at
+once is the batch domain, POST /api/v1/domains/batch.
 """
 
 from __future__ import annotations
@@ -14,28 +15,16 @@ from fastapi import APIRouter, Query, status
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from mathcore.graph.sampling import generate_batch_data, generate_single_sample
+from mathcore.graph.sampling import generate_single_sample
 from mde.errors import new_error_id
-from mde.models.batch import BatchRequest, BatchResponse
 from mde.models.limits import BATCH_MAX_SAMPLES
 
 log = logging.getLogger("math-engine.routes.batch")
 router = APIRouter(tags=["Batch Dataset Explorer"])
 
 
-@router.post(
-    "/api/process-batch",
-    response_model=BatchResponse,
-    summary="Generate a batch of random graphs and invariants",
-    status_code=status.HTTP_200_OK,
-)
-def process_batch(payload: BatchRequest) -> BatchResponse:
-    """Generate a random dataset of Erdos-Renyi graphs with topological invariants."""
-    return BatchResponse(data=generate_batch_data(payload.num_samples).unwrap())
-
-
 @router.get(
-    "/api/stream-batch",
+    "/stream-batch",
     summary="Stream random graph evaluations progressively via Server-Sent Events",
     response_class=StreamingResponse,
     status_code=status.HTTP_200_OK,

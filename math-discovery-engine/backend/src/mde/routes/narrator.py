@@ -15,7 +15,7 @@ router = APIRouter(tags=["Mathematical Narrator"])
 
 
 @router.post(
-    "/api/narrate",
+    "/narrate",
     response_model=NarratorResponse,
     summary="Generate mathematical commentary",
     status_code=status.HTTP_200_OK,

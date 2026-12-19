@@ -180,7 +180,7 @@ def test_no_async_route_handlers_except_streaming():
         if getattr(route, "endpoint", None) is not None and inspect.iscoroutinefunction(route.endpoint)
         and route.path.startswith(("/api", "/health"))
     )
-    assert async_routes == ["/api/stream-batch"]
+    assert async_routes == ["/api/stream-batch", "/api/v1/stream-batch"]
 
 
 # --------------------------------------------------------------------------------------------
@@ -188,11 +188,11 @@ def test_no_async_route_handlers_except_streaming():
 # --------------------------------------------------------------------------------------------
 
 def test_internal_errors_do_not_leak_details(monkeypatch):
-    import mde.routes.topology
+    import mde.domains.graph
 
     def explode(_graph):
         raise RuntimeError(r"secret internal detail C:\srv\engine\topology.py")
-    monkeypatch.setattr(mde.routes.topology, "compute_full_topology", explode)
+    monkeypatch.setattr(mde.domains.graph, "compute_full_topology", explode)
     with TestClient(app, raise_server_exceptions=False) as client:
         response = client.post("/api/process-object", json={"input_type": "formula", "raw_data": "C_5"})
     assert response.status_code == 500

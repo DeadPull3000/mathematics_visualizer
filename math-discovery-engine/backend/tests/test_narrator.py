@@ -30,3 +30,11 @@ def test_mathematical_narrator():
     }
     alg_narrative = generate_narrative("algebraic", sample_alg, formula="x^2 + y^2 + z^2 - 1")
     assert "globally smooth" in alg_narrative.summary
+
+
+def test_registry_domain_ids_reach_their_narrators(client):
+    graph = client.post("/api/v1/domains/graph", json={"input_type": "formula", "raw_data": "C_6"}).json()
+    by_id = client.post("/api/v1/narrate", json={"domain": "graph", "invariants": graph}).json()
+    by_name = client.post("/api/v1/narrate", json={"domain": "topology", "invariants": graph}).json()
+    assert by_id == by_name
+    assert "domain: graph" not in by_id["summary"]  # not the generic fallback

@@ -1,41 +1,33 @@
-"""
-Domain Registry Router (Phase 5)
-================================
-Provides endpoints for querying available mathematical domains and capabilities.
-"""
+"""Domain manifests: what each domain computes, its input and result schemas, and its cost."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
 
-from mde.domains.registry import DomainManifest, domain_registry
+from mde.domains.contract import DomainManifest
+from mde.domains.registry import domain_registry
 
-router = APIRouter(tags=["Domain Registry"])
+router = APIRouter(tags=["Domains"])
 
 
 @router.get(
-    "/api/domains",
+    "/domains",
     response_model=list[DomainManifest],
-    summary="List all registered mathematical domain plugins",
-    status_code=status.HTTP_200_OK,
+    summary="List the registered domains",
 )
 def list_domains() -> list[DomainManifest]:
-    """Returns all active domains available in the engine."""
-    return domain_registry.list_all()
+    """Every domain the engine serves, in sidebar order for those with a workspace."""
+    return domain_registry.manifests()
 
 
 @router.get(
-    "/api/domains/{domain_id}",
+    "/domains/{domain_id}",
     response_model=DomainManifest,
-    summary="Get specification for a particular domain",
-    status_code=status.HTTP_200_OK,
+    summary="Get one domain's manifest",
+    responses={404: {"description": "No domain has this id"}},
 )
 def get_domain(domain_id: str) -> DomainManifest:
-    """Fetch domain details by ID."""
-    domain = domain_registry.get(domain_id)
-    if not domain:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Domain '{domain_id}' not found in registry.",
-        )
-    return domain
+    manifest = domain_registry.manifest(domain_id)
+    if manifest is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Domain '{domain_id}' not found in registry.")
+    return manifest

@@ -12,12 +12,23 @@ from typing import Any
 
 from mde.models.narrator import NarratorResponse
 
+# Domain ids from the registry (and the web app's pre-v1 ids) -> the narrator that covers them.
+_NARRATOR_FOR = {
+    "graph": "topology",
+    "combinatorics": "topology",
+    "surface": "manifold",
+    "variety": "algebraic",
+    "algebraic-geometry": "algebraic",
+}
+
 
 def generate_narrative(domain: str, invariants: dict[str, Any], formula: str = "") -> NarratorResponse:
     """
     Generates structured academic mathematical commentary for the active mathematical domain.
+    Accepts both the narrator's own names (topology, algebraic, ...) and registry domain ids.
     """
     domain = (domain or "topology").lower()
+    domain = _NARRATOR_FOR.get(domain, domain)
 
     if domain == "topology":
         return _narrate_topology(invariants, formula)

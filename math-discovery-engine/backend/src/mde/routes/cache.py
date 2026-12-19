@@ -14,7 +14,7 @@ router = APIRouter(tags=["Computation Cache"])
 
 
 @router.get(
-    "/api/cache/stats",
+    "/cache/stats",
     summary="Get calculation cache telemetry and hit ratio",
     status_code=status.HTTP_200_OK,
 )
@@ -24,7 +24,7 @@ def get_cache_stats() -> dict:
 
 
 @router.post(
-    "/api/cache/clear",
+    "/cache/clear",
     summary="Purge all cached mathematical computations",
     status_code=status.HTTP_200_OK,
 )

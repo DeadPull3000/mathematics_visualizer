@@ -1,125 +1,94 @@
 """
-Mathematical Domain Registry (Phase 5: Plugin Architecture)
-===========================================================
-Defines the standard domain manifest interface and maintains a dynamic
-registry of active mathematical domains supported by the engine.
+Domain Registry
+===============
+The set of domains the engine serves. Built-in domains are registered here,
+explicitly; the routes, the cache policy and GET /api/v1/domains are all
+derived from this registry, so adding a domain means writing one plugin
+module and adding it to ``BUILTIN_PLUGINS``.
 """
 
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from collections.abc import Iterable, Iterator
 
+from mde.domains import (
+    batch,
+    circuit,
+    frontiers,
+    gnn,
+    graph,
+    isomorphism,
+    knot,
+    oracle,
+    polynomials,
+    surface,
+    tda,
+    variety,
+)
+from mde.domains.contract import DomainManifest, DomainPlugin
 
-class DomainManifest(BaseModel):
-    """Manifest describing a mathematical domain plugin."""
-    id: str = Field(..., description="Unique machine identifier (e.g. 'topology')")
-    name: str = Field(..., description="Human-readable title (e.g. 'Spectral Graph Theory')")
-    description: str = Field(..., description="Brief pedagogical description of the domain")
-    category: str = Field("General", description="Mathematical category classification")
-    color: str = Field("#D19E4A", description="Canonical hex accent color for this domain")
-    icon: str = Field("⚗", description="Symbolic glyph representation")
-    endpoint: str = Field(..., description="Primary computation API endpoint")
-    is_active: bool = Field(True, description="Whether this domain is currently enabled")
+BUILTIN_PLUGINS: tuple[DomainPlugin, ...] = (
+    graph.PLUGIN,
+    surface.PLUGIN,
+    knot.PLUGIN,
+    circuit.PLUGIN,
+    variety.PLUGIN,
+    batch.PLUGIN,
+    tda.PLUGIN,
+    isomorphism.PLUGIN,
+    polynomials.PLUGIN,
+    oracle.PLUGIN,
+    gnn.PLUGIN,
+    *frontiers.PLUGINS,
+)
 
 
 class DomainRegistry:
-    """Thread-safe registry of mathematical domains."""
+    """Domains by id, in registration order. Ids and legacy paths must be unique."""
 
-    def __init__(self):
-        self._domains: dict[str, DomainManifest] = {}
-        self._register_default_domains()
+    def __init__(self, plugins: Iterable[DomainPlugin] = ()) -> None:
+        self._plugins: dict[str, DomainPlugin] = {}
+        self._manifests: dict[str, DomainManifest] = {}
+        for plugin in plugins:
+            self.register(plugin)
 
-    def _register_default_domains(self):
-        """Register the built-in canonical domains."""
-        defaults = [
-            DomainManifest(
-                id="topology",
-                name="Spectral Graph Theory & Simplicial Homology",
-                description="Combinatorial & Normalized Laplacians, Cheeger conductance, Betti homology, and GNN saliency.",
-                category="Topology & Networks",
-                color="#C05640",
-                icon="◎",
-                endpoint="/api/process-object",
-            ),
-            DomainManifest(
-                id="knot",
-                name="Knot Theory & Alexander Invariants",
-                description="Torus knot generation, crossing numbers, Seifert genus, and exact Alexander polynomials.",
-                category="Topology & Knots",
-                color="#D19E4A",
-                icon="∞",
-                endpoint="/api/process-knot",
-            ),
-            DomainManifest(
-                id="manifold",
-                name="Riemannian Manifolds & Curvature Tensors",
-                description="Discrete Gauss-Bonnet angle deficits, Laplace-Beltrami mean curvature, and harmonic modes.",
-                category="Differential Geometry",
-                color="#6B8075",
-                icon="∿",
-                endpoint="/api/process-manifold",
-            ),
-            DomainManifest(
-                id="algebraic-geometry",
-                name="Algebraic Varieties & Singularity Theory",
-                description="Zero loci V(F), Groebner basis Nullstellensatz certificates, and Hessian determinants.",
-                category="Algebraic Geometry",
-                color="#9B72CF",
-                icon="∿",
-                endpoint="/api/process-algebraic",
-            ),
-            DomainManifest(
-                id="circuit",
-                name="Boolean Circuit Complexity",
-                description="Logical DAG parsing, circuit depth, gate area bounds, and critical path analysis.",
-                category="Complexity Theory",
-                color="#C05640",
-                icon="⊕",
-                endpoint="/api/process-circuit",
-            ),
-            DomainManifest(
-                id="batch-explorer",
-                name="Batch Ensemble Explorer & Conjecture Oracle",
-                description="Ensemble sampling, SVD null-space theorem extraction, and Isolation Forest anomaly detection.",
-                category="Machine Discovery",
-                color="#D19E4A",
-                icon="⋯",
-                endpoint="/api/process-batch",
-            ),
-            DomainManifest(
-                id="tda",
-                name="Topological Data Analysis (TDA)",
-                description="Vietoris-Rips filtration, persistent homology barcodes, and topological noise discrimination.",
-                category="Topological Data Analysis",
-                color="#5C80BC",
-                icon="⧖",
-                endpoint="/api/process-tda",
-            ),
-            DomainManifest(
-                id="wl_test",
-                name="Weisfeiler-Lehman Graph Isomorphism",
-                description="Colour refinement iteration, structural fingerprinting, and non-isomorphic counterexample detection.",
-                category="Graph Isomorphism",
-                color="#888C8E",
-                icon="⋍",
-                endpoint="/api/process-wl",
-            ),
-        ]
-        for d in defaults:
-            self._domains[d.id] = d
+    def register(self, plugin: DomainPlugin) -> None:
+        if plugin.id in self._plugins:
+            raise ValueError(f"Domain {plugin.id!r} is already registered.")
+        if plugin.legacy_path is not None and plugin.legacy_path in self.legacy_successors():
+            raise ValueError(f"Legacy path {plugin.legacy_path!r} is already served by another domain.")
+        self._plugins[plugin.id] = plugin
+        # Schemas are generated once: they cannot change while the process runs.
+        self._manifests[plugin.id] = plugin.manifest()
 
-    def register(self, manifest: DomainManifest) -> None:
-        """Register or override a domain plugin."""
-        self._domains[manifest.id] = manifest
+    def get(self, domain_id: str) -> DomainPlugin | None:
+        return self._plugins.get(domain_id)
 
-    def get(self, domain_id: str) -> DomainManifest | None:
-        """Look up a domain by ID."""
-        return self._domains.get(domain_id)
+    def manifest(self, domain_id: str) -> DomainManifest | None:
+        return self._manifests.get(domain_id)
 
-    def list_all(self) -> list[DomainManifest]:
-        """Return all registered active domains."""
-        return [d for d in self._domains.values() if d.is_active]
+    def manifests(self) -> list[DomainManifest]:
+        return list(self._manifests.values())
+
+    def __iter__(self) -> Iterator[DomainPlugin]:
+        return iter(self._plugins.values())
+
+    def __len__(self) -> int:
+        return len(self._plugins)
+
+    def legacy_successors(self) -> dict[str, str]:
+        """Legacy path -> its /api/v1 successor."""
+        return {p.legacy_path: p.endpoint for p in self._plugins.values() if p.legacy_path is not None}
+
+    def cached_paths(self) -> dict[str, str]:
+        """Every path whose POST responses may be cached -> the canonical path its cache entries share."""
+        paths: dict[str, str] = {}
+        for plugin in self._plugins.values():
+            if plugin.cacheable:
+                paths[plugin.endpoint] = plugin.endpoint
+                if plugin.legacy_path is not None:
+                    paths[plugin.legacy_path] = plugin.endpoint
+        return paths
 
 
-# Global domain registry singleton
-domain_registry = DomainRegistry()
+domain_registry = DomainRegistry(BUILTIN_PLUGINS)

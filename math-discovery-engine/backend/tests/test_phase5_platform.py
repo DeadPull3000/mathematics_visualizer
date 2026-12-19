@@ -1,35 +1,9 @@
 """
-Tests for Phase 5: Platform Features, Domain Registry, and Session Persistence
-==============================================================================
+Tests for session persistence (the domain registry is covered by test_domain_contract)
+======================================================================================
 """
 
 from mde import storage
-from mde.domains.registry import DomainManifest, DomainRegistry
-
-
-def test_domain_registry():
-    reg = DomainRegistry()
-    domains = reg.list_all()
-    assert len(domains) >= 8
-
-    # Verify topology domain
-    top = reg.get("topology")
-    assert top is not None
-    assert top.name.startswith("Spectral Graph Theory")
-
-    # Register custom domain
-    custom = DomainManifest(
-        id="tropical-geometry",
-        name="Tropical Geometry & Amoebas",
-        description="Min-plus algebra and piecewise-linear tropical curves.",
-        category="Algebraic Geometry",
-        color="#E07A5F",
-        icon="🌴",
-        endpoint="/api/process-tropical",
-    )
-    reg.register(custom)
-    assert reg.get("tropical-geometry") is not None
-    assert len(reg.list_all()) >= 9
 
 
 def test_storage_sessions_and_explorations():
@@ -67,8 +41,6 @@ def test_storage_sessions_and_explorations():
 
 
 if __name__ == "__main__":
-    test_domain_registry()
-    print("test_domain_registry passed!")
     test_storage_sessions_and_explorations()
     print("test_storage_sessions_and_explorations passed!")
     print("ALL PHASE 5 TESTS COMPLETED SUCCESSFULLY!")
