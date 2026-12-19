@@ -98,7 +98,7 @@ jobs:
         run: uv run --no-sync lint-imports
 
   frontend:
-    name: Frontend · types, lint, audit, build
+    name: Frontend · types, lint, unit tests, audit, build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -123,11 +123,61 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit and component tests (Vitest)
+        run: npm test
+
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
       - name: Build
         run: npm run build
+
+  e2e:
+    name: End-to-end · every domain in a browser, axe checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine/frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.1"
+          enable-cache: true
+          cache-dependency-glob: math-discovery-engine/uv.lock
+
+      # Only what the server needs (no dev groups): Playwright starts it with `uv run --no-sync`.
+      - name: Install the backend
+        working-directory: math-discovery-engine
+        run: uv sync --locked --no-dev --package math-discovery-engine
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: math-discovery-engine/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: math-discovery-engine/frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Playwright (starts the backend and the standalone web server)
+        run: npm run test:e2e
+
+      - name: Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            math-discovery-engine/frontend/playwright-report
+            math-discovery-engine/frontend/test-results
+          retention-days: 7
 
   docker:
     name: Docker · build and smoke test
