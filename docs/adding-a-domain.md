@@ -161,10 +161,21 @@ domain to the sidebar. It builds the input form from the input schema: selects f
 text areas for long strings, and JSON for arrays and objects. The results are shown as a table labelled from the
 result schema. Objects with `coefficients` and `factored_latex` are shown as factored polynomials.
 
-A bespoke view takes more work. Add a renderer kind to `RendererKind` in `backend/src/mde/domains/contract.py`,
-add it to `BESPOKE_RENDERERS` in `frontend/types/domain.ts`, and give it a branch in `app/page.tsx` (input and
-request) and in `components/Microscope.tsx` (result view). Phase 5 of the plan replaces these branches with a
-renderer registry.
+A bespoke view takes more work:
+
+1. Add a renderer kind to `RendererKind` in `backend/src/mde/domains/contract.py`, and to `BESPOKE_RENDERERS`
+   in `frontend/types/domain.ts`.
+2. Give it a result slot: `slotFor` and the `Results` type in `frontend/state/workbench.ts`. If it has inputs of
+   its own, add a slice to `Inputs` there too, with a default in `initialState`.
+3. Register it in `FEATURES` in `frontend/components/workbench/registry.tsx`. The entry holds the input panel's
+   title and hint, the compute button's labels, the `Input` component, and `request`, which turns the state into
+   the request body (throw an `Error` with a helpful message when the input is incomplete). `app/page.tsx` needs no
+   change: it looks the selected domain's renderer up there.
+4. Draw the result in `components/Microscope.tsx`. Pass 3D views stable props (`useMemo` for anything derived), or
+   the scene is rebuilt on every keystroke. Give every control a label, and keep text at 4.5:1 contrast or more
+   against its background.
+5. Add the domain to `DOMAINS` in `frontend/e2e/smoke.spec.ts`. The smoke test computes its default input in a
+   browser and runs axe on the page.
 
 ## Checklist
 
@@ -173,4 +184,5 @@ renderer registry.
 - [ ] Request and response models, every field described and bounded
 - [ ] Plugin module with examples, a module-level `compute`, and `complete` if results can be partial; added to `BUILTIN_PLUGINS`
 - [ ] OpenAPI document and TypeScript types regenerated and committed
-- [ ] `uv run ruff check`, `uv run mypy`, both test suites, `lint-imports`, and `npm run check:api`, `typecheck`, `lint`, `build`
+- [ ] A bespoke view: registered in `registry.tsx`, added to the e2e smoke test, and passes axe
+- [ ] `uv run ruff check`, `uv run mypy`, both test suites, `lint-imports`, and `npm run check:api`, `typecheck`, `lint`, `test`, `build`, `test:e2e`

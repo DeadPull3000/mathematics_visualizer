@@ -193,11 +193,14 @@ math-discovery-engine/
 │   │   ├── services/        # orchestration across several mathcore computations
 │   │   └── openapi.py       # writes the OpenAPI document the frontend types are generated from
 │   └── tests/
-├── frontend/                # Next.js 16 · React 19 · TypeScript · three.js
-│   ├── app/                 # the page
+├── frontend/                # Next.js 16 · React 19 · TypeScript · TanStack Query · three.js
+│   ├── app/                 # the page and its providers (query client)
+│   ├── state/workbench.ts   # the workbench's state: one reducer, one slice per kind of input
 │   ├── components/          # viewport, input panels, result views; generic/ for schema-driven domains
-│   ├── hooks/useDomains.ts  # the sidebar's domains, from GET /api/v1/domains
-│   └── lib/                 # api.ts (client), generated/ (OpenAPI document and types), api-drift.ts
+│   │   └── workbench/       # registry.tsx (renderer kind → input, labels, request), action bar, panel boundaries
+│   ├── hooks/               # useDomains, useCompute (cancellable, retried as a job after a 504), useBatchTools
+│   ├── lib/                 # api.ts (client: timeouts, AbortSignal, jobs, streams), generated/ (OpenAPI types)
+│   └── e2e/                 # Playwright smoke tests with axe
 └── docker-compose.yml
 docs/AUDIT-AND-ARCHITECTURE.md   # audit, target architecture and phased plan
 ```
@@ -219,9 +222,15 @@ uv run mypy
 # frontend/
 npm run check:api                              # generated types match lib/generated/openapi.json
 npm run typecheck
-npm run lint
+npm run lint                                   # includes the jsx-a11y recommended rules
+npm test                                       # Vitest: state, registry, API client, components
 npm run build
+npm run test:e2e                               # Playwright: every domain in a browser, with axe checks
 ```
+
+`npm run test:e2e` starts the backend (`uv run`, after `uv sync`) and the standalone build on ports 8000 and 3000,
+unless they are already running, so run `npm run build` first. It uses Playwright's Chromium
+(`npx playwright install chromium`); to use a browser you already have, set `PW_CHANNEL`, e.g. `PW_CHANNEL=msedge`.
 
 When you change a request or response model, regenerate the schema and the types, and commit both. CI fails when either is stale:
 

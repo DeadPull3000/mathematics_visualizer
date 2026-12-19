@@ -796,6 +796,41 @@ This phase gives the most return for the effort. It is what turns nine special c
 
 **Phase complete when:** the UI copes with switching domains, a slow backend and keyboard-only use, and it has tests.
 
+#### Phase 5 outcome
+
+Done on `feat/phase-5-frontend`.
+
+- **5.1 Requests** (`lib/api.ts`, `app/providers.tsx`, `hooks/`):
+  - Every client call takes an `AbortSignal` and has a timeout (60 s by default). A timeout becomes an `ApiError` with status 0 and a message saying so; a cancelled call stays an `AbortError`, which the UI ignores.
+  - `ApiError` knows 504 (time limit) and 503/429 (busy, with `Retry-After`). TanStack Query retries only network errors and busy answers, at most twice, waiting what `Retry-After` asks.
+  - The domain list is a query: fetched once, with a Retry button in the sidebar when it fails.
+  - A computation is a mutation with its own `AbortController` (`useCompute`). Starting another run, switching domains or pressing Cancel aborts the one in flight, so a late answer can no longer overwrite the newer state.
+  - After a 504 the action bar offers **Run as a background job**: the client submits a job, polls it (0.5 s, slowing to 2 s), shows its state, and deletes it if cancelled.
+  - The batch stream can be stopped, and stops when the domain changes.
+- **5.2 State:** `page.tsx` went from 1,171 lines and 51 `useState` hooks to 288 lines and none. The state is one reducer in `state/workbench.ts` (an input slice per kind of view, results keyed by renderer slot), with unit tests. The 240-line `if` chain is a lookup in `components/workbench/registry.tsx`: per renderer kind, the input panel, the labels and how to build the request. Domains without a bespoke view use the generic entry.
+- **5.3 Rendering:**
+  - The 3D view was rebuilt on every re-render, including a hover inside it, because its default props (`= []`, `= {}`) were new objects each time and the result views passed `.map(...)` results inline. The defaults are module constants now, the result views memoise what they derive, and the component is wrapped in `React.memo`.
+  - The canvas took the window's width rather than its panel's, so every scene was drawn off-centre. It is now sized to its container with a `ResizeObserver`.
+  - Not done: `ResultView.tsx` (885 lines) and `Microscope.tsx` (578) are still single files. They are presentational, and splitting them is a refactor with no behaviour to test; it fits better with the Phase 7 views.
+- **5.4 Accessibility:**
+  - Landmarks: a `banner` with the page's `h1`, a `nav` for the domains, `main`, `h2`/`h3` headings, a labelled input section and a `Results` region (`aria-busy` while computing).
+  - A polite live region announces work in progress and "Result ready"; errors use `role="alert"`.
+  - Every control has a name. Toggles use `aria-pressed`. The upload area is a keyboard button (Enter or Space). The guided-labs dialog is a modal dialog that traps focus, closes on Escape and gives focus back.
+  - The WebGL view is a labelled figure with a text summary (what it shows, how many vertices and edges, what clicking does). The numbers are in the tables next to every view.
+  - Contrast: axe found grey text at 2.2–4.49:1 and accent text at 3.1–3.9:1. The muted greys are now one grey (`#989C9E`) that passes on every panel. The sage, rust and purple accents are lighter versions of the same hues (`#8FA698`, `#E2806A`, `#B08FDB`), in the backend's sidebar manifests too. The theme's button backgrounds keep the darker rust, because light text sits on them.
+  - ESLint runs the full `jsx-a11y` recommended set, not just the few rules `eslint-config-next` turns on.
+  - The misleading "Phase 6 · v1.0" badges and the fixed "Backend · localhost:8000" indicator are gone.
+- **5.5 Error boundaries:** the input panel, the result view and the side panel each sit in a boundary (`catchError` from `next/error`). A crash shows a message and a Try again button in that panel only.
+- **5.6 Tests:**
+
+  | Suite | What it covers |
+  |---|---|
+  | Vitest + Testing Library (`npm test`) | 11 files, 55 tests: reducer, registry, schema forms, query retry policy, API client (timeouts, aborts, jobs, stream reconnection), action bar, panel boundary, sidebar, generic form, `useCompute`, dialog focus trap |
+  | Playwright (`npm run test:e2e`) | 12 tests against the real backend and the standalone build: the start page; each of the 9 sidebar domains computing its default input; the dialog's focus handling; a bad input reported and then cleared. Every page state is checked with axe-core (WCAG 2.1 A and AA) |
+
+  CI runs Vitest in the frontend job, and Playwright in a new `e2e` job that installs the backend with uv and Chromium with Playwright, and uploads the report when it fails.
+- **Dependencies:** `@tanstack/react-query`; for development, Vitest 4, jsdom, Testing Library, Playwright and axe-core. Vitest 3 pulled in critical advisories (tinypool, the mocker), so Vitest 4 it is. `npm audit --omit=dev` finds nothing; the full audit still reports the moderate `semver` advisory that was there before.
+
 ---
 
 ### Phase 6: Provenance, persistence and observability · ~1.5 weeks
