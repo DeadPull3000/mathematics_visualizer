@@ -398,6 +398,11 @@
             "title": "Summary",
             "type": "string"
           },
+          "version": {
+            "description": "Algorithm version; results are cached per version",
+            "title": "Version",
+            "type": "string"
+          },
           "workspace": {
             "anyOf": [
               {
@@ -419,6 +424,7 @@
           "docs",
           "endpoint",
           "cacheable",
+          "version",
           "input_schema",
           "result_schema"
         ],
@@ -760,6 +766,181 @@
           "explanation"
         ],
         "title": "IharaResponse",
+        "type": "object"
+      },
+      "JobError": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reference id of an internal error, as logged on the server",
+            "title": "Error Id"
+          },
+          "status": {
+            "description": "The HTTP status the same failure gets from the synchronous route",
+            "title": "Status",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "detail"
+        ],
+        "title": "JobError",
+        "type": "object"
+      },
+      "JobRequest": {
+        "properties": {
+          "domain": {
+            "description": "A domain id from GET /api/v1/domains",
+            "examples": [
+              "polynomials"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "input": {
+            "description": "The request body the domain's POST route takes",
+            "examples": [
+              {
+                "input_type": "formula",
+                "raw_data": "Petersen"
+              }
+            ],
+            "title": "Input",
+            "type": "object"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "title": "JobRequest",
+        "type": "object"
+      },
+      "JobView": {
+        "properties": {
+          "cache_hit": {
+            "default": false,
+            "title": "Cache Hit",
+            "type": "boolean"
+          },
+          "complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "False for a degraded result (skipped, partial, timed out)",
+            "title": "Complete"
+          },
+          "created_at": {
+            "description": "Unix time",
+            "title": "Created At",
+            "type": "number"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Running time so far, or in total once finished",
+            "title": "Elapsed Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The domain's result once the job has succeeded",
+            "title": "Result"
+          },
+          "sequence": {
+            "description": "Increases by one at every change of state",
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "timed_out"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "state",
+          "sequence",
+          "created_at"
+        ],
+        "title": "JobView",
         "type": "object"
       },
       "KnotRequest": {
@@ -1603,6 +1784,97 @@
         "title": "RicciResponse",
         "type": "object"
       },
+      "RuntimeView": {
+        "properties": {
+          "busy": {
+            "title": "Busy",
+            "type": "integer"
+          },
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "job_timeout_sec": {
+            "title": "Job Timeout Sec",
+            "type": "number"
+          },
+          "jobs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Jobs",
+            "type": "object"
+          },
+          "max_waiting": {
+            "title": "Max Waiting",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "processes",
+              "threads"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "request_timeout_sec": {
+            "title": "Request Timeout Sec",
+            "type": "number"
+          },
+          "restarts": {
+            "title": "Restarts",
+            "type": "integer"
+          },
+          "starting": {
+            "description": "Workers still starting (importing their libraries) or being replaced",
+            "title": "Starting",
+            "type": "integer"
+          },
+          "timed_out": {
+            "title": "Timed Out",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "workers": {
+            "title": "Workers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "workers",
+          "starting",
+          "busy",
+          "waiting",
+          "max_waiting",
+          "completed",
+          "failed",
+          "timed_out",
+          "cancelled",
+          "rejected",
+          "restarts",
+          "request_timeout_sec",
+          "job_timeout_sec",
+          "jobs"
+        ],
+        "title": "RuntimeView",
+        "type": "object"
+      },
       "SaveExplorationRequest": {
         "properties": {
           "domain": {
@@ -2321,6 +2593,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Batch Ensemble Explorer",
@@ -2366,6 +2644,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Boolean Circuit Complexity",
@@ -2411,6 +2695,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "GNN Playground",
@@ -2456,6 +2746,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Spectral Graph Theory & Simplicial Homology",
@@ -2501,6 +2797,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Ihara Zeta Function",
@@ -2546,6 +2848,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Weisfeiler-Lehman Graph Isomorphism",
@@ -2591,6 +2899,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Knot Theory & Alexander Invariants",
@@ -2636,6 +2950,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Conjecture Oracle",
@@ -2681,6 +3001,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Graph Polynomials",
@@ -2726,6 +3052,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Ollivier-Ricci Curvature",
@@ -2771,6 +3103,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Riemannian Manifolds & Curvature",
@@ -2816,6 +3154,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Topological Data Analysis",
@@ -2861,6 +3205,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Tropical Geometry",
@@ -2906,6 +3256,12 @@
               }
             },
             "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
           }
         },
         "summary": "Algebraic Varieties & Singularity Theory",
@@ -3001,6 +3357,206 @@
         ]
       }
     },
+    "/api/v1/jobs": {
+      "post": {
+        "description": "Validates `input` against the domain's input schema and starts the computation, which may run for up to\nthe job time limit. Answers at once with the job (its `Location` header names it); follow it with\nGET /api/v1/jobs/{id} or its event stream.",
+        "operationId": "submit_job",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown domain"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Too many jobs are already running or waiting"
+          }
+        },
+        "summary": "Start a computation in the background",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "delete": {
+        "description": "Stops the job; if it is running, the worker process running it is stopped and replaced.",
+        "operationId": "cancel_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or expired job"
+          },
+          "409": {
+            "description": "The job has already finished"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel a job",
+        "tags": [
+          "Jobs"
+        ]
+      },
+      "get": {
+        "operationId": "get_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or expired job"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A job's state, and its result once finished",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/events": {
+      "get": {
+        "description": "Sends the job's current state at once, then an event at each change (the event id is the job's\n`sequence`), and a keep-alive comment while nothing changes. The last event is the finished job, with its\nresult; then the stream ends. A client reconnecting with `Last-Event-ID` gets only newer states.",
+        "operationId": "job_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Resume after this event (sent by reconnecting clients)",
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resume after this event (sent by reconnecting clients)",
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "One `state` event per change of state"
+          },
+          "404": {
+            "description": "Unknown or expired job"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Follow a job with Server-Sent Events",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
     "/api/v1/narrate": {
       "post": {
         "description": "Generates structured notes, theoretical connections and open questions for the computed invariants.",
@@ -3040,6 +3596,28 @@
         "summary": "Generate mathematical commentary",
         "tags": [
           "Mathematical Narrator"
+        ]
+      }
+    },
+    "/api/v1/runtime": {
+      "get": {
+        "operationId": "runtime_stats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Worker pool and job counters",
+        "tags": [
+          "Jobs",
+          "Meta"
         ]
       }
     },
@@ -3261,7 +3839,7 @@
     },
     "/api/v1/stream-batch": {
       "get": {
-        "description": "Streams evaluated graph invariant vectors one-by-one via Server-Sent Events (SSE).",
+        "description": "Streams evaluated graph invariant vectors one by one via Server-Sent Events (SSE).",
         "operationId": "stream_batch",
         "parameters": [
           {
@@ -3277,11 +3855,52 @@
               "title": "Num Samples",
               "type": "integer"
             }
+          },
+          {
+            "description": "Ensemble seed; omitted, a fresh one is drawn and sent in the meta event",
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ensemble seed; omitted, a fresh one is drawn and sent in the meta event",
+              "title": "Seed"
+            }
+          },
+          {
+            "description": "Resume after this sample (sent by reconnecting clients)",
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resume after this sample (sent by reconnecting clients)",
+              "title": "Last-Event-Id"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful Response"
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "meta, then one event per sample, then complete"
           },
           "422": {
             "content": {

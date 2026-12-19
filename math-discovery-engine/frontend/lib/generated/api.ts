@@ -409,6 +409,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a computation in the background
+         * @description Validates `input` against the domain's input schema and starts the computation, which may run for up to
+         *     the job time limit. Answers at once with the job (its `Location` header names it); follow it with
+         *     GET /api/v1/jobs/{id} or its event stream.
+         */
+        post: operations["submit_job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A job's state, and its result once finished */
+        get: operations["get_job"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a job
+         * @description Stops the job; if it is running, the worker process running it is stopped and replaced.
+         */
+        delete: operations["cancel_job"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow a job with Server-Sent Events
+         * @description Sends the job's current state at once, then an event at each change (the event id is the job's
+         *     `sequence`), and a keep-alive comment while nothing changes. The last event is the finished job, with its
+         *     result; then the stream ends. A client reconnecting with `Last-Event-ID` gets only newer states.
+         */
+        get: operations["job_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/narrate": {
         parameters: {
             query?: never;
@@ -423,6 +488,23 @@ export interface paths {
          * @description Generates structured notes, theoretical connections and open questions for the computed invariants.
          */
         post: operations["narrate_mathematics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Worker pool and job counters */
+        get: operations["runtime_stats"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -506,7 +588,7 @@ export interface paths {
         };
         /**
          * Stream random graph evaluations progressively via Server-Sent Events
-         * @description Streams evaluated graph invariant vectors one-by-one via Server-Sent Events (SSE).
+         * @description Streams evaluated graph invariant vectors one by one via Server-Sent Events (SSE).
          */
         get: operations["stream_batch"];
         put?: never;
@@ -792,6 +874,11 @@ export interface components {
             result_schema: Record<string, unknown>;
             /** Summary */
             summary: string;
+            /**
+             * Version
+             * @description Algorithm version; results are cached per version
+             */
+            version: string;
             /** @description Sidebar entry; null for domains used inside other views */
             workspace?: components["schemas"]["WorkspaceInfo"] | null;
         };
@@ -976,6 +1063,86 @@ export interface components {
             poles_count: number;
             /** Ramanujan Bound */
             ramanujan_bound: number;
+        };
+        /** JobError */
+        JobError: {
+            /** Detail */
+            detail: string;
+            /**
+             * Error Id
+             * @description Reference id of an internal error, as logged on the server
+             */
+            error_id?: string | null;
+            /**
+             * Status
+             * @description The HTTP status the same failure gets from the synchronous route
+             */
+            status: number;
+        };
+        /** JobRequest */
+        JobRequest: {
+            /**
+             * Domain
+             * @description A domain id from GET /api/v1/domains
+             * @example polynomials
+             */
+            domain: string;
+            /**
+             * Input
+             * @description The request body the domain's POST route takes
+             * @example {
+             *       "input_type": "formula",
+             *       "raw_data": "Petersen"
+             *     }
+             */
+            input?: Record<string, unknown>;
+        };
+        /** JobView */
+        JobView: {
+            /**
+             * Cache Hit
+             * @default false
+             */
+            cache_hit?: boolean;
+            /**
+             * Complete
+             * @description False for a degraded result (skipped, partial, timed out)
+             */
+            complete?: boolean | null;
+            /**
+             * Created At
+             * @description Unix time
+             */
+            created_at: number;
+            /** Domain */
+            domain: string;
+            /**
+             * Elapsed Ms
+             * @description Running time so far, or in total once finished
+             */
+            elapsed_ms?: number | null;
+            error?: components["schemas"]["JobError"] | null;
+            /** Finished At */
+            finished_at?: number | null;
+            /** Id */
+            id: string;
+            /**
+             * Result
+             * @description The domain's result once the job has succeeded
+             */
+            result?: Record<string, unknown> | null;
+            /**
+             * Sequence
+             * @description Increases by one at every change of state
+             */
+            sequence: number;
+            /** Started At */
+            started_at?: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "timed_out";
         };
         /**
          * KnotRequest
@@ -1463,6 +1630,47 @@ export interface components {
             /** Min Curvature */
             min_curvature: number;
         };
+        /** RuntimeView */
+        RuntimeView: {
+            /** Busy */
+            busy: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Completed */
+            completed: number;
+            /** Failed */
+            failed: number;
+            /** Job Timeout Sec */
+            job_timeout_sec: number;
+            /** Jobs */
+            jobs: {
+                [key: string]: number;
+            };
+            /** Max Waiting */
+            max_waiting: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "processes" | "threads";
+            /** Rejected */
+            rejected: number;
+            /** Request Timeout Sec */
+            request_timeout_sec: number;
+            /** Restarts */
+            restarts: number;
+            /**
+             * Starting
+             * @description Workers still starting (importing their libraries) or being replaced
+             */
+            starting: number;
+            /** Timed Out */
+            timed_out: number;
+            /** Waiting */
+            waiting: number;
+            /** Workers */
+            workers: number;
+        };
         /** SaveExplorationRequest */
         SaveExplorationRequest: {
             /**
@@ -1880,6 +2088,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     compute_circuit: {
@@ -1919,6 +2141,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1960,6 +2196,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     compute_graph: {
@@ -1999,6 +2249,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2040,6 +2304,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     compute_isomorphism: {
@@ -2079,6 +2357,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2120,6 +2412,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     compute_oracle: {
@@ -2159,6 +2465,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2200,6 +2520,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     compute_ricci: {
@@ -2239,6 +2573,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2280,6 +2628,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     compute_tda: {
@@ -2319,6 +2681,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2360,6 +2736,20 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     compute_variety: {
@@ -2399,6 +2789,20 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2473,6 +2877,177 @@ export interface operations {
             };
         };
     };
+    submit_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unknown domain */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many jobs are already running or waiting */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unknown or expired job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Unknown or expired job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The job has already finished */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_events: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Resume after this event (sent by reconnecting clients) */
+                "last-event-id"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One `state` event per change of state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Unknown or expired job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     narrate_mathematics: {
         parameters: {
             query?: never;
@@ -2502,6 +3077,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runtime_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeView"];
                 };
             };
         };
@@ -2661,19 +3256,26 @@ export interface operations {
             query?: {
                 /** @description Total number of graphs to generate and stream */
                 num_samples?: number;
+                /** @description Ensemble seed; omitted, a fresh one is drawn and sent in the meta event */
+                seed?: number | null;
             };
-            header?: never;
+            header?: {
+                /** @description Resume after this sample (sent by reconnecting clients) */
+                "last-event-id"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description meta, then one event per sample, then complete */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/event-stream": unknown;
+                };
             };
             /** @description Validation Error */
             422: {

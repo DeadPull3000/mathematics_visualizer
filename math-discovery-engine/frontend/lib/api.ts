@@ -809,53 +809,117 @@ export interface BatchStreamEvent {
   sample: BatchDataPoint;
 }
 
-export async function streamBatch(
-  numSamples: number,
-  onProgress: (event: BatchStreamEvent) => void
-): Promise<BatchDataPoint[]> {
-  const url = `${API_BASE_URL}/api/v1/stream-batch?num_samples=${numSamples}`;
-  const response = await fetch(url);
-  if (!response.ok || !response.body) {
-    throw new ApiError(response.status, "Failed to initiate Server-Sent Events stream");
-  }
+/** How many times in a row streamBatch reconnects, without receiving a sample in between, before giving up. */
+const STREAM_RECONNECTS = 3;
 
-  const reader = response.body.getReader();
+interface ServerSentEvent {
+  id?: string;
+  event?: string;
+  data?: string;
+  retry?: string;
+}
+
+/** Reads a text/event-stream body, calling onEvent for each event (comment lines, the keep-alives, are skipped). */
+async function readServerSentEvents(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (event: ServerSentEvent) => void
+): Promise<void> {
+  const reader = body.getReader();
   const decoder = new TextDecoder();
-  const collected: BatchDataPoint[] = [];
   let buffer = "";
-
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n\n");
-    buffer = lines.pop() ?? "";
-
-    for (const chunk of lines) {
-      const dataLine = chunk.split("\n").find((l) => l.startsWith("data: "));
-      if (dataLine) {
-        try {
-          const parsed = JSON.parse(dataLine.slice(6));
-          if (parsed.sample) {
-            collected.push(parsed.sample);
-            onProgress(parsed);
-          }
-        } catch {
-          // partial JSON chunk buffer
-        }
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const event: ServerSentEvent = {};
+      for (const line of block.split("\n")) {
+        if (!line || line.startsWith(":")) continue;
+        const colon = line.indexOf(":");
+        const field = colon === -1 ? line : line.slice(0, colon);
+        const value = colon === -1 ? "" : line.slice(colon + 1).replace(/^ /, "");
+        if (field === "id" || field === "event" || field === "data" || field === "retry") event[field] = value;
       }
+      if (Object.keys(event).length > 0) onEvent(event);
     }
   }
+}
 
-  return collected;
+/**
+ * Streams a random graph ensemble sample by sample (Server-Sent Events). Every sample event carries an id; if the
+ * connection drops, the stream is reopened with that id in Last-Event-ID, and the server continues the same
+ * ensemble after it (up to STREAM_RECONNECTS times in a row without progress).
+ */
+export async function streamBatch(
+  numSamples: number,
+  onProgress: (event: BatchStreamEvent) => void,
+  signal?: AbortSignal
+): Promise<BatchDataPoint[]> {
+  const url = `${API_BASE_URL}/api/v1/stream-batch?num_samples=${numSamples}`;
+  const collected: BatchDataPoint[] = [];
+  let lastEventId: string | null = null;
+  let retryMs = 1000;
+
+  for (let failures = 0; ; ) {
+    let complete = false;
+    const before = collected.length;
+    try {
+      const response = await fetch(url, {
+        headers: lastEventId ? { "Last-Event-ID": lastEventId } : undefined,
+        signal,
+      });
+      if (!response.ok || !response.body) {
+        throw new ApiError(response.status, "Failed to initiate Server-Sent Events stream");
+      }
+      await readServerSentEvents(response.body, (event) => {
+        if (event.retry && Number.isFinite(Number(event.retry))) retryMs = Number(event.retry);
+        if (event.event === "complete") {
+          complete = true;
+          return;
+        }
+        let payload: unknown;
+        try {
+          payload = JSON.parse(event.data ?? "");
+        } catch {
+          return;
+        }
+        if (event.event === "error") {
+          const detail = (payload as { error?: string }).error ?? "Batch streaming failed.";
+          throw new ApiError(500, detail);
+        }
+        const progress = payload as Partial<BatchStreamEvent>;
+        if (!event.event && progress.sample) {
+          if (event.id) lastEventId = event.id;
+          collected.push(progress.sample);
+          onProgress(progress as BatchStreamEvent);
+        }
+      });
+    } catch (error) {
+      // The server's own refusals and errors, and the caller's abort, end the stream; a dropped connection does not.
+      if (error instanceof ApiError || signal?.aborted) throw error;
+    }
+    if (complete) return collected;
+    failures = collected.length > before ? 1 : failures + 1;
+    if (failures > STREAM_RECONNECTS) {
+      throw new ApiError(0, `The batch stream was interrupted after ${collected.length} of ${numSamples} samples.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
+  }
 }
 
 export interface CacheStats {
   size: number;
   max_size: number;
+  bytes: number;
+  max_bytes: number | null;
+  max_entry_bytes: number | null;
   hits: number;
   misses: number;
   evictions: number;
+  /** Results too large for the per-entry cap, which were served but not stored. */
+  rejected: number;
   total_requests: number;
   hit_ratio: number;
 }
