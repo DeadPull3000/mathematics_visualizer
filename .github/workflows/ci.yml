@@ -37,6 +37,15 @@ jobs:
       - name: Mypy
         run: uv run mypy
 
+      # The web app's TypeScript types are generated from this document (frontend job), so it must
+      # match the code that serves it.
+      - name: OpenAPI schema is current
+        working-directory: math-discovery-engine/backend
+        run: |
+          uv run --no-sync python -m mde.openapi ../frontend/lib/generated/openapi.json
+          git diff --exit-code -- ../frontend/lib/generated/openapi.json \
+            || { echo "::error::The API changed. Run: cd backend && uv run python -m mde.openapi ../frontend/lib/generated/openapi.json, then cd ../frontend && npm run generate:api"; exit 1; }
+
       # From backend/, so that pytest and coverage read backend/pyproject.toml, which holds the minimum.
       - name: Backend tests with coverage (minimum in backend/pyproject.toml)
         working-directory: math-discovery-engine/backend
@@ -105,6 +114,9 @@ jobs:
 
       - run: npm ci
 
+      - name: Generated API types match the OpenAPI schema
+        run: npm run check:api
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -138,6 +150,11 @@ jobs:
         run: |
           curl --fail --silent --show-error http://localhost:8000/health
           curl --fail --silent --show-error --output /dev/null http://localhost:3000/
+          curl --fail --silent --show-error --output /dev/null http://localhost:8000/api/v1/domains
+          curl --fail --silent --show-error -X POST http://localhost:8000/api/v1/domains/graph \
+            -H 'Content-Type: application/json' \
+            -d '{"input_type": "formula", "raw_data": "C_5"}' --output /dev/null
+          # The pre-v1 path still answers.
           curl --fail --silent --show-error -X POST http://localhost:8000/api/process-object \
             -H 'Content-Type: application/json' \
             -d '{"input_type": "formula", "raw_data": "C_5"}' --output /dev/null
