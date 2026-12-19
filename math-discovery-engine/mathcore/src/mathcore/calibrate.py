@@ -77,6 +77,16 @@ def _isomorphism(n: int) -> Callable[[], object]:
     return lambda: exact_isomorphism(G1, G2, True)
 
 
+def _polynomials(n: int) -> Callable[[], object]:
+    from mathcore.graph.polynomials import MAX_CHROMATIC_BLOCK, graph_polynomials
+
+    # Disjoint 4-regular blocks of the largest size the chromatic programme accepts, so both the
+    # characteristic polynomials (whole graph) and the chromatic programme (each block) do their most work.
+    blocks = [nx.random_regular_graph(4, MAX_CHROMATIC_BLOCK, seed=i) for i in range(n // MAX_CHROMATIC_BLOCK)]
+    G = nx.disjoint_union_all(blocks)
+    return lambda: graph_polynomials(G)
+
+
 def _ihara(n: int) -> Callable[[], object]:
     from mathcore.frontiers.ihara import compute_ihara_zeta
 
@@ -152,6 +162,7 @@ BENCHMARKS: tuple[Benchmark, ...] = (
     Benchmark("graph.homology", (120, 330, 715, 1365, 2380), (20, 56), _homology),
     Benchmark("graph.families", (100, 250, 500, 750, 1000), (20, 40), _families),
     Benchmark("graph.isomorphism", (30, 60, 90, 120, 150), (10, 20), _isomorphism),
+    Benchmark("graph.polynomials", (15, 30, 45, 60), (15, 30), _polynomials),
     Benchmark("frontiers.ihara", (20, 50, 100, 150, 200), (10, 20), _ihara),
     Benchmark("frontiers.ricci", (100, 250, 500, 750, 1000), (20, 40), _ricci),
     Benchmark("frontiers.tropical", (4, 9, 16, 25, 36), (4, 9), _tropical),

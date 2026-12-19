@@ -67,6 +67,7 @@ ENFORCED_LIMITS: dict[str, tuple[str, Callable[[ModuleType], int]]] = {
     "graph.homology": ("mathcore.graph.homology", lambda m: m.MAX_HOMOLOGY_SIMPLICES),
     "graph.families": ("mathcore.graph.families", lambda m: m.MAX_METRIC_NODES),
     "graph.isomorphism": ("mathcore.graph.isomorphism", lambda m: m.MAX_EXACT_ISOMORPHISM_NODES),
+    "graph.polynomials": ("mathcore.graph.polynomials", lambda m: m.MAX_VERTICES),
     "frontiers.ihara": ("mathcore.frontiers.ihara", lambda m: m.MAX_IHARA_NODES),
     "frontiers.ricci": ("mathcore.frontiers.ricci", lambda m: m.MAX_RICCI_EDGES),
     "frontiers.tropical": ("mathcore.frontiers.tropical", lambda m: m.MAX_TROPICAL_MONOMIALS),
@@ -376,6 +377,12 @@ def _isomorphism_above() -> tuple[Result, int]:
     return exact_isomorphism(nx.path_graph(n), nx.path_graph(n), True), MAX_EXACT_ISOMORPHISM_NODES
 
 
+def _polynomials_above() -> tuple[Result, int]:
+    from mathcore.graph import polynomials
+
+    return polynomials.graph_polynomials(nx.path_graph(polynomials.MAX_VERTICES + 1)), polynomials.MAX_VERTICES
+
+
 def _ricci_above() -> tuple[Result, int]:
     # The path on m + 1 vertices has m edges.
     return compute_ollivier_ricci(nx.path_graph(MAX_RICCI_EDGES + 2)), MAX_RICCI_EDGES
@@ -419,6 +426,7 @@ def _torus_knot_above() -> tuple[Result, int]:
 ABOVE_THE_LIMIT = [
     pytest.param(_homology_above, id=f"homology-{MAX_HOMOLOGY_SIMPLICES + 1}-simplices"),
     pytest.param(_isomorphism_above, id=f"isomorphism-{MAX_EXACT_ISOMORPHISM_NODES + 1}-vertices"),
+    pytest.param(_polynomials_above, id="polynomials-61-vertices"),
     pytest.param(_ricci_above, id=f"ricci-{MAX_RICCI_EDGES + 1}-edges"),
     *(
         pytest.param(partial(_surface_above, shape), id=f"surface-{shape}-resolution-{surfaces.MAX_RESOLUTION + 1}")
@@ -446,6 +454,13 @@ def _isomorphism_at() -> Result:
     return exact_isomorphism(nx.path_graph(n), nx.path_graph(n), True)
 
 
+def _polynomials_at() -> Result:
+    from mathcore.graph import polynomials
+
+    # A path: its only blocks are bridges, so the chromatic part is closed-form and the case stays fast.
+    return polynomials.graph_polynomials(nx.path_graph(polynomials.MAX_VERTICES))
+
+
 def _ihara_at() -> Result:
     # Edgeless, so the zeta function is trivially 1: this checks only that the size is accepted.
     return compute_ihara_zeta(nx.empty_graph(MAX_IHARA_NODES))
@@ -468,6 +483,7 @@ def _oracle_at(name: str) -> Result:
 AT_THE_LIMIT = [
     pytest.param(_isomorphism_at, id=f"isomorphism-{MAX_EXACT_ISOMORPHISM_NODES}-vertices"),
     pytest.param(_ihara_at, id=f"ihara-{MAX_IHARA_NODES}-vertices"),
+    pytest.param(_polynomials_at, id="polynomials-60-vertices"),
     pytest.param(_variety_at, id=f"variety-resolution-{implicit.MAX_RESOLUTION}"),
     pytest.param(_gnn_at, id=f"gnn-{COST_MODELS['gnn.playground'].hard_limit}-vertices"),
     *(pytest.param(partial(_oracle_at, name), id=f"{name}-{laws.MAX_ROWS}-rows") for name in ORACLE_FUNCTIONS),

@@ -177,6 +177,7 @@ ENTRY_POINTS = {
     "mathcore.graph.homology.compute_betti_numbers": lambda f: f(TRIANGLE),
     "mathcore.graph.isomorphism.exact_isomorphism": lambda f: f(PATH, nx.path_graph(4), True),
     "mathcore.graph.isomorphism.compute_wl_test": lambda f: f(PATH, TRIANGLE),
+    "mathcore.graph.polynomials.graph_polynomials": lambda f: f(TRIANGLE),
     "mathcore.graph.saliency.compute_structural_saliency": lambda f: f(PATH),
     "mathcore.graph.sampling.generate_single_sample": lambda f: f(0, seed=1),
     "mathcore.graph.sampling.generate_batch_data": lambda f: f(3, seed=1),

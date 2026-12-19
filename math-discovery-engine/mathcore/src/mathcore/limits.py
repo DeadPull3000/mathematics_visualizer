@@ -124,6 +124,14 @@ _MODELS = (
         "random 3-regular graphs, which 1-WL cannot tell apart.",
     ),
     _model(
+        "graph.polynomials",
+        "Exact characteristic and Laplacian polynomials over the integers; chromatic polynomial block by block",
+        "vertices", 60,
+        "15: 505.1 ms, 30: 893.3 ms, 45: 1336.5 ms, 60: 2498.9 ms",
+        "Measured on disjoint 4-regular blocks of 15 vertices, the largest block the exponential chromatic "
+        "programme accepts. Larger blocks are skipped, so the chromatic part never dominates.",
+    ),
+    _model(
         "frontiers.ihara", "Bass polynomial by 2n + 1 determinants; Hashimoto eigenvalues", "vertices", 200,
         "20: 2.4 ms, 50: 15.1 ms, 100: 91.0 ms, 150: 363.9 ms, 200: 1535.5 ms",
     ),
