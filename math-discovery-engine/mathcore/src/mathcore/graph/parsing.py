@@ -351,20 +351,14 @@ def parse_json(raw_data: str) -> nx.Graph:
 
     if not isinstance(payload, dict):
         raise ValueError(
-            "[JSON] Expected a JSON object {{ ... }} at the root level. "
+            "[JSON] Expected a JSON object { ... } at the root level. "
             "The file must be in NetworkX node-link format "
             "(produced by nx.node_link_data(G))."
         )
 
     # NetworkX graph reconstruction
     try:
-        # NetworkX >= 3.2 uses the keyword argument `edges` to specify
-        # which key holds the edge array; older versions default to "links".
-        try:
-            graph: nx.Graph = nx.node_link_graph(payload, edges="links")
-        except TypeError:
-            # Older NetworkX (< 3.2) does not accept the `edges` kwarg.
-            graph = nx.node_link_graph(payload)
+        graph: nx.Graph = nx.node_link_graph(payload, edges="links")
     except Exception as exc:
         raise ValueError(
             f"[JSON] Failed to reconstruct a graph from the provided data: {exc}. "

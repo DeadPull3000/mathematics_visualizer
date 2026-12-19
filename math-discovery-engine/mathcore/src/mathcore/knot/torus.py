@@ -16,9 +16,13 @@ from typing import Any, NamedTuple
 import numpy as np
 import sympy as sp
 
-from mathcore.provenance import Exactness, Provenance, Result, libraries, timed
+from mathcore.provenance import Exactness, Provenance, Result, libraries, skipped, timed
 
 MAX_PQ = 30
+# Budget: the Gauss linking integral sums over all pairs of segments, O(points^2). The default sampling
+# for the largest allowed knot uses exactly this many points.
+MAX_POINTS = 24 * MAX_PQ
+MIN_POINTS = 3
 
 ALEXANDER_ALGORITHM = "Delta(t) = (t^pq - 1)(t - 1) / ((t^p - 1)(t^q - 1)) by exact polynomial division (sympy.div)"
 CLOSED_FORMS = (
@@ -117,7 +121,8 @@ def generate_torus_knot(p: int, q: int, num_points: int | None = None) -> Result
     """
     3D coordinates and invariants of the (p, q)-torus knot, sampled at
     ``num_points`` points (default: dense enough to follow every winding).
-    Raises ValueError for parameters that do not define a knot.
+    Raises ValueError for parameters that do not define a knot or a polygon.
+    Returns a SKIPPED result above MAX_POINTS sample points.
     """
     if not (1 <= p <= MAX_PQ and 1 <= q <= MAX_PQ):
         raise ValueError(f"Torus knot parameters p and q must be integers between 1 and {MAX_PQ}.")
@@ -129,6 +134,15 @@ def generate_torus_knot(p: int, q: int, num_points: int | None = None) -> Result
     if num_points is None:
         # Sample densely enough that the polygon follows every winding (the writhe is computed on it).
         num_points = max(200, 24 * max(p, q))
+    if num_points < MIN_POINTS:
+        raise ValueError(f"A closed polygon needs at least {MIN_POINTS} sample points.")
+    if num_points > MAX_POINTS:
+        return skipped(
+            Provenance(f"T({p},{q}) sampled at {num_points} points", Exactness.NUMERIC, "O(points^2)",
+                       libraries=libraries("numpy", "sympy")),
+            f"Torus knots are limited to {MAX_POINTS} sample points (this request has {num_points}); "
+            "the Gauss linking integral sums over every pair of segments.",
+        )
     t = np.linspace(0, 2 * np.pi, num_points, endpoint=False)
     
     r = np.cos(q * t) + 2

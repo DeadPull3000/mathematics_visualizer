@@ -70,8 +70,8 @@ ENFORCED_LIMITS: dict[str, tuple[str, Callable[[ModuleType], int]]] = {
     "frontiers.ihara": ("mathcore.frontiers.ihara", lambda m: m.MAX_IHARA_NODES),
     "frontiers.ricci": ("mathcore.frontiers.ricci", lambda m: m.MAX_RICCI_EDGES),
     "frontiers.tropical": ("mathcore.frontiers.tropical", lambda m: m.MAX_TROPICAL_MONOMIALS),
-    # generate_torus_knot samples max(200, 24 max(p, q)) points by default, and p, q <= MAX_PQ.
-    "knot.torus": ("mathcore.knot.torus", lambda m: 24 * m.MAX_PQ),
+    # generate_torus_knot samples max(200, 24 max(p, q)) points by default, so MAX_POINTS = 24 * MAX_PQ.
+    "knot.torus": ("mathcore.knot.torus", lambda m: m.MAX_POINTS),
     # A res x res grid of vertices.
     "manifold.surface": ("mathcore.manifold.surfaces", lambda m: m.MAX_RESOLUTION**2),
     # A res x res x res grid of voxels.
@@ -429,15 +429,7 @@ ABOVE_THE_LIMIT = [
     pytest.param(_given_cloud_above, id=f"compute_persistent_homology-{MAX_POINTS + 1}-points"),
     pytest.param(_gnn_above, id=f"gnn-{COST_MODELS['gnn.playground'].hard_limit + 1}-vertices"),
     *(pytest.param(partial(_oracle_above, name), id=f"{name}-{laws.MAX_ROWS + 1}-rows") for name in ORACLE_FUNCTIONS),
-    pytest.param(
-        _torus_knot_above,
-        id=f"torus-knot-{COST_MODELS['knot.torus'].hard_limit + 1}-points",
-        marks=pytest.mark.xfail(
-            strict=True,
-            reason="library bug: generate_torus_knot computes any num_points; above the 720-point hard limit "
-            "it should return SKIPPED",
-        ),
-    ),
+    pytest.param(_torus_knot_above, id=f"torus-knot-{COST_MODELS['knot.torus'].hard_limit + 1}-points"),
 ]
 
 
