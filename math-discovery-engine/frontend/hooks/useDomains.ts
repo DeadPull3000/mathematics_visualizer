@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
-import { ApiError, listDomainManifests, type DomainManifest } from "@/lib/api";
+import { errorMessage, listDomainManifests, type DomainManifest } from "@/lib/api";
 import { workspaceDomains, type Domain } from "@/types/domain";
 
 export type DomainsState =
@@ -10,31 +10,21 @@ export type DomainsState =
   | { status: "ready"; domains: Domain[]; manifests: DomainManifest[]; error: null }
   | { status: "error"; domains: Domain[]; manifests: DomainManifest[]; error: string };
 
-/** The registered domains, fetched once from GET /api/v1/domains, with a retry. */
+export const DOMAINS_QUERY_KEY = ["domains"] as const;
+
+/** The registered domains from GET /api/v1/domains: fetched once, retried on network errors, with a manual retry. */
 export function useDomains(): DomainsState & { retry: () => void } {
-  const [state, setState] = useState<DomainsState>({ status: "loading", domains: [], manifests: [], error: null });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    listDomainManifests()
-      .then((manifests) => {
-        if (!cancelled) setState({ status: "ready", domains: workspaceDomains(manifests), manifests, error: null });
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        const message = err instanceof ApiError ? err.detail : err instanceof Error ? err.message : String(err);
-        setState({ status: "error", domains: [], manifests: [], error: message });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-
-  const retry = useCallback(() => {
-    setState({ status: "loading", domains: [], manifests: [], error: null });
-    setAttempt((n) => n + 1);
-  }, []);
-
-  return { ...state, retry };
+  const query = useQuery({
+    queryKey: DOMAINS_QUERY_KEY,
+    queryFn: ({ signal }) => listDomainManifests({ signal }),
+    select: (manifests) => ({ manifests, domains: workspaceDomains(manifests) }),
+  });
+  const retry = () => void query.refetch();
+  if (query.isPending || (query.isError && query.isFetching)) {
+    return { status: "loading", domains: [], manifests: [], error: null, retry };
+  }
+  if (query.isError) {
+    return { status: "error", domains: [], manifests: [], error: errorMessage(query.error), retry };
+  }
+  return { status: "ready", domains: query.data.domains, manifests: query.data.manifests, error: null, retry };
 }

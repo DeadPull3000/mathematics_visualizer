@@ -55,17 +55,19 @@ export function TDADropzone({
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ color: "#888C8E", fontSize: 11, letterSpacing: "0.04em" }}>
+        <div style={{ color: "#989C9E", fontSize: 11, letterSpacing: "0.04em" }}>
           Select point cloud manifold geometry and calibrate Vietoris-Rips filtration
         </div>
         <button
+          type="button"
           onClick={onCompute}
           disabled={isLoading}
+          aria-busy={isLoading}
           style={{
             background: `${domain.color}25`,
             border: `1px solid ${domain.color}`,
             borderRadius: 6,
-            color: domain.color,
+            color: "#E6E4DF", // the accent on its own tint is below 4.5:1
             fontSize: 11,
             fontWeight: 700,
             letterSpacing: "0.06em",
@@ -85,7 +87,7 @@ export function TDADropzone({
             (e.currentTarget as HTMLButtonElement).style.background = `${domain.color}25`;
           }}
         >
-          <span>⧖</span>
+          <span aria-hidden="true">⧖</span>
           {isLoading ? "Computing…" : "Compute Homology"}
         </button>
       </div>
@@ -103,6 +105,8 @@ export function TDADropzone({
           return (
             <button
               key={s.id}
+              type="button"
+              aria-pressed={isSelected}
               onClick={() => setShape(s.id)}
               style={{
                 background: isSelected ? `${domain.color}25` : "#111315",
@@ -120,7 +124,7 @@ export function TDADropzone({
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span
                   style={{
-                    color: isSelected ? "#E6E4DF" : "#888C8E",
+                    color: isSelected ? "#E6E4DF" : "#989C9E",
                     fontSize: 13,
                     fontWeight: 600,
                   }}
@@ -140,7 +144,7 @@ export function TDADropzone({
               </div>
               <span
                 style={{
-                  color: isSelected ? "#E6E4DF" : "#555A5D",
+                  color: isSelected ? "#E6E4DF" : "#989C9E",
                   fontSize: 10,
                   lineHeight: 1.4,
                 }}
@@ -169,7 +173,7 @@ export function TDADropzone({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <span
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 fontWeight: 600,
                 letterSpacing: "0.08em",
@@ -191,6 +195,7 @@ export function TDADropzone({
           </div>
           <input
             type="range"
+            aria-label="Sample points"
             min={40}
             max={300}
             step={10}
@@ -202,7 +207,7 @@ export function TDADropzone({
             style={{
               display: "flex",
               justifyContent: "space-between",
-              color: "#3A3F42",
+              color: "#989C9E",
               fontSize: 9,
             }}
           >
@@ -227,7 +232,7 @@ export function TDADropzone({
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <span
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 fontWeight: 600,
                 letterSpacing: "0.08em",
@@ -249,6 +254,7 @@ export function TDADropzone({
           </div>
           <input
             type="range"
+            aria-label="Noise level sigma"
             min={0.0}
             max={0.4}
             step={0.02}
@@ -260,7 +266,7 @@ export function TDADropzone({
             style={{
               display: "flex",
               justifyContent: "space-between",
-              color: "#3A3F42",
+              color: "#989C9E",
               fontSize: 9,
             }}
           >
@@ -280,15 +286,15 @@ export function TDADropzone({
           padding: "10px 14px",
           fontSize: 10,
           lineHeight: 1.8,
-          color: "#555A5D",
+          color: "#989C9E",
         }}
       >
-        <span style={{ color: "#888C8E", fontWeight: 600 }}>Vietoris-Rips Complex: </span>
+        <span style={{ color: "#989C9E", fontWeight: 600 }}>Vietoris-Rips Complex: </span>
         Simplices formed when pairwise distance ≤ 2ε.
         {"  ·  "}
-        <span style={{ color: "#6B8075" }}>H₀</span> connected clusters
+        <span style={{ color: "#8FA698" }}>H₀</span> connected clusters
         {"  ·  "}
-        <span style={{ color: "#C05640" }}>H₁</span> persistent 1D loops
+        <span style={{ color: "#E2806A" }}>H₁</span> persistent 1D loops
       </div>
     </div>
   );

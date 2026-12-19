@@ -58,7 +58,7 @@ export function EmptyMicroscope({ domain }: EmptyMicroscopeProps) {
       >
         Awaiting Mathematical Object
       </div>
-      <div style={{ color: "#888C8E", fontSize: 12, lineHeight: 1.7 }}>
+      <div style={{ color: "#989C9E", fontSize: 12, lineHeight: 1.7 }}>
         Input a <span style={{ color: domain.color }}>{domain.label.toLowerCase()}</span> structure
         above and click{" "}
         <span style={{ color: domain.color, fontWeight: 600 }}>Discover Structure</span>.
@@ -72,7 +72,7 @@ export function EmptyMicroscope({ domain }: EmptyMicroscopeProps) {
           background: "#1C1F21",
           borderRadius: 8,
           border: "1px solid #2C3133",
-          color: "#888C8E",
+          color: "#989C9E",
           fontSize: 11,
           lineHeight: 1.6,
         }}

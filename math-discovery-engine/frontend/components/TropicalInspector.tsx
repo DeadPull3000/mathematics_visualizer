@@ -74,7 +74,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
             >
               Newton Polygon &Delta;(P) &sub; &Ropf;&sup2;
             </div>
-            <div style={{ color: "#888C8E", fontSize: 11 }}>
+            <div style={{ color: "#989C9E", fontSize: 11 }}>
               Min-Plus Valuation, Dual Subdivision &amp; Pick&apos;s Theorem Genus
             </div>
           </div>
@@ -95,7 +95,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
               }}
               style={{
                 background: formula === preset.expr ? "#2C3133" : "transparent",
-                color: formula === preset.expr ? "#D19E4A" : "#888C8E",
+                color: formula === preset.expr ? "#D19E4A" : "#989C9E",
                 border: "1px solid #2C3133",
                 borderRadius: 4,
                 padding: "3px 8px",
@@ -147,7 +147,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
         </button>
       </div>
 
-      {error && <div style={{ color: "#C05640", fontSize: 11, marginBottom: 10 }}>{error}</div>}
+      {error && <div style={{ color: "#E2806A", fontSize: 11, marginBottom: 10 }}>{error}</div>}
 
       {data && (
         <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
@@ -162,7 +162,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
                 padding: "10px 14px",
               }}
             >
-              <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>
+              <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>
                 Pick&apos;s / Baker&apos;s Genus Formula: g = Area − B/2 + 1
               </div>
               <div style={{ color: "#D19E4A", fontFamily: "'Courier New', monospace", fontSize: 11 }}>
@@ -173,27 +173,27 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
             {/* Metrics grid */}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
               <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 6, padding: "8px 10px", textAlign: "center" }}>
-                <div style={{ color: "#888C8E", fontSize: 9, textTransform: "uppercase" }}>Polygon Area</div>
+                <div style={{ color: "#989C9E", fontSize: 9, textTransform: "uppercase" }}>Polygon Area</div>
                 <div style={{ color: "#E6E4DF", fontSize: 16, fontWeight: 700, fontFamily: "monospace", marginTop: 2 }}>
                   {data.area.toFixed(1)}
                 </div>
               </div>
               <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 6, padding: "8px 10px", textAlign: "center" }}>
-                <div style={{ color: "#888C8E", fontSize: 9, textTransform: "uppercase" }}>Boundary Pts (B)</div>
-                <div style={{ color: "#6B8075", fontSize: 16, fontWeight: 700, fontFamily: "monospace", marginTop: 2 }}>
+                <div style={{ color: "#989C9E", fontSize: 9, textTransform: "uppercase" }}>Boundary Pts (B)</div>
+                <div style={{ color: "#8FA698", fontSize: 16, fontWeight: 700, fontFamily: "monospace", marginTop: 2 }}>
                   {data.boundary_points_count}
                 </div>
               </div>
               <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 6, padding: "8px 10px", textAlign: "center" }}>
-                <div style={{ color: "#888C8E", fontSize: 9, textTransform: "uppercase" }}>Tropical Genus (g)</div>
-                <div style={{ color: "#C05640", fontSize: 16, fontWeight: 700, fontFamily: "monospace", marginTop: 2 }}>
+                <div style={{ color: "#989C9E", fontSize: 9, textTransform: "uppercase" }}>Tropical Genus (g)</div>
+                <div style={{ color: "#E2806A", fontSize: 16, fontWeight: 700, fontFamily: "monospace", marginTop: 2 }}>
                   {data.tropical_genus}
                 </div>
               </div>
             </div>
 
             {/* Interior lattice points badge */}
-            <div style={{ fontSize: 11, color: "#888C8E" }}>
+            <div style={{ fontSize: 11, color: "#989C9E" }}>
               Interior Lattice Points (Independent 1-Cycles):{" "}
               <span style={{ color: "#D19E4A", fontFamily: "monospace", fontWeight: 700 }}>
                 {data.interior_lattice_points.length > 0
@@ -203,7 +203,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
             </div>
 
             {/* Explanation narrative */}
-            <div style={{ color: "#888C8E", fontSize: 11, lineHeight: 1.4, fontStyle: "italic" }}>
+            <div style={{ color: "#989C9E", fontSize: 11, lineHeight: 1.4, fontStyle: "italic" }}>
               {data.explanation}
             </div>
           </div>
@@ -220,7 +220,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
               alignItems: "center",
             }}
           >
-            <div style={{ fontSize: 10, color: "#888C8E", marginBottom: 4 }}>
+            <div style={{ fontSize: 10, color: "#989C9E", marginBottom: 4 }}>
               Newton Polygon &Delta;(P) &sub; &Ropf;&sup2;
             </div>
 
@@ -282,7 +282,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
                   <polygon
                     key={`int-${idx}`}
                     points={`${cx},${cy - 5} ${cx + 5},${cy} ${cx},${cy + 5} ${cx - 5},${cy}`}
-                    fill="#C05640"
+                    fill="#E2806A"
                     stroke="#E6E4DF"
                     strokeWidth={1}
                   />
@@ -291,13 +291,13 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
             </svg>
 
             {/* Legend */}
-            <div style={{ display: "flex", gap: 12, marginTop: 4, fontSize: 9, color: "#888C8E" }}>
+            <div style={{ display: "flex", gap: 12, marginTop: 4, fontSize: 9, color: "#989C9E" }}>
               <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#E6E4DF", display: "inline-block" }} />
                 Monomial
               </span>
               <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <span style={{ width: 6, height: 6, background: "#C05640", transform: "rotate(45deg)", display: "inline-block" }} />
+                <span style={{ width: 6, height: 6, background: "#E2806A", transform: "rotate(45deg)", display: "inline-block" }} />
                 Interior (Genus Cycle)
               </span>
             </div>

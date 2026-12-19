@@ -165,7 +165,7 @@ export function RightPanel({
           background: "transparent",
           border: "none",
           borderBottom: "1px solid #2C3133",
-          color: "#888C8E",
+          color: "#989C9E",
           cursor: "pointer",
           padding: "14px",
           display: "flex",
@@ -181,7 +181,7 @@ export function RightPanel({
           (e.currentTarget as HTMLButtonElement).style.color = "#E6E4DF";
         }}
         onMouseLeave={(e) => {
-          (e.currentTarget as HTMLButtonElement).style.color = "#888C8E";
+          (e.currentTarget as HTMLButtonElement).style.color = "#989C9E";
         }}
       >
         {isOpen && (
@@ -190,7 +190,7 @@ export function RightPanel({
               fontSize: 10,
               fontWeight: 600,
               letterSpacing: "0.1em",
-              color: "#888C8E",
+              color: "#989C9E",
               textTransform: "uppercase",
             }}
           >
@@ -231,7 +231,7 @@ export function RightPanel({
               >
                 <span
                   style={{
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontSize: 10,
                     fontWeight: 600,
                     letterSpacing: "0.1em",
@@ -252,7 +252,7 @@ export function RightPanel({
                     background: "transparent",
                     border: "1px solid #2C3133",
                     borderRadius: 6,
-                    color: isExporting ? "#444" : "#888C8E",
+                    color: isExporting ? "#444" : "#989C9E",
                     cursor:
                       isExporting || currentEdges.length === 0
                         ? "not-allowed"
@@ -268,11 +268,11 @@ export function RightPanel({
                     if (!isExporting && currentEdges.length > 0) {
                       (e.currentTarget as HTMLButtonElement).style.color = "#E6E4DF";
                       (e.currentTarget as HTMLButtonElement).style.borderColor =
-                        "#6B8075";
+                        "#8FA698";
                     }
                   }}
                   onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.color = "#888C8E";
+                    (e.currentTarget as HTMLButtonElement).style.color = "#989C9E";
                     (e.currentTarget as HTMLButtonElement).style.borderColor =
                       "#2C3133";
                   }}
@@ -284,7 +284,7 @@ export function RightPanel({
               <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                 {history.map((entry, i) => {
                   const isGenesis = entry.type === "genesis";
-                  const color = isGenesis ? "#6B8075" : "#C05640";
+                  const color = isGenesis ? "#8FA698" : "#E2806A";
                   const isLast = i === history.length - 1;
                   return (
                     <div
@@ -340,7 +340,7 @@ export function RightPanel({
                         </div>
                         <div
                           style={{
-                            color: "#888C8E",
+                            color: "#989C9E",
                             fontSize: 9,
                             marginTop: 3,
                             lineHeight: 1.5,
@@ -361,7 +361,7 @@ export function RightPanel({
           <div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 fontWeight: 600,
                 letterSpacing: "0.1em",
@@ -412,7 +412,7 @@ export function RightPanel({
                   }
                   style={{ width: "100%", accentColor: domain.color, cursor: "pointer" }}
                 />
-                <div style={{ color: "#888C8E", fontSize: 9, marginTop: 4, lineHeight: 1.5 }}>
+                <div style={{ color: "#989C9E", fontSize: 9, marginTop: 4, lineHeight: 1.5 }}>
                   {s.description}
                 </div>
               </div>
@@ -427,7 +427,7 @@ export function RightPanel({
               border: "1px solid #2C3133",
             }}
           >
-            <div style={{ color: "#888C8E", fontSize: 9, lineHeight: 1.7 }}>
+            <div style={{ color: "#989C9E", fontSize: 9, lineHeight: 1.7 }}>
               <span style={{ color: domain.color, fontWeight: 600 }}>Professor mode</span>
               <br />
               These parameters tune the persistent homology pipeline and GNN architecture.
@@ -438,7 +438,7 @@ export function RightPanel({
           <div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 fontWeight: 600,
                 letterSpacing: "0.1em",
@@ -476,7 +476,7 @@ export function RightPanel({
                   background: newSessionTitle.trim() ? "#2C3133" : "#1C1F21",
                   border: "1px solid #2C3133",
                   borderRadius: 6,
-                  color: newSessionTitle.trim() ? "#E6E4DF" : "#555A5D",
+                  color: newSessionTitle.trim() ? "#E6E4DF" : "#989C9E",
                   cursor: newSessionTitle.trim() ? "pointer" : "not-allowed",
                   fontSize: 10,
                   fontWeight: 700,
@@ -523,13 +523,13 @@ export function RightPanel({
               style={{
                 width: "100%",
                 background: saveSuccess
-                  ? "#6B807522"
+                  ? "#8FA69822"
                   : isSaving
                   ? "#2C3133"
                   : "#D19E4A18",
-                border: `1px solid ${saveSuccess ? "#6B8075" : isSaving ? "#2C3133" : "#D19E4A"}`,
+                border: `1px solid ${saveSuccess ? "#8FA698" : isSaving ? "#2C3133" : "#D19E4A"}`,
                 borderRadius: 6,
-                color: saveSuccess ? "#6B8075" : isSaving ? "#555A5D" : "#D19E4A",
+                color: saveSuccess ? "#8FA698" : isSaving ? "#989C9E" : "#D19E4A",
                 cursor: isSaving ? "not-allowed" : "pointer",
                 fontSize: 10,
                 fontWeight: 700,

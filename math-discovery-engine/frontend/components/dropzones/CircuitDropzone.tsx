@@ -16,7 +16,7 @@ export function CircuitDropzone({
 }: CircuitDropzoneProps) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ color: "#888C8E", fontSize: 11, letterSpacing: "0.04em" }}>
+      <div style={{ color: "#989C9E", fontSize: 11, letterSpacing: "0.04em" }}>
         Enter a boolean logic formula to generate its circuit DAG
       </div>
       <div style={{ position: "relative" }}>
@@ -56,10 +56,10 @@ export function CircuitDropzone({
           padding: "10px 14px",
           fontSize: 10,
           lineHeight: 1.8,
-          color: "#555A5D",
+          color: "#989C9E",
         }}
       >
-        <span style={{ color: "#888C8E", fontWeight: 600 }}>Supported gates</span>
+        <span style={{ color: "#989C9E", fontWeight: 600 }}>Supported gates</span>
         <br />
         <span style={{ color: domain.color }}>& </span>
         <code style={{ color: "#E6E4DF" }}>AND</code>
@@ -73,7 +73,7 @@ export function CircuitDropzone({
         <span style={{ color: domain.color }}>~ </span>
         <code style={{ color: "#E6E4DF" }}>NOT</code>
         <br />
-        <span style={{ color: "#888C8E", fontWeight: 600 }}>Example: </span>
+        <span style={{ color: "#989C9E", fontWeight: 600 }}>Example: </span>
         <code style={{ color: "#E6E4DF" }}>(x1 & x2) | (~x3 & x4)</code>
         {"  "}·{"  "}
         <code style={{ color: "#E6E4DF" }}>x1 ^ (x2 | ~x3)</code>

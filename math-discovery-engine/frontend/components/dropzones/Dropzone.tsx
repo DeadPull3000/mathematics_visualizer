@@ -66,18 +66,24 @@ export function Dropzone({
       }}
     >
       {/* Mode tabs */}
-      <div style={{ display: "flex", gap: 0, borderBottom: "1px solid #2C3133" }}>
+      <div
+        role="group"
+        aria-label="Input mode"
+        style={{ display: "flex", gap: 0, borderBottom: "1px solid #2C3133" }}
+      >
         {modes.map((m) => (
           <button
             key={m.id}
             id={`tab-${m.id}`}
+            type="button"
+            aria-pressed={inputMode === m.id}
             onClick={() => setInputMode(m.id)}
             style={{
               background: "transparent",
               border: "none",
               borderBottom:
                 inputMode === m.id ? `2px solid ${domain.color}` : "2px solid transparent",
-              color: inputMode === m.id ? "#E6E4DF" : "#888C8E",
+              color: inputMode === m.id ? "#E6E4DF" : "#989C9E",
               cursor: "pointer",
               padding: "10px 18px",
               fontSize: 12,
@@ -102,7 +108,16 @@ export function Dropzone({
           }}
           onDragLeave={() => setIsDragging(false)}
           onDrop={handleDrop}
+          role="button"
+          tabIndex={0}
+          aria-label="Choose a JSON file to upload, or drop one here"
           onClick={() => fileRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fileRef.current?.click();
+            }
+          }}
           style={{
             minHeight: 220,
             border: `1.5px dashed ${isDragging ? domain.color : "#2C3133"}`,
@@ -118,6 +133,7 @@ export function Dropzone({
           }}
         >
           <div
+            aria-hidden="true"
             style={{
               fontSize: 36,
               opacity: isDragging ? 1 : 0.5,
@@ -137,7 +153,7 @@ export function Dropzone({
             >
               Drop your JSON file here
             </div>
-            <div style={{ color: "#888C8E", fontSize: 12 }}>
+            <div style={{ color: "#989C9E", fontSize: 12 }}>
               or click to browse · accepts{" "}
               <code
                 style={{
@@ -158,6 +174,8 @@ export function Dropzone({
             type="file"
             id="file-input"
             accept=".json"
+            tabIndex={-1}
+            aria-hidden="true"
             style={{ display: "none" }}
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -170,12 +188,13 @@ export function Dropzone({
       {/* Paste — edge_list */}
       {inputMode === "paste" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ color: "#888C8E", fontSize: 11, letterSpacing: "0.04em" }}>
+          <div style={{ color: "#989C9E", fontSize: 11, letterSpacing: "0.04em" }}>
             One edge per line, space or comma separated — e.g.{" "}
             <code style={{ color: domain.color, fontSize: 11 }}>0 1</code>
           </div>
           <textarea
             id="edge-list-input"
+            aria-label="Edge list, one edge per line"
             value={pastedText}
             onChange={(e) => setPastedText(e.target.value)}
             placeholder={"0 1\n1 2\n2 3\n3 0\n0 2"}
@@ -206,11 +225,12 @@ export function Dropzone({
       {/* Formula */}
       {inputMode === "formula" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ color: "#888C8E", fontSize: 11, letterSpacing: "0.04em" }}>
+          <div style={{ color: "#989C9E", fontSize: 11, letterSpacing: "0.04em" }}>
             Enter a graph-theoretic formula
           </div>
           <input
             id="formula-input"
+            aria-label="Graph formula"
             type="text"
             value={formulaText}
             onChange={(e) => setFormulaText(e.target.value)}
@@ -240,7 +260,7 @@ export function Dropzone({
               border: "1px solid #2C3133",
               borderRadius: 10,
               padding: "16px 18px",
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 11,
               lineHeight: 1.9,
             }}

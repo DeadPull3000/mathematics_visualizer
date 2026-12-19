@@ -19,7 +19,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import React, { useRef, useMemo, useCallback, useState, useEffect } from "react";
+import React, { useRef, useMemo, useCallback, useState, useEffect, useId } from "react";
 import * as THREE from "three";
 import { exportToOBJ, exportToSTL } from "@/lib/exportUtils";
 
@@ -32,10 +32,10 @@ const COLORS = {
   link: "#3a4145",        // Slate Joint (active edge, resting)
   linkGhost: "rgba(230, 228, 223, 0.10)", // Faint Alabaster (ghost)
   linkGhostHover: "rgba(192, 86, 64, 0.40)", // Terracotta tint on hover
-  partA: "#C05640",       // Terracotta
-  partB: "#6B8075",       // Faded Sage
+  partA: "#E2806A",       // Terracotta
+  partB: "#8FA698",       // Faded Sage
   neutral: "#D19E4A",     // Aged Ochre
-  low: "#888C8E",         // Faded Lead
+  low: "#989C9E",         // Faded Lead
 };
 
 // ---------------------------------------------------------------------------
@@ -45,7 +45,7 @@ const COLORS = {
 type RawNode = number | string;
 
 /** Colours for Weisfeiler-Lehman colour classes. */
-const WL_PALETTE = ["#E6E4DF", "#C05640", "#6B8075", "#D19E4A", "#888C8E", "#4A5D23", "#9B4F4F", "#C4A484", "#2C3133", "#5C7A89"];
+const WL_PALETTE = ["#E6E4DF", "#E2806A", "#8FA698", "#D19E4A", "#989C9E", "#4A5D23", "#9B4F4F", "#C4A484", "#2C3133", "#5C7A89"];
 
 export type ViewMode = "spectral" | "saliency";
 
@@ -142,21 +142,31 @@ function resolveId(endpoint: string | FGNode): string {
 // Inner component — client-only
 // ---------------------------------------------------------------------------
 
+// Defaults shared by every render: `= []` in the parameter list would be a new array each time, which
+// would rebuild graphData (and restart the force layout) on every re-render, even a hover.
+const NO_EDGES: (string | number)[][] = [];
+/** A stable empty node list, for views whose geometry comes from knotNodes. */
+export const NO_NODES: RawNode[] = [];
+/** A stable empty edge list (point clouds). */
+export const NO_LINKS: RawNode[][] = [];
+const NO_SCORES: Record<string, number> = {};
+const NO_GATES: Record<string, string> = {};
+
 function GraphVisualizerInner({
   nodes,
   edges,
   knotNodes,
   faces,
-  deletedEdges = [],
-  fiedlerVector = {},
-  saliencyScores = {},
+  deletedEdges = NO_EDGES,
+  fiedlerVector = NO_SCORES,
+  saliencyScores = NO_SCORES,
   harmonics,
   viewMode = "spectral",
   height = 400,
   onEdgeRemove,
   onNodeRemove,
   domain,
-  gateTypes = {},
+  gateTypes = NO_GATES,
   wlColors,
 }: GraphVisualizerProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -172,6 +182,18 @@ function GraphVisualizerInner({
   // ForceGraph3D instance ref — used to poke the d3 physics engine directly
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const fgRef = useRef<any>(null);
+
+  // The canvas must be as wide as its container. Without a width, ForceGraph3D takes the window's, and the
+  // scene is centred on the window's midpoint instead of the panel's.
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Which node is the cursor over? Used to reveal connected ghost edges.
   const [hoveredNode, setHoveredNode] = useState<FGNode | null>(null);
@@ -313,8 +335,8 @@ function GraphVisualizerInner({
         if (harmonics && viewMode === "saliency") {
           // Harmonic amplitude: Terracotta (+) → Ochre (nodal) → Sage (−)
           const amp = harmonics[key] ?? 0;
-          if (amp > 0.05)       color = COLORS.partA;   // #C05640 Terracotta
-          else if (amp < -0.05) color = COLORS.partB;   // #6B8075 Sage
+          if (amp > 0.05)       color = COLORS.partA;   // #E2806A Terracotta
+          else if (amp < -0.05) color = COLORS.partB;   // #8FA698 Sage
           else                  color = COLORS.neutral; // #D19E4A Ochre (nodal line)
           label = `Point ${key} | λ-amp: ${amp.toFixed(3)}`;
         } else if (viewMode === "saliency") {
@@ -369,9 +391,9 @@ function GraphVisualizerInner({
           const gateColors: Record<string, string> = {
             VAR: "#E6E4DF",   // Alabaster — input variable
             AND: "#D19E4A",   // Ochre
-            OR:  "#6B8075",   // Sage
-            NOT: "#888C8E",   // Lead
-            XOR: "#888C8E",   // Lead (same as NOT)
+            OR:  "#8FA698",   // Sage
+            NOT: "#989C9E",   // Lead
+            XOR: "#989C9E",   // Lead (same as NOT)
           };
           color = gateColors[gateType] ?? COLORS.neutral;
         }
@@ -488,9 +510,29 @@ function GraphVisualizerInner({
   const nodeResolution = lodLevel === "FAST" ? 6 : lodLevel === "BALANCED" ? 8 : 16;
   const linkResolution = lodLevel === "FAST" ? 3 : 6;
 
+  // The WebGL scene says nothing to assistive technology: describe what it shows. The numbers themselves
+  // are in the tables next to every view.
+  const summaryId = useId();
+  const activeLinks = graphData.links.filter((l) => !l.isDeleted).length;
+  const ghostLinks = linkCount - activeLinks;
+  const summary = isManifoldMode
+    ? `Surface mesh with ${nodeCount} vertices and ${activeLinks} edges.`
+    : isKnotMode && activeLinks === 0
+      ? `Point cloud of ${nodeCount} points.`
+      : isKnotMode
+        ? `Closed curve sampled at ${nodeCount} points.`
+        : isCircuitMode
+          ? `Boolean circuit with ${nodeCount} gates and inputs and ${activeLinks} wires, drawn top to bottom.`
+          : `Graph with ${nodeCount} vertices and ${activeLinks} edges${ghostLinks ? `; ${ghostLinks} removed edges shown faintly` : ""}.`;
+  const hint = onEdgeRemove ? " Clicking an edge removes it." : onNodeRemove ? " Clicking a vertex removes it." : "";
+
   return (
     <div
       id="graph-3d-canvas"
+      ref={containerRef}
+      role="figure"
+      aria-label="3D view"
+      aria-describedby={summaryId}
       style={{
         width: "100%",
         height,
@@ -500,6 +542,10 @@ function GraphVisualizerInner({
         position: "relative",
       }}
     >
+      <p id={summaryId} className="sr-only">
+        {summary}
+        {hint}
+      </p>
       {/* ── Viewport Control Toolbar (Phase 2) ────────────────── */}
       <div
         style={{
@@ -573,7 +619,7 @@ function GraphVisualizerInner({
           <button
             onClick={() => setSurfaceShading(!surfaceShading)}
             style={{
-              background: surfaceShading ? "#6B8075" : "#2C313380",
+              background: surfaceShading ? "#8FA698" : "#2C313380",
               border: "1px solid #2C3133",
               borderRadius: 4,
               color: "#E6E4DF",
@@ -615,7 +661,7 @@ function GraphVisualizerInner({
                 background: "#2C313380",
                 border: "1px solid #2C3133",
                 borderRadius: 4,
-                color: "#C05640",
+                color: "#E2806A",
                 fontSize: 9,
                 fontWeight: 700,
                 padding: "3px 6px",
@@ -651,7 +697,7 @@ function GraphVisualizerInner({
         key={`${graphData.nodes.length}-${graphData.links.length}-${viewMode}`}
         ref={fgRef}
         graphData={graphData}
-        width={undefined}
+        width={width}
         height={height}
         backgroundColor={COLORS.bg}
         // ── DAG layout (circuit mode only) ─────────────────────────────────
@@ -730,7 +776,7 @@ function GraphVisualizerInner({
           }}
         >
           <span style={{ fontSize: 11 }}>💡</span>
-          <span style={{ color: "#888C8E", fontSize: 10, letterSpacing: "0.03em" }}>
+          <span style={{ color: "#989C9E", fontSize: 10, letterSpacing: "0.03em" }}>
             {onNodeRemove
               ? "Click any node to puncture the manifold and warp the harmonics"
               : "Click any edge to cut it · hover a node to reveal ghost edges"}
@@ -751,7 +797,8 @@ const ForceGraph3DComponent = dynamic(
 );
 
 const GraphVisualizer = dynamic(
-  () => Promise.resolve(GraphVisualizerInner),
+  // memo: the workbench re-renders on every keystroke; the WebGL scene only needs to when its props change.
+  () => Promise.resolve(React.memo(GraphVisualizerInner)),
   {
     ssr: false,
     loading: () => (
@@ -766,7 +813,7 @@ const GraphVisualizer = dynamic(
           justifyContent: "center",
           flexDirection: "column",
           gap: 12,
-          color: "#888C8E",
+          color: "#989C9E",
           fontSize: 12,
           letterSpacing: "0.04em",
         }}

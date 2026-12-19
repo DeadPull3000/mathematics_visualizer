@@ -100,7 +100,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
             >
               Professor&apos;s Notes · Mathematical Commentary
             </div>
-            <div style={{ color: "#888C8E", fontSize: 10, marginTop: 2 }}>
+            <div style={{ color: "#989C9E", fontSize: 10, marginTop: 2 }}>
               Automated analytical deconstruction of invariant spectra & topological obstructions
             </div>
           </div>
@@ -128,7 +128,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
             <button
               onClick={copyToClipboard}
               style={{
-                background: copied ? "#6B8075" : "#2C313380",
+                background: copied ? "#8FA698" : "#2C313380",
                 border: "1px solid #2C3133",
                 borderRadius: 6,
                 color: copied ? "#141617" : "#E6E4DF",
@@ -147,7 +147,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
             style={{
               background: "transparent",
               border: "none",
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 14,
               cursor: "pointer",
               padding: "2px 6px",
@@ -159,13 +159,13 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
       </div>
 
       {loading && !data && (
-        <div style={{ color: "#888C8E", fontSize: 12, padding: "12px 0", fontStyle: "italic" }}>
+        <div style={{ color: "#989C9E", fontSize: 12, padding: "12px 0", fontStyle: "italic" }}>
           Deconstructing simplicial homology, spectral bounds, and algebraic invariants...
         </div>
       )}
 
       {error && (
-        <div style={{ color: "#C05640", fontSize: 12, padding: "8px 0" }}>
+        <div style={{ color: "#E2806A", fontSize: 12, padding: "8px 0" }}>
           Error: {error}
         </div>
       )}
@@ -192,7 +192,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
           <div>
             <div
               style={{
-                color: "#6B8075",
+                color: "#8FA698",
                 fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
@@ -218,7 +218,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
                     gap: 8,
                   }}
                 >
-                  <span style={{ color: "#C05640", fontWeight: 700 }}>▸</span>
+                  <span style={{ color: "#E2806A", fontWeight: 700 }}>▸</span>
                   <span>{insight}</span>
                 </div>
               ))}
@@ -264,7 +264,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
           <div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
@@ -279,7 +279,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
                 <div
                   key={idx}
                   style={{
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontSize: 11,
                     fontStyle: "italic",
                     paddingLeft: 6,

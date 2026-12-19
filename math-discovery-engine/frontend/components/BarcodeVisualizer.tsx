@@ -6,13 +6,13 @@ import React, { useMemo, useState } from "react";
 // "Chalk, Slate, and Terracotta" Palette Constants
 // ---------------------------------------------------------------------------
 
-const TERRACOTTA = "#C05640"; // H1 1D Loops / Holes
-const SAGE       = "#6B8075"; // H0 0D Connected Components
+const TERRACOTTA = "#E2806A"; // H1 1D Loops / Holes
+const SAGE       = "#8FA698"; // H0 0D Connected Components
 const OCHRE      = "#D19E4A"; // Highlights / Accents
 const BG_DARK    = "#111315"; // Obsidian Slate base
 const CARD_BG    = "#1C1F21"; // Chalkboard Grey
 const BORDER     = "#2C3133"; // Slate Joint
-const TEXT_MUTED = "#888C8E"; // Faded Lead
+const TEXT_MUTED = "#989C9E"; // Faded Lead
 const TEXT_LIGHT = "#E6E4DF"; // Warm Alabaster
 
 // ---------------------------------------------------------------------------
@@ -224,17 +224,21 @@ export default function BarcodeVisualizer({ barcodes }: BarcodeVisualizerProps) 
             </span>
           </div>
         ) : (
-          <span style={{ color: "#555A5D", fontSize: 10 }}>
+          <span style={{ color: "#989C9E", fontSize: 10 }}>
             Hover any barcode line to inspect exact filtration birth, death, and persistent lifespan.
           </span>
         )}
-        <span style={{ color: "#555A5D", fontSize: 10 }}>
+        <span style={{ color: "#989C9E", fontSize: 10 }}>
           Scale range: [0, {maxDeath.toFixed(2)}]
         </span>
       </div>
 
-      {/* Main Barcode Display Container (overflow-y-auto) */}
+      {/* Main Barcode Display Container (overflow-y-auto). It scrolls, so keyboard users must be able to focus it. */}
       <div
+        role="region"
+        aria-label="Persistence barcodes"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region needs a tab stop (WCAG 2.1.1)
+        tabIndex={0}
         style={{
           position: "relative",
           background: BG_DARK,
@@ -296,7 +300,7 @@ export default function BarcodeVisualizer({ barcodes }: BarcodeVisualizerProps) 
             >
               H₁ — 1D Cycles / Holes ({h1Sorted.length})
             </span>
-            <span style={{ color: "#555A5D", fontSize: 10 }}>
+            <span style={{ color: "#989C9E", fontSize: 10 }}>
               (loops that persist across multiple filtration radii)
             </span>
           </div>
@@ -305,7 +309,7 @@ export default function BarcodeVisualizer({ barcodes }: BarcodeVisualizerProps) 
             <div
               style={{
                 padding: "12px 14px",
-                color: "#555A5D",
+                color: "#989C9E",
                 fontSize: 11,
                 fontStyle: "italic",
                 background: "#141617",
@@ -414,7 +418,7 @@ export default function BarcodeVisualizer({ barcodes }: BarcodeVisualizerProps) 
             >
               H₀ — 0D Connected Components ({h0Sorted.length})
             </span>
-            <span style={{ color: "#555A5D", fontSize: 10 }}>
+            <span style={{ color: "#989C9E", fontSize: 10 }}>
               (merging clusters; infinite bar denotes the final unified component)
             </span>
           </div>
@@ -423,7 +427,7 @@ export default function BarcodeVisualizer({ barcodes }: BarcodeVisualizerProps) 
             <div
               style={{
                 padding: "12px 14px",
-                color: "#555A5D",
+                color: "#989C9E",
                 fontSize: 11,
                 fontStyle: "italic",
                 background: "#141617",

@@ -18,12 +18,12 @@ import { type BatchDataPoint } from "@/lib/api";
 // Palette
 // ---------------------------------------------------------------------------
 
-const TERRACOTTA = "#C05640"; // connected (β₀ = 1)
-const SAGE       = "#6B8075"; // disconnected (β₀ > 1)
+const TERRACOTTA = "#E2806A"; // connected (β₀ = 1)
+const SAGE       = "#8FA698"; // disconnected (β₀ > 1)
 const GRID_COLOR = "#2C3133";
 const BG_COLOR   = "#111315";
-const AXIS_COLOR = "#555A5D";
-const TEXT_COLOR = "#888C8E";
+const AXIS_COLOR = "#989C9E";
+const TEXT_COLOR = "#989C9E";
 
 // ---------------------------------------------------------------------------
 // Custom tooltip
@@ -94,15 +94,15 @@ export default function BatchVisualizer({ data }: Props) {
           { label: "Connected",       value: stats.connected,                color: TERRACOTTA },
           { label: "Disconnected",    value: stats.disconnected,             color: SAGE       },
           { label: "Avg. Density",    value: stats.avgDensity.toFixed(3),    color: "#D19E4A"  },
-          { label: "Avg. λ₂",         value: stats.avgAlgConn.toFixed(3),   color: "#6B8075"  },
-          { label: "Max β₀",          value: stats.maxBetti,                 color: "#888C8E"  },
+          { label: "Avg. λ₂",         value: stats.avgAlgConn.toFixed(3),   color: "#8FA698"  },
+          { label: "Max β₀",          value: stats.maxBetti,                 color: "#989C9E"  },
         ].map((s) => (
           <div
             key={s.label}
             style={{ flex: "1 1 80px", background: "#1C1F21", border: "1px solid #2C3133", borderRadius: 10, padding: "12px 14px", textAlign: "center", minWidth: 80 }}
           >
             <div style={{ color: s.color, fontSize: 22, fontWeight: 700, fontFamily: "'Georgia', serif", lineHeight: 1, marginBottom: 5 }}>{s.value}</div>
-            <div style={{ color: "#555A5D", fontSize: 9, letterSpacing: "0.08em", textTransform: "uppercase" }}>{s.label}</div>
+            <div style={{ color: "#989C9E", fontSize: 9, letterSpacing: "0.08em", textTransform: "uppercase" }}>{s.label}</div>
           </div>
         ))}
       </div>
@@ -118,7 +118,7 @@ export default function BatchVisualizer({ data }: Props) {
             {label}
           </span>
         ))}
-        <span style={{ marginLeft: "auto", fontSize: 9, color: "#3A3F42", letterSpacing: "0.06em" }}>
+        <span style={{ marginLeft: "auto", fontSize: 9, color: "#989C9E", letterSpacing: "0.06em" }}>
           --- avg. density reference line
         </span>
       </div>
@@ -155,7 +155,7 @@ export default function BatchVisualizer({ data }: Props) {
               x={stats.avgDensity}
               stroke="#3A3F42"
               strokeDasharray="4 4"
-              label={{ value: "μρ", fill: "#3A3F42", fontSize: 9, position: "top" }}
+              label={{ value: "μρ", fill: "#989C9E", fontSize: 9, position: "top" }}
             />
             <Tooltip content={<BatchTooltip />} cursor={{ fill: "#2C313340" }} />
             <Scatter data={data} isAnimationActive={false}>
@@ -176,7 +176,7 @@ export default function BatchVisualizer({ data }: Props) {
       </div>
 
       {/* Footer note */}
-      <div style={{ color: "#3A3F42", fontSize: 9, letterSpacing: "0.05em", lineHeight: 1.7 }}>
+      <div style={{ color: "#989C9E", fontSize: 9, letterSpacing: "0.05em", lineHeight: 1.7 }}>
         Each point is a random Erdős-Rényi graph G(N, p) with N ∈ [5, 30] and p ∈ [0.05, 0.95].
         Algebraic Connectivity λ₂ is the second-smallest eigenvalue of the combinatorial Laplacian L = D − A.
         λ₂ = 0 iff the graph is disconnected (β₀ &gt; 1).

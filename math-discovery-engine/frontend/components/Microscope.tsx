@@ -146,9 +146,9 @@ export function Microscope({
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <span
                 style={{
-                  background: "#6B807520",
-                  border: "1px solid #6B8075",
-                  color: "#6B8075",
+                  background: "#8FA69820",
+                  border: "1px solid #8FA698",
+                  color: "#8FA698",
                   borderRadius: 6,
                   padding: "2px 10px",
                   fontSize: 10,
@@ -164,9 +164,9 @@ export function Microscope({
                     perturbationCount === 1 ? "" : "s"
                   } removed by interactive perturbation`}
                   style={{
-                    background: "#C0564020",
-                    border: "1px solid #C05640",
-                    color: "#C05640",
+                    background: "#E2806A20",
+                    border: "1px solid #E2806A",
+                    color: "#E2806A",
                     borderRadius: 6,
                     padding: "2px 10px",
                     fontSize: 10,
@@ -306,11 +306,11 @@ export function Microscope({
         }}
       >
         {error ? (
-          <div style={{ textAlign: "center", maxWidth: 420 }}>
-            <div style={{ fontSize: 32, marginBottom: 12 }}>⚠</div>
+          <div role="alert" style={{ textAlign: "center", maxWidth: 420 }}>
+            <div aria-hidden="true" style={{ fontSize: 32, marginBottom: 12 }}>⚠</div>
             <div
               style={{
-                color: "#C05640",
+                color: "#E2806A",
                 fontSize: 14,
                 fontWeight: 600,
                 marginBottom: 10,
@@ -320,11 +320,11 @@ export function Microscope({
             </div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 12,
                 lineHeight: 1.7,
                 background: "#1C1F21",
-                border: "1px solid #C0564030",
+                border: "1px solid #E2806A30",
                 borderRadius: 8,
                 padding: "12px 16px",
                 fontFamily: "'Courier New', monospace",
@@ -418,7 +418,7 @@ export function Microscope({
                       >
                         Conjecture Oracle & Anomaly Detector
                       </div>
-                      <div style={{ color: "#888C8E", fontSize: 10, marginTop: 2 }}>
+                      <div style={{ color: "#989C9E", fontSize: 10, marginTop: 2 }}>
                         Automated SVD Null-Space Theorem Extraction & Isolation Forest Outlier Analysis
                       </div>
                     </div>
@@ -441,7 +441,7 @@ export function Microscope({
 
                   {/* Linear & Polynomial Theorems */}
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <div style={{ color: "#6B8075", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    <div style={{ color: "#8FA698", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                       Discovered Algebraic Invariant Laws
                     </div>
                     {(oracleResult?.conjectures ?? conjectures ?? []).map((c, i) => (
@@ -487,7 +487,7 @@ export function Microscope({
                   {/* Isolation Forest Anomalies */}
                   {oracleResult?.anomalies && oracleResult.anomalies.length > 0 && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 4 }}>
-                      <div style={{ color: "#C05640", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                      <div style={{ color: "#E2806A", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                         Detected Structural Anomalies (Isolation Forest Outliers)
                       </div>
                       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
@@ -496,7 +496,7 @@ export function Microscope({
                             key={anom.id}
                             style={{
                               background: "#16191B",
-                              border: "1px solid #C0564050",
+                              border: "1px solid #E2806A50",
                               borderRadius: 6,
                               padding: "10px 12px",
                               display: "flex",
@@ -508,14 +508,14 @@ export function Microscope({
                               <span style={{ color: "#E6E4DF", fontWeight: 700, fontSize: 11 }}>
                                 Graph #{anom.id}
                               </span>
-                              <span style={{ color: "#C05640", fontSize: 10, fontFamily: "'Courier New', monospace" }}>
+                              <span style={{ color: "#E2806A", fontSize: 10, fontFamily: "'Courier New', monospace" }}>
                                 Score: {anom.anomaly_score.toFixed(3)}
                               </span>
                             </div>
                             <div style={{ color: "#D19E4A", fontSize: 10, fontStyle: "italic" }}>
                               {anom.reason}
                             </div>
-                            <div style={{ color: "#888C8E", fontSize: 9, fontFamily: "'Courier New', monospace" }}>
+                            <div style={{ color: "#989C9E", fontSize: 9, fontFamily: "'Courier New', monospace" }}>
                               |V|={anom.vertices} · |E|={anom.edges} · ρ={anom.density.toFixed(2)} · β₀={anom.betti_0}
                             </div>
                           </div>
@@ -526,7 +526,7 @@ export function Microscope({
 
                   <div
                     style={{
-                      color: "#888C8E",
+                      color: "#989C9E",
                       fontSize: 9,
                       letterSpacing: "0.06em",
                       textAlign: "right",

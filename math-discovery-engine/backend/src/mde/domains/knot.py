@@ -35,5 +35,5 @@ PLUGIN = DomainPlugin(
     cost_model="knot.torus",
     examples=({"formula": "T_3_2"}, {"formula": "T_5_2"}),
     legacy_path="/api/process-knot",
-    workspace=Workspace(label="Knot Theory", subtitle="Links & Tangles", icon="∞", color="#C05640", order=30),
+    workspace=Workspace(label="Knot Theory", subtitle="Links & Tangles", icon="∞", color="#E2806A", order=30),
 )

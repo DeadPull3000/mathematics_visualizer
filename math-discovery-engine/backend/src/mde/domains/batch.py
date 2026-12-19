@@ -28,5 +28,5 @@ PLUGIN = DomainPlugin(
     examples=({"num_samples": 100},),
     legacy_path="/api/process-batch",
     cacheable=False,
-    workspace=Workspace(label="Batch Explorer", subtitle="Statistical Trends", icon="⋯", color="#6B8075", order=60),
+    workspace=Workspace(label="Batch Explorer", subtitle="Statistical Trends", icon="⋯", color="#8FA698", order=60),
 )

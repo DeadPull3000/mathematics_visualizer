@@ -18,17 +18,17 @@
 
   /* ── Text ───────────────────────────────────────────────────────────────── */
   --color-text-primary:  #E6E4DF;  /* Warm Alabaster    — body text           */
-  --color-text-muted:    #888C8E;  /* Faded Lead        — secondary / labels  */
-  --color-text-faint:    #555A5D;  /* Very Faint        — disabled / tertiary */
+  --color-text-muted:    #989C9E;  /* Faded Lead        — secondary / labels  */
+  --color-text-faint:    #989C9E;  /* Very Faint        — disabled / tertiary */
 
   /* ── Borders ────────────────────────────────────────────────────────────── */
   --color-border:        #2C3133;  /* Slate Joint       — card, panel borders */
   --color-border-subtle: #222628;  /* Subtle            — table row dividers  */
 
   /* ── Brand Accents ──────────────────────────────────────────────────────── */
-  --color-terracotta:    #C05640;  /* Active / Error / Anomaly                */
+  --color-terracotta:    #E2806A;  /* Active / Error / Anomaly                */
   --color-ochre:         #D19E4A;  /* Symmetry / Discovery / Gold             */
-  --color-sage:          #6B8075;  /* Stable / Success / Topology             */
+  --color-sage:          #8FA698;  /* Stable / Success / Topology             */
 
   /* ── Typography ─────────────────────────────────────────────────────────── */
   --font-sans:   var(--font-inter), -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -66,7 +66,7 @@
 
   /* Muted surfaces */
   --muted:                     #1C1F21;
-  --muted-foreground:          #888C8E;
+  --muted-foreground:          #989C9E;
 
   /* Accent (Ochre) */
   --accent:                    #D19E4A20;
@@ -95,7 +95,7 @@
   --chart-1:  #C05640;
   --chart-2:  #D19E4A;
   --chart-3:  #6B8075;
-  --chart-4:  #888C8E;
+  --chart-4:  #989C9E;
   --chart-5:  #2C3133;
 }
 

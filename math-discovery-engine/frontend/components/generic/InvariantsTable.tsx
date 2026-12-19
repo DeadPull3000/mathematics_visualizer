@@ -36,7 +36,7 @@ export function InvariantsTable({ manifest, result, color }: InvariantsTableProp
     <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: 20 }}>
       <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <span style={{ color, fontFamily: "'Georgia', serif", fontSize: 16, fontWeight: 700 }}>{manifest.name}</span>
-        {exactness && <Badge color="#6B8075">{exactness}</Badge>}
+        {exactness && <Badge color="#8FA698">{exactness}</Badge>}
         {status && status !== "ok" && <Badge color="#D19E4A">{status}</Badge>}
       </div>
       {note && (
@@ -52,10 +52,10 @@ export function InvariantsTable({ manifest, result, color }: InvariantsTableProp
               const { label, description } = describeProperty(key, properties[key] ?? {});
               return (
                 <tr key={key} style={{ borderTop: "1px solid #2C3133", verticalAlign: "top" }}>
-                  <th scope="row" style={{ color: "#888C8E", fontWeight: 500, padding: "10px 12px 10px 0", textAlign: "left", width: "30%" }}>
+                  <th scope="row" style={{ color: "#989C9E", fontWeight: 500, padding: "10px 12px 10px 0", textAlign: "left", width: "30%" }}>
                     {label}
                     {description && (
-                      <div style={{ color: "#555A5D", fontSize: 11, fontWeight: 400, marginTop: 2 }}>{description}</div>
+                      <div style={{ color: "#989C9E", fontSize: 11, fontWeight: 400, marginTop: 2 }}>{description}</div>
                     )}
                   </th>
                   <td style={{ color: "#E6E4DF", padding: "10px 0" }}>
@@ -71,7 +71,7 @@ export function InvariantsTable({ manifest, result, color }: InvariantsTableProp
 }
 
 function Value({ value }: { value: unknown }) {
-  if (value === null || value === undefined) return <span style={{ color: "#555A5D" }}>not computed</span>;
+  if (value === null || value === undefined) return <span style={{ color: "#989C9E" }}>not computed</span>;
   if (isPolynomial(value)) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -79,13 +79,13 @@ function Value({ value }: { value: unknown }) {
           {latexToText(value.factored_latex)}
         </code>
         <details>
-          <summary style={{ color: "#888C8E", cursor: "pointer", fontSize: 11 }}>
+          <summary style={{ color: "#989C9E", cursor: "pointer", fontSize: 11 }}>
             Degree {value.degree}: expanded form and coefficients
           </summary>
           <code style={{ display: "block", fontFamily: "'Courier New', monospace", fontSize: 12, marginTop: 6, wordBreak: "break-word" }}>
             {latexToText(value.latex)}
           </code>
-          <code style={{ display: "block", color: "#888C8E", fontFamily: "'Courier New', monospace", fontSize: 11, marginTop: 6, wordBreak: "break-word" }}>
+          <code style={{ display: "block", color: "#989C9E", fontFamily: "'Courier New', monospace", fontSize: 11, marginTop: 6, wordBreak: "break-word" }}>
             [{value.coefficients.join(", ")}]
           </code>
         </details>

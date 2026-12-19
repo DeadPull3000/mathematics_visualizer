@@ -41,5 +41,5 @@ PLUGIN = DomainPlugin(
         {"input_type": "formula", "raw_data": "C_7"},
         {"input_type": "formula", "raw_data": "G_3_4"},
     ),
-    workspace=Workspace(label="Graph Polynomials", subtitle="Exact Algebraic Invariants", icon="℘", color="#9B72CF", order=90),
+    workspace=Workspace(label="Graph Polynomials", subtitle="Exact Algebraic Invariants", icon="℘", color="#B08FDB", order=90),
 )

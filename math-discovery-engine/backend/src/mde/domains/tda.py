@@ -28,5 +28,5 @@ PLUGIN = DomainPlugin(
     cost_model="tda.persistence",
     examples=({"shape": "noisy_circle", "num_points": 150, "noise_level": 0.15},),
     legacy_path="/api/process-tda",
-    workspace=Workspace(label="Topological Data Analysis", subtitle="Persistent Homology", icon="⧖", color="#C05640", order=70),
+    workspace=Workspace(label="Topological Data Analysis", subtitle="Persistent Homology", icon="⧖", color="#E2806A", order=70),
 )

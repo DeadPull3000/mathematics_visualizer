@@ -23,7 +23,7 @@ export function AlgebraicDropzone({
   ];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ color: "#888C8E", fontSize: 11, letterSpacing: "0.04em" }}>
+      <div style={{ color: "#989C9E", fontSize: 11, letterSpacing: "0.04em" }}>
         Enter an implicit equation F(x, y, z) = 0 — uses Python / numexpr syntax
       </div>
       <input
@@ -64,7 +64,7 @@ export function AlgebraicDropzone({
               border: `1px solid ${algebraicFormula === formula ? domain.color : "#2C3133"}`,
               borderRadius: 6,
               padding: "4px 10px",
-              color: algebraicFormula === formula ? domain.color : "#888C8E",
+              color: algebraicFormula === formula ? domain.color : "#989C9E",
               cursor: "pointer",
               fontSize: 10,
               fontWeight: 600,
@@ -84,10 +84,10 @@ export function AlgebraicDropzone({
           padding: "10px 14px",
           fontSize: 10,
           lineHeight: 1.8,
-          color: "#555A5D",
+          color: "#989C9E",
         }}
       >
-        <span style={{ color: "#888C8E", fontWeight: 600 }}>Syntax</span>
+        <span style={{ color: "#989C9E", fontWeight: 600 }}>Syntax</span>
         {"  "}
         <code style={{ color: "#E6E4DF" }}>**</code> powers
         {"  ·  "}

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Domain } from "@/types/domain";
 import { CircuitResponse } from "@/lib/api";
 import GraphVisualizer, { ViewMode } from "@/components/GraphVisualizer";
@@ -18,10 +18,16 @@ export function CircuitResultView({
   setViewMode,
 }: CircuitResultViewProps) {
   const inv = circuitResult.invariants;
+  // Built once per result, so the 3D scene is not rebuilt when the page re-renders.
+  const nodeIds = useMemo(() => circuitResult.nodes.map((n) => n.id), [circuitResult.nodes]);
+  const gateTypes = useMemo(
+    () => Object.fromEntries(circuitResult.nodes.map((n) => [n.id, n.gate_type])),
+    [circuitResult.nodes]
+  );
   const rows = [
-    { name: "Circuit Depth", value: inv.depth, color: "#C05640", desc: "Longest input→output path, unbounded fan-in (NOT > AND > XOR > OR)" },
+    { name: "Circuit Depth", value: inv.depth, color: "#E2806A", desc: "Longest input→output path, unbounded fan-in (NOT > AND > XOR > OR)" },
     { name: "Logic Gates", value: inv.num_gates, color: "#D19E4A", desc: "Total AND · OR · NOT · XOR count" },
-    { name: "Input Variables", value: inv.num_vars, color: "#6B8075", desc: "Number of distinct boolean variables" },
+    { name: "Input Variables", value: inv.num_vars, color: "#8FA698", desc: "Number of distinct boolean variables" },
   ];
 
   return (
@@ -29,9 +35,9 @@ export function CircuitResultView({
       {/* Summary cards */}
       <div style={{ display: "flex", gap: 12 }}>
         {[
-          { label: "Depth", value: inv.depth, color: "#C05640" },
+          { label: "Depth", value: inv.depth, color: "#E2806A" },
           { label: "Gates", value: inv.num_gates, color: "#D19E4A" },
-          { label: "Vars", value: inv.num_vars, color: "#6B8075" },
+          { label: "Vars", value: inv.num_vars, color: "#8FA698" },
         ].map((s) => (
           <div
             key={s.label}
@@ -58,7 +64,7 @@ export function CircuitResultView({
             </div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
@@ -87,7 +93,7 @@ export function CircuitResultView({
                   key={h}
                   style={{
                     padding: "10px 14px",
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontWeight: 600,
                     fontSize: 10,
                     letterSpacing: "0.08em",
@@ -141,7 +147,7 @@ export function CircuitResultView({
                     {String(row.value)}
                   </span>
                 </td>
-                <td style={{ padding: "11px 14px", color: "#888C8E", fontSize: 11, lineHeight: 1.5 }}>
+                <td style={{ padding: "11px 14px", color: "#989C9E", fontSize: 11, lineHeight: 1.5 }}>
                   {row.desc}
                 </td>
               </tr>
@@ -169,7 +175,7 @@ export function CircuitResultView({
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 9,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
@@ -202,12 +208,12 @@ export function CircuitResultView({
                   style={{
                     background: isActive
                       ? mode === "saliency"
-                        ? "#C05640"
-                        : "#6B8075"
+                        ? "#E2806A"
+                        : "#8FA698"
                       : "transparent",
                     border: "none",
                     borderRadius: 6,
-                    color: isActive ? "#E6E4DF" : "#888C8E",
+                    color: isActive ? "#E6E4DF" : "#989C9E",
                     cursor: "pointer",
                     fontSize: 10,
                     fontWeight: isActive ? 700 : 400,
@@ -229,11 +235,11 @@ export function CircuitResultView({
             ? [
                 { color: "#E6E4DF", label: "VAR (input)" },
                 { color: "#D19E4A", label: "AND" },
-                { color: "#6B8075", label: "OR" },
-                { color: "#888C8E", label: "NOT / XOR" },
+                { color: "#8FA698", label: "OR" },
+                { color: "#989C9E", label: "NOT / XOR" },
               ]
             : [
-                { color: "#C05640", label: "Critical path (bottleneck)" },
+                { color: "#E2806A", label: "Critical path (bottleneck)" },
                 { color: "#1C1F21", label: "Off-path gate", border: "1px solid #2C3133" },
               ]
           ).map(
@@ -253,7 +259,7 @@ export function CircuitResultView({
                   alignItems: "center",
                   gap: 5,
                   fontSize: 9,
-                  color: "#888C8E",
+                  color: "#989C9E",
                 }}
               >
                 <span
@@ -273,10 +279,10 @@ export function CircuitResultView({
           )}
         </div>
         <GraphVisualizer
-          nodes={circuitResult.nodes.map((n) => n.id)}
-          edges={circuitResult.edges.map((e) => e as (string | number)[])}
+          nodes={nodeIds}
+          edges={circuitResult.edges as (string | number)[][]}
           saliencyScores={circuitResult.saliency_scores}
-          gateTypes={Object.fromEntries(circuitResult.nodes.map((n) => [n.id, n.gate_type]))}
+          gateTypes={gateTypes}
           viewMode={viewMode}
           height={400}
           domain="circuit"

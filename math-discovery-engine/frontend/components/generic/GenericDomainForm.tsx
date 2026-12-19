@@ -37,10 +37,16 @@ export function GenericDomainForm({ manifest, color, value, onChange }: GenericD
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <p style={{ color: "#888C8E", fontSize: 12, lineHeight: 1.6, margin: 0 }}>{manifest.summary}</p>
+      <p style={{ color: "#989C9E", fontSize: 12, lineHeight: 1.6, margin: 0 }}>{manifest.summary}</p>
       {examples.length > 0 && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          <span style={{ color: "#888C8E", fontSize: 11 }}>Examples:</span>
+        <div
+          role="group"
+          aria-labelledby="generic-examples-label"
+          style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}
+        >
+          <span id="generic-examples-label" style={{ color: "#989C9E", fontSize: 11 }}>
+            Examples:
+          </span>
           {examples.map((example, i) => (
             <button
               key={i}
@@ -150,10 +156,10 @@ function SchemaField({ label, description, schema, required, value, onChange }: 
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <label htmlFor={id} style={{ color: "#E6E4DF", fontSize: 12, fontWeight: 600 }}>
         {label}
-        {required && <span aria-hidden="true" style={{ color: "#C05640" }}> *</span>}
+        {required && <span aria-hidden="true" style={{ color: "#E2806A" }}> *</span>}
       </label>
       {control}
-      {description && <span style={{ color: "#888C8E", fontSize: 11 }}>{description}</span>}
+      {description && <span style={{ color: "#989C9E", fontSize: 11 }}>{description}</span>}
     </div>
   );
 }
@@ -181,7 +187,7 @@ function JsonField({ id, value, onChange }: { id: string; value: unknown; onChan
         }}
         style={{ ...field, fontFamily: "'Courier New', monospace", resize: "vertical" }}
       />
-      {error && <span role="alert" style={{ color: "#C05640", fontSize: 11 }}>{error}</span>}
+      {error && <span role="alert" style={{ color: "#E2806A", fontSize: 11 }}>{error}</span>}
     </>
   );
 }

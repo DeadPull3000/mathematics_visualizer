@@ -16,7 +16,7 @@ export function KnotDropzone({
 }: KnotDropzoneProps) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ color: "#888C8E", fontSize: 11, letterSpacing: "0.04em" }}>
+      <div style={{ color: "#989C9E", fontSize: 11, letterSpacing: "0.04em" }}>
         Enter a torus knot formula
       </div>
       <input
@@ -53,7 +53,7 @@ export function KnotDropzone({
           border: "1px solid #2C3133",
           borderRadius: 10,
           padding: "16px 18px",
-          color: "#888C8E",
+          color: "#989C9E",
           fontSize: 11,
           lineHeight: 2,
         }}
@@ -74,7 +74,7 @@ export function KnotDropzone({
         <code style={{ color: "#E6E4DF" }}>T_7_2</code>  — Heptafoil knot &nbsp;&nbsp;
         <span style={{ color: "#D19E4A", fontFamily: "'Georgia',serif", fontSize: 12 }}>c = 7</span>
         <br />
-        <span style={{ color: "#2C3133", fontSize: 10 }}>
+        <span style={{ color: "#989C9E", fontSize: 10 }}>
           Formula: c = min(p(q−1), q(p−1)) · Both p, q must be coprime integers ≥ 2
         </span>
       </div>

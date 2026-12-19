@@ -43,5 +43,5 @@ PLUGIN = DomainPlugin(
     cost_model="manifold.surface",
     examples=({"shape": "Torus", "resolution": 15}, {"shape": "Sphere", "resolution": 12, "deformation": "ripple"}),
     legacy_path="/api/process-manifold",
-    workspace=Workspace(label="Topology", subtitle="Surfaces & Manifolds", icon="◎", color="#6B8075", order=10),
+    workspace=Workspace(label="Topology", subtitle="Surfaces & Manifolds", icon="◎", color="#8FA698", order=10),
 )

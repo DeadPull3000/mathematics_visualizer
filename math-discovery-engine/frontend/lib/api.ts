@@ -215,11 +215,67 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly detail: string,
-    message?: string
+    message?: string,
+    /** Seconds the server asked us to wait (429 and 503 responses). */
+    public readonly retryAfter?: number
   ) {
     super(message ?? detail);
     this.name = "ApiError";
   }
+
+  /** The computation ran past the server's request time limit; it can be submitted as a job instead. */
+  get isTimeLimit(): boolean {
+    return this.status === 504;
+  }
+
+  /** The server is busy (503) or rate limiting this client (429): worth retrying after retryAfter seconds. */
+  get isBusy(): boolean {
+    return this.status === 503 || this.status === 429;
+  }
+}
+
+/** Options every API call accepts. */
+export interface CallOptions {
+  /** Aborting it cancels the request (TanStack Query passes one per query). */
+  signal?: AbortSignal;
+  /** Give up after this many milliseconds (default DEFAULT_TIMEOUT_MS). */
+  timeoutMs?: number;
+}
+
+/**
+ * Longer than the backend's own request limit (15 s by default) plus a wait in its queue, so a slow
+ * computation normally ends in the server's 504, which says what to do, rather than in this timeout.
+ */
+export const DEFAULT_TIMEOUT_MS = 60_000;
+
+/** FastAPI's `detail`: a string, or for 422 a list of validation errors. */
+export function formatDetail(detail: unknown): string | null {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const lines = detail.map((item) => {
+      if (item && typeof item === "object" && "msg" in item) {
+        const { loc, msg } = item as { loc?: unknown[]; msg: string };
+        const where = Array.isArray(loc) ? loc.filter((part) => part !== "body").join(".") : "";
+        return where ? `${where}: ${msg}` : msg;
+      }
+      return String(item);
+    });
+    return lines.join("\n");
+  }
+  return null;
+}
+
+/** A message for the user from any thrown value. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.detail;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
 // --- Bulletproof JSON parser --------------------------------------------------
@@ -251,21 +307,30 @@ function safeParseJSON<T>(text: string, status: number): T {
 
 // --- Internal fetch helper ---------------------------------------------------
 
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+async function apiFetch<T>(path: string, init?: RequestInit, call?: CallOptions): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
+  const timeoutMs = call?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = call?.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
 
-  // ── 1. Network-level failures (offline, wrong port, CORS preflight) ──────
+  // ── 1. Network-level failures (offline, wrong port, CORS preflight), cancellation, timeout ──
   let response: Response;
   try {
     response = await fetch(url, {
+      ...init,
+      signal,
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        ...options?.headers,
+        ...init?.headers,
       },
-      ...options,
     });
   } catch (networkError) {
+    // The caller cancelled: let the AbortError through, so TanStack Query treats it as a cancellation.
+    if (call?.signal?.aborted) throw networkError;
+    if (timeout.aborted) {
+      throw new ApiError(0, `The server did not answer within ${Math.round(timeoutMs / 1000)} s.`);
+    }
     throw new ApiError(
       0,
       `Network error — is the FastAPI backend running on port 8000?\n\nDetail: ${String(networkError)}`
@@ -277,10 +342,8 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   try {
     text = await response.text();
   } catch (readError) {
-    throw new ApiError(
-      response.status,
-      `Could not read response body: ${String(readError)}`
-    );
+    if (call?.signal?.aborted) throw readError;
+    throw new ApiError(response.status, `Could not read response body: ${String(readError)}`);
   }
 
   // ── 3. Non-2xx: try to extract a detail message, fall back to raw text ───
@@ -288,19 +351,19 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
     let detail = `HTTP ${response.status} ${response.statusText}`;
     if (text && text.trim() !== "") {
       try {
-        const body = JSON.parse(text) as { detail?: string };
-        detail = body?.detail ?? detail;
+        const body = JSON.parse(text) as { detail?: unknown };
+        detail = formatDetail(body?.detail) ?? detail;
       } catch {
         // FastAPI sometimes returns HTML for unhandled 500s — show a safe slice
         detail = text.substring(0, 200).replace(/\s+/g, " ").trim();
       }
     }
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, detail, undefined, parseRetryAfter(response.headers.get("Retry-After")));
   }
 
   // ── 4. Successful response — parse JSON safely ───────────────────────────
   const parsed = safeParseJSON<T>(text, response.status);
-  if (typeof parsed === "object" && parsed !== null) {
+  if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
     const cacheHeader = response.headers.get("X-Cache");
     const timeHeader = response.headers.get("X-Process-Time-Ms");
     if (cacheHeader) {
@@ -318,8 +381,8 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 /**
  * Liveness probe — call before the first user interaction.
  */
-export async function checkHealth(): Promise<HealthResponse> {
-  return apiFetch<HealthResponse>("/health");
+export async function checkHealth(call?: CallOptions): Promise<HealthResponse> {
+  return apiFetch<HealthResponse>("/health", undefined, call);
 }
 
 /**
@@ -345,7 +408,8 @@ export async function checkHealth(): Promise<HealthResponse> {
  */
 export async function processObject(
   inputType: InputType,
-  rawData: string
+  rawData: string,
+  call?: CallOptions
 ): Promise<MathResponse> {
   const body: MathRequest = {
     input_type: inputType,
@@ -354,7 +418,7 @@ export async function processObject(
   return apiFetch<MathResponse>("/api/v1/domains/graph", {
     method: "POST",
     body: JSON.stringify(body),
-  });
+  }, call);
 }
 
 /**
@@ -439,11 +503,11 @@ export async function exportToPython(request: MathRequest): Promise<void> {
  * @example
  * const knot = await processKnot({ formula: "T_3_2" });
  */
-export async function processKnot(request: KnotRequest): Promise<KnotResponse> {
+export async function processKnot(request: KnotRequest, call?: CallOptions): Promise<KnotResponse> {
   return apiFetch<KnotResponse>("/api/v1/domains/knot", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 /**
@@ -455,11 +519,11 @@ export async function processKnot(request: KnotRequest): Promise<KnotResponse> {
  * @example
  * const mesh = await processManifold({ shape: "Torus", resolution: 15 });
  */
-export async function processManifold(request: ManifoldRequest): Promise<ManifoldResponse> {
+export async function processManifold(request: ManifoldRequest, call?: CallOptions): Promise<ManifoldResponse> {
   return apiFetch<ManifoldResponse>("/api/v1/domains/surface", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
@@ -511,11 +575,11 @@ export interface CircuitResponse {
  * @example
  * const circuit = await processCircuit({ formula: "(x1 & x2) | (~x3 & x4)" });
  */
-export async function processCircuit(request: CircuitRequest): Promise<CircuitResponse> {
+export async function processCircuit(request: CircuitRequest, call?: CallOptions): Promise<CircuitResponse> {
   return apiFetch<CircuitResponse>("/api/v1/domains/circuit", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
@@ -573,11 +637,11 @@ export interface AlgebraicResponse {
  * @example
  * const variety = await processAlgebraic({ formula: "x**2 + y**2 - z**3" });
  */
-export async function processAlgebraic(request: AlgebraicRequest): Promise<AlgebraicResponse> {
+export async function processAlgebraic(request: AlgebraicRequest, call?: CallOptions): Promise<AlgebraicResponse> {
   return apiFetch<AlgebraicResponse>("/api/v1/domains/variety", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
@@ -617,11 +681,11 @@ export interface BatchResponse {
  * @example
  * const batch = await processBatch({ num_samples: 200 });
  */
-export async function processBatch(request: BatchRequest): Promise<BatchResponse> {
+export async function processBatch(request: BatchRequest, call?: CallOptions): Promise<BatchResponse> {
   return apiFetch<BatchResponse>("/api/v1/domains/batch", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
@@ -655,11 +719,11 @@ export interface TDAResponse {
  * @example
  * const tda = await processTDA({ shape: "noisy_circle", num_points: 150, noise_level: 0.15 });
  */
-export async function processTDA(request: TDARequest): Promise<TDAResponse> {
+export async function processTDA(request: TDARequest, call?: CallOptions): Promise<TDAResponse> {
   return apiFetch<TDAResponse>("/api/v1/domains/tda", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
@@ -703,11 +767,11 @@ export interface WLResponse {
  * @example
  * const result = await processWL({ formula1: "C_6", formula2: "P_6" });
  */
-export async function processWL(request: WLRequest): Promise<WLResponse> {
+export async function processWL(request: WLRequest, call?: CallOptions): Promise<WLResponse> {
   return apiFetch<WLResponse>("/api/v1/domains/isomorphism", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
@@ -750,11 +814,11 @@ export interface NarratorResponse {
   open_questions: string[];
 }
 
-export async function processNarrator(request: NarratorRequest): Promise<NarratorResponse> {
+export async function processNarrator(request: NarratorRequest, call?: CallOptions): Promise<NarratorResponse> {
   return apiFetch<NarratorResponse>("/api/v1/narrate", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
@@ -774,11 +838,11 @@ export interface GNNInspectResponse {
   note?: string;
 }
 
-export async function processGNNInspect(request: GNNInspectRequest): Promise<GNNInspectResponse> {
+export async function processGNNInspect(request: GNNInspectRequest, call?: CallOptions): Promise<GNNInspectResponse> {
   return apiFetch<GNNInspectResponse>("/api/v1/domains/gnn", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 /**
@@ -790,11 +854,11 @@ export async function processGNNInspect(request: GNNInspectRequest): Promise<GNN
  * @example
  * const result = await processOracle({ batch_data: batchData });
  */
-export async function processOracle(request: OracleRequest): Promise<OracleResponse> {
+export async function processOracle(request: OracleRequest, call?: CallOptions): Promise<OracleResponse> {
   return apiFetch<OracleResponse>("/api/v1/domains/oracle", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 
@@ -924,12 +988,12 @@ export interface CacheStats {
   hit_ratio: number;
 }
 
-export async function getCacheStats(): Promise<CacheStats> {
-  return apiFetch<CacheStats>("/api/v1/cache/stats");
+export async function getCacheStats(call?: CallOptions): Promise<CacheStats> {
+  return apiFetch<CacheStats>("/api/v1/cache/stats", undefined, call);
 }
 
-export async function clearCache(): Promise<{ status: string }> {
-  return apiFetch<{ status: string }>("/api/v1/cache/clear", { method: "POST" });
+export async function clearCache(call?: CallOptions): Promise<{ status: string }> {
+  return apiFetch<{ status: string }>("/api/v1/cache/clear", { method: "POST" }, call);
 }
 
 
@@ -940,19 +1004,85 @@ export async function clearCache(): Promise<{ status: string }> {
 export type DomainManifest = Schemas["DomainManifest"];
 
 /** Every registered domain: its input and result schemas, renderer kind, cost model and sidebar entry. */
-export async function listDomainManifests(): Promise<DomainManifest[]> {
-  return apiFetch<DomainManifest[]>("/api/v1/domains");
+export async function listDomainManifests(call?: CallOptions): Promise<DomainManifest[]> {
+  return apiFetch<DomainManifest[]>("/api/v1/domains", undefined, call);
 }
 
 /**
  * Run any domain's computation: POST its manifest's endpoint with a body that
  * satisfies its input schema. Used for domains the web app has no bespoke view for.
  */
-export async function computeDomain(endpoint: string, body: unknown): Promise<Record<string, unknown>> {
+export async function computeDomain(endpoint: string, body: unknown, call?: CallOptions): Promise<Record<string, unknown>> {
   return apiFetch<Record<string, unknown>>(endpoint, {
     method: "POST",
     body: JSON.stringify(body),
+  }, call);
+}
+
+// ---------------------------------------------------------------------------
+// Background jobs (POST /api/v1/jobs): computations allowed to run past the request time limit
+// ---------------------------------------------------------------------------
+
+export type JobView = Schemas["JobView"];
+export type JobState = JobView["state"];
+
+const FINISHED_JOB_STATES: ReadonlySet<JobState> = new Set(["succeeded", "failed", "cancelled", "timed_out"]);
+
+export async function submitJob(domain: string, input: unknown, call?: CallOptions): Promise<JobView> {
+  return apiFetch<JobView>("/api/v1/jobs", { method: "POST", body: JSON.stringify({ domain, input }) }, call);
+}
+
+export async function getJob(jobId: string, call?: CallOptions): Promise<JobView> {
+  return apiFetch<JobView>(`/api/v1/jobs/${encodeURIComponent(jobId)}`, undefined, call);
+}
+
+export async function cancelJob(jobId: string, call?: CallOptions): Promise<JobView> {
+  return apiFetch<JobView>(`/api/v1/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" }, call);
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
   });
+
+/**
+ * Runs a domain computation as a job and resolves with its result. Polls the job (every 0.5 s, slowing to 2 s);
+ * aborting the signal cancels the job on the server, which stops the worker running it. A failed job rejects
+ * with an ApiError carrying the status the synchronous route would have given.
+ */
+export async function runAsJob(
+  domain: string,
+  input: unknown,
+  options: { signal?: AbortSignal; onState?: (job: JobView) => void } = {}
+): Promise<Record<string, unknown>> {
+  const { signal, onState } = options;
+  let job = await submitJob(domain, input, { signal });
+  onState?.(job);
+  let interval = 500;
+  try {
+    while (!FINISHED_JOB_STATES.has(job.state)) {
+      await sleep(interval, signal);
+      interval = Math.min(interval * 1.5, 2000);
+      job = await getJob(job.id, { signal });
+      onState?.(job);
+    }
+  } catch (error) {
+    if (signal?.aborted) {
+      // Best effort: the job may have finished in the meantime (409) or already expired (404).
+      cancelJob(job.id).catch(() => undefined);
+    }
+    throw error;
+  }
+  if (job.state === "succeeded" && job.result) return job.result;
+  throw new ApiError(job.error?.status ?? 500, job.error?.detail ?? `The job ended as ${job.state}.`);
 }
 
 export interface SessionItem {
@@ -977,19 +1107,19 @@ export interface SessionDetail extends SessionItem {
   explorations: ExplorationItem[];
 }
 
-export async function listSessions(): Promise<SessionItem[]> {
-  return apiFetch<SessionItem[]>("/api/v1/sessions");
+export async function listSessions(call?: CallOptions): Promise<SessionItem[]> {
+  return apiFetch<SessionItem[]>("/api/v1/sessions", undefined, call);
 }
 
-export async function createSession(title: string = "Untitled Session"): Promise<SessionItem> {
+export async function createSession(title: string = "Untitled Session", call?: CallOptions): Promise<SessionItem> {
   return apiFetch<SessionItem>("/api/v1/sessions", {
     method: "POST",
     body: JSON.stringify({ title }),
-  });
+  }, call);
 }
 
-export async function getSession(sessionId: string): Promise<SessionDetail> {
-  return apiFetch<SessionDetail>(`/api/v1/sessions/${sessionId}`);
+export async function getSession(sessionId: string, call?: CallOptions): Promise<SessionDetail> {
+  return apiFetch<SessionDetail>(`/api/v1/sessions/${sessionId}`, undefined, call);
 }
 
 export async function saveExploration(
@@ -997,7 +1127,8 @@ export async function saveExploration(
   domain: string,
   inputType: string,
   rawData: string,
-  resultData: unknown
+  resultData: unknown,
+  call?: CallOptions
 ): Promise<ExplorationItem> {
   return apiFetch<ExplorationItem>(`/api/v1/sessions/${sessionId}/explorations`, {
     method: "POST",
@@ -1007,13 +1138,16 @@ export async function saveExploration(
       raw_data: rawData,
       result_data: resultData,
     }),
-  });
+  }, call);
 }
 
-export async function deleteSession(sessionId: string): Promise<{ status: string; session_id: string }> {
+export async function deleteSession(
+  sessionId: string,
+  call?: CallOptions
+): Promise<{ status: string; session_id: string }> {
   return apiFetch<{ status: string; session_id: string }>(`/api/v1/sessions/${sessionId}`, {
     method: "DELETE",
-  });
+  }, call);
 }
 
 
@@ -1074,23 +1208,23 @@ export interface TropicalResponse {
   explanation: string;
 }
 
-export async function computeIharaZeta(rawData: string, inputType: string = "edge_list"): Promise<IharaResponse> {
+export async function computeIharaZeta(rawData: string, inputType: string = "edge_list", call?: CallOptions): Promise<IharaResponse> {
   return apiFetch<IharaResponse>("/api/v1/domains/ihara", {
     method: "POST",
     body: JSON.stringify({ raw_data: rawData, input_type: inputType }),
-  });
+  }, call);
 }
 
-export async function computeOllivierRicci(rawData: string, inputType: string = "edge_list", alpha: number = 0.0): Promise<RicciResponse> {
+export async function computeOllivierRicci(rawData: string, inputType: string = "edge_list", alpha: number = 0.0, call?: CallOptions): Promise<RicciResponse> {
   return apiFetch<RicciResponse>("/api/v1/domains/ricci", {
     method: "POST",
     body: JSON.stringify({ raw_data: rawData, input_type: inputType, alpha }),
-  });
+  }, call);
 }
 
-export async function analyzeTropicalCurve(formula: string): Promise<TropicalResponse> {
+export async function analyzeTropicalCurve(formula: string, call?: CallOptions): Promise<TropicalResponse> {
   return apiFetch<TropicalResponse>("/api/v1/domains/tropical", {
     method: "POST",
     body: JSON.stringify({ formula }),
-  });
+  }, call);
 }

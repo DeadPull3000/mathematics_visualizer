@@ -23,7 +23,7 @@ export function WLDropzone({
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div
           style={{
-            color: "#888C8E",
+            color: "#989C9E",
             fontSize: 11,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
@@ -59,7 +59,7 @@ export function WLDropzone({
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div
           style={{
-            color: "#888C8E",
+            color: "#989C9E",
             fontSize: 11,
             letterSpacing: "0.04em",
             textTransform: "uppercase",

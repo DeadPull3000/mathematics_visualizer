@@ -15,7 +15,8 @@ export interface SidebarProps {
 
 export function Sidebar({ domains, status, error, onRetry, selected, onSelect }: SidebarProps) {
   return (
-    <aside
+    <nav
+      aria-label="Mathematical domains"
       style={{
         width: 220,
         minWidth: 220,
@@ -30,7 +31,7 @@ export function Sidebar({ domains, status, error, onRetry, selected, onSelect }:
     >
       <div style={{ padding: "0 20px 28px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-          <span style={{ fontSize: 22, lineHeight: 1 }}>𝕄</span>
+          <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>𝕄</span>
           <span
             style={{
               color: "#E6E4DF",
@@ -43,15 +44,12 @@ export function Sidebar({ domains, status, error, onRetry, selected, onSelect }:
             Discovery Engine
           </span>
         </div>
-        <span style={{ color: "#555A5D", fontSize: 10, letterSpacing: "0.08em" }}>
-          PHASE 6 · v1.0
-        </span>
       </div>
 
       <div
         style={{
           padding: "0 20px 12px",
-          color: "#888C8E",
+          color: "#989C9E",
           fontSize: 10,
           fontWeight: 600,
           letterSpacing: "0.12em",
@@ -62,15 +60,15 @@ export function Sidebar({ domains, status, error, onRetry, selected, onSelect }:
       </div>
 
       {status === "loading" && (
-        <div role="status" style={{ padding: "12px 20px", color: "#888C8E", fontSize: 12 }}>
+        <div role="status" style={{ padding: "12px 20px", color: "#989C9E", fontSize: 12 }}>
           Loading domains…
         </div>
       )}
 
       {status === "error" && (
-        <div role="alert" style={{ padding: "12px 20px", color: "#C05640", fontSize: 12, lineHeight: 1.5 }}>
+        <div role="alert" style={{ padding: "12px 20px", color: "#E2806A", fontSize: 12, lineHeight: 1.5 }}>
           Could not load the domains from the backend.
-          <div style={{ color: "#888C8E", fontSize: 10, marginTop: 4, wordBreak: "break-word" }}>{error}</div>
+          <div style={{ color: "#989C9E", fontSize: 10, marginTop: 4, wordBreak: "break-word" }}>{error}</div>
           <button
             type="button"
             onClick={onRetry}
@@ -123,11 +121,12 @@ export function Sidebar({ domains, status, error, onRetry, selected, onSelect }:
             }}
           >
             <span
+              aria-hidden="true"
               style={{
                 fontSize: 18,
                 width: 26,
                 textAlign: "center",
-                color: isActive ? d.color : "#888C8E",
+                color: isActive ? d.color : "#989C9E",
                 transition: "color 0.15s",
               }}
             >
@@ -136,7 +135,7 @@ export function Sidebar({ domains, status, error, onRetry, selected, onSelect }:
             <div>
               <div
                 style={{
-                  color: isActive ? "#E6E4DF" : "#888C8E",
+                  color: isActive ? "#E6E4DF" : "#989C9E",
                   fontSize: 13,
                   fontWeight: isActive ? 600 : 400,
                   transition: "color 0.15s",
@@ -145,7 +144,7 @@ export function Sidebar({ domains, status, error, onRetry, selected, onSelect }:
               >
                 {d.label}
               </div>
-              <div style={{ color: "#888C8E", fontSize: 10, marginTop: 1 }}>
+              <div style={{ color: "#989C9E", fontSize: 10, marginTop: 1 }}>
                 {d.subtitle}
               </div>
             </div>
@@ -160,10 +159,10 @@ export function Sidebar({ domains, status, error, onRetry, selected, onSelect }:
           borderTop: "1px solid #2C3133",
         }}
       >
-        <div style={{ color: "#888C8E", fontSize: 10, lineHeight: 1.6 }}>
+        <div style={{ color: "#989C9E", fontSize: 10, lineHeight: 1.6 }}>
           Paste an edge list, type a formula, or upload a NetworkX JSON file.
         </div>
       </div>
-    </aside>
+    </nav>
   );
 }

@@ -96,7 +96,7 @@ export function ManifoldDropzone({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ color: "#888C8E", fontSize: 11, letterSpacing: "0.04em" }}>
+      <div style={{ color: "#989C9E", fontSize: 11, letterSpacing: "0.04em" }}>
         Select a manifold shape to generate a parametric mesh
       </div>
       <div style={{ display: "flex", gap: 10 }}>
@@ -122,7 +122,7 @@ export function ManifoldDropzone({
                 style={{
                   fontSize: 26,
                   marginBottom: 6,
-                  color: isActive ? domain.color : "#888C8E",
+                  color: isActive ? domain.color : "#989C9E",
                   transition: "color 0.15s",
                 }}
               >
@@ -130,7 +130,7 @@ export function ManifoldDropzone({
               </div>
               <div
                 style={{
-                  color: isActive ? "#E6E4DF" : "#888C8E",
+                  color: isActive ? "#E6E4DF" : "#989C9E",
                   fontWeight: isActive ? 700 : 400,
                   fontSize: 13,
                   marginBottom: 3,
@@ -139,14 +139,14 @@ export function ManifoldDropzone({
               >
                 {s.label}
               </div>
-              <div style={{ color: "#555A5D", fontSize: 9, lineHeight: 1.4 }}>{s.desc}</div>
+              <div style={{ color: "#989C9E", fontSize: 9, lineHeight: 1.4 }}>{s.desc}</div>
               <div
                 style={{
                   marginTop: 6,
                   display: "inline-block",
                   background: isActive ? `${domain.color}20` : "#2C3133",
                   border: `1px solid ${isActive ? domain.color : "#2C3133"}`,
-                  color: isActive ? domain.color : "#888C8E",
+                  color: isActive ? domain.color : "#989C9E",
                   borderRadius: 4,
                   padding: "2px 8px",
                   fontFamily: "'Courier New', monospace",
@@ -167,7 +167,7 @@ export function ManifoldDropzone({
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 10,
               fontWeight: 600,
               letterSpacing: "0.08em",
@@ -223,7 +223,7 @@ export function ManifoldDropzone({
               >
                 <span
                   style={{
-                    color: "#555A5D",
+                    color: "#989C9E",
                     fontSize: 9,
                     letterSpacing: "0.06em",
                     textTransform: "uppercase",
@@ -249,10 +249,10 @@ export function ManifoldDropzone({
               padding: "10px 14px",
               fontSize: 10,
               lineHeight: 1.8,
-              color: "#555A5D",
+              color: "#989C9E",
             }}
           >
-            <span style={{ color: "#888C8E", fontWeight: 600 }}>Examples</span>
+            <span style={{ color: "#989C9E", fontWeight: 600 }}>Examples</span>
             <br />
             <span style={{ color: domain.color }}>Möbius Strip</span>
             {"  "}X: <code style={{ color: "#E6E4DF" }}>(2+v*cos(u/2))*cos(u)</code>
@@ -274,7 +274,7 @@ export function ManifoldDropzone({
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 10,
               fontWeight: 600,
               letterSpacing: "0.08em",
@@ -316,7 +316,7 @@ export function ManifoldDropzone({
                   <span
                     style={{
                       fontSize: 14,
-                      color: isActive ? domain.color : "#555A5D",
+                      color: isActive ? domain.color : "#989C9E",
                       transition: "color 0.15s",
                     }}
                   >
@@ -326,7 +326,7 @@ export function ManifoldDropzone({
                     style={{
                       fontSize: 9,
                       letterSpacing: "0.04em",
-                      color: isActive ? "#E6E4DF" : "#555A5D",
+                      color: isActive ? "#E6E4DF" : "#989C9E",
                       transition: "color 0.15s",
                       whiteSpace: "nowrap",
                     }}
@@ -346,7 +346,7 @@ export function ManifoldDropzone({
           border: "1px solid #2C3133",
           borderRadius: 10,
           padding: "14px 18px",
-          color: "#888C8E",
+          color: "#989C9E",
           fontSize: 11,
           lineHeight: 1.9,
         }}
@@ -358,8 +358,8 @@ export function ManifoldDropzone({
         The mesh Laplacian eigenvector partitions the surface into{" "}
         <span style={{ color: "#E6E4DF" }}>vibration modes</span>.
         <br />
-        <span style={{ color: "#C05640" }}>Terracotta</span> = positive amplitude &nbsp;·&nbsp;
-        <span style={{ color: "#6B8075" }}>Sage</span> = negative amplitude &nbsp;·&nbsp;
+        <span style={{ color: "#E2806A" }}>Terracotta</span> = positive amplitude &nbsp;·&nbsp;
+        <span style={{ color: "#8FA698" }}>Sage</span> = negative amplitude &nbsp;·&nbsp;
         <span style={{ color: "#D19E4A" }}>Ochre</span> = nodal line (≈ 0)
       </div>
     </div>

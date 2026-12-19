@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 
 export interface Scenario {
   id: string;
@@ -116,6 +118,8 @@ const LAB_MODULES: { id: string; title: string; category: string; description: s
 
 export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: CurriculumModalProps) {
   const [activeTab, setActiveTab] = useState<string>("homology-euler");
+  const dialog = useRef<HTMLDivElement>(null);
+  useFocusTrap(dialog, isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -136,6 +140,11 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
       }}
     >
       <div
+        ref={dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="curriculum-title"
+        tabIndex={-1}
         style={{
           width: "100%",
           maxWidth: 960,
@@ -161,10 +170,12 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <span style={{ fontSize: 22 }}>🎓</span>
+            <span aria-hidden="true" style={{ fontSize: 22 }}>🎓</span>
             <div>
-              <div
+              <h2
+                id="curriculum-title"
                 style={{
+                  margin: 0,
                   color: "#D19E4A",
                   fontSize: 13,
                   fontWeight: 700,
@@ -173,14 +184,16 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
                 }}
               >
                 Curriculum Mode · Interactive Guided Laboratories
-              </div>
-              <div style={{ color: "#888C8E", fontSize: 11, marginTop: 2 }}>
+              </h2>
+              <div style={{ color: "#A3A7A9", fontSize: 11, marginTop: 2 }}>
                 Step-by-step mathematical explorations, theoretical predictions & instant verification
               </div>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close guided labs"
             style={{
               background: "#2C313380",
               border: "1px solid #2C3133",
@@ -211,7 +224,7 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
               overflowY: "auto",
             }}
           >
-            <div style={{ color: "#888C8E", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 4 }}>
+            <div style={{ color: "#989C9E", fontSize: 10, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 4 }}>
               Learning Tracks
             </div>
             {LAB_MODULES.map((m) => {
@@ -219,6 +232,8 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
               return (
                 <button
                   key={m.id}
+                  type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setActiveTab(m.id)}
                   style={{
                     background: isSelected ? "#2C3133" : "transparent",
@@ -230,10 +245,10 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
                     transition: "all 0.2s ease",
                   }}
                 >
-                  <div style={{ color: isSelected ? "#E6E4DF" : "#888C8E", fontSize: 12, fontWeight: 700 }}>
+                  <div style={{ color: isSelected ? "#E6E4DF" : "#989C9E", fontSize: 12, fontWeight: 700 }}>
                     {m.title}
                   </div>
-                  <div style={{ color: isSelected ? "#D19E4A" : "#555A5D", fontSize: 10, marginTop: 4 }}>
+                  <div style={{ color: isSelected ? "#D19E4A" : "#989C9E", fontSize: 10, marginTop: 4 }}>
                     {m.category}
                   </div>
                 </button>
@@ -247,7 +262,7 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
               <h3 style={{ color: "#E6E4DF", fontSize: 18, fontFamily: "'Georgia', serif", margin: 0 }}>
                 {currentModule.title}
               </h3>
-              <p style={{ color: "#888C8E", fontSize: 12, marginTop: 6, lineHeight: 1.5 }}>
+              <p style={{ color: "#989C9E", fontSize: 12, marginTop: 6, lineHeight: 1.5 }}>
                 {currentModule.description}
               </p>
             </div>
@@ -273,7 +288,7 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
                     <span
                       style={{
                         background: "#2C3133",
-                        color: "#6B8075",
+                        color: "#8FA698",
                         borderRadius: 4,
                         padding: "2px 8px",
                         fontSize: 9,
@@ -286,21 +301,21 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
                   </div>
 
                   <div style={{ fontSize: 12, color: "#E6E4DF", lineHeight: 1.5 }}>
-                    <strong style={{ color: "#888C8E" }}>Theoretical Principle: </strong>
+                    <strong style={{ color: "#989C9E" }}>Theoretical Principle: </strong>
                     {sc.theory}
                   </div>
 
                   <div
                     style={{
                       background: "#1C1F21",
-                      borderLeft: "3px solid #C05640",
+                      borderLeft: "3px solid #E2806A",
                       padding: "8px 12px",
                       fontSize: 11,
                       color: "#E6E4DF",
                       lineHeight: 1.4,
                     }}
                   >
-                    <strong style={{ color: "#C05640" }}>Socratic Challenge: </strong>
+                    <strong style={{ color: "#E2806A" }}>Socratic Challenge: </strong>
                     {sc.challenge}
                   </div>
 
@@ -312,7 +327,7 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
                         borderRadius: 4,
                         padding: "4px 8px",
                         fontSize: 11,
-                        color: "#888C8E",
+                        color: "#989C9E",
                         fontFamily: "'Courier New', monospace",
                       }}
                     >
@@ -320,6 +335,7 @@ export function CurriculumModal({ isOpen, onClose, onLaunchScenario }: Curriculu
                     </code>
 
                     <button
+                      type="button"
                       onClick={() => {
                         onLaunchScenario(sc.domainId, sc.inputType, sc.rawData);
                         onClose();

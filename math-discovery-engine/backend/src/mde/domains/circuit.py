@@ -26,5 +26,5 @@ PLUGIN = DomainPlugin(
     ),
     examples=({"formula": "(x1 & x2) | (~x3 & x4)"}, {"formula": "a AND b XOR c"}),
     legacy_path="/api/process-circuit",
-    workspace=Workspace(label="Complexity Theory", subtitle="Boolean Circuits", icon="⊕", color="#C05640", order=40),
+    workspace=Workspace(label="Complexity Theory", subtitle="Boolean Circuits", icon="⊕", color="#E2806A", order=40),
 )

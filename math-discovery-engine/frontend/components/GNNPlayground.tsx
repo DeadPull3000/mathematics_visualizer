@@ -57,7 +57,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
         <div>
           <div
             style={{
-              color: "#C05640",
+              color: "#E2806A",
               fontSize: 10,
               fontWeight: 700,
               letterSpacing: "0.1em",
@@ -66,7 +66,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
           >
             Geometric Deep Learning · GNN Architecture Explorer
           </div>
-          <div style={{ color: "#888C8E", fontSize: 11, marginTop: 2 }}>
+          <div style={{ color: "#989C9E", fontSize: 11, marginTop: 2 }}>
             Compare structural gradient saliency & layer representations across canonical message passing schemes
           </div>
         </div>
@@ -88,7 +88,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
               disabled={loading}
               style={{
                 background: isSelected ? "#2C3133" : "#16191B",
-                border: `1px solid ${isSelected ? "#C05640" : "#2C3133"}`,
+                border: `1px solid ${isSelected ? "#E2806A" : "#2C3133"}`,
                 borderRadius: 8,
                 padding: "10px 12px",
                 textAlign: "left",
@@ -97,14 +97,14 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ color: isSelected ? "#E6E4DF" : "#888C8E", fontWeight: 700, fontSize: 12 }}>
+                <span style={{ color: isSelected ? "#E6E4DF" : "#989C9E", fontWeight: 700, fontSize: 12 }}>
                   {m.name}
                 </span>
-                <span style={{ fontSize: 9, color: isSelected ? "#C05640" : "#888C8E", fontFamily: "'Courier New', monospace" }}>
+                <span style={{ fontSize: 9, color: isSelected ? "#E2806A" : "#989C9E", fontFamily: "'Courier New', monospace" }}>
                   {isSelected ? "● ACTIVE" : "SELECT"}
                 </span>
               </div>
-              <div style={{ color: "#888C8E", fontSize: 9, marginTop: 3 }}>{m.subtitle}</div>
+              <div style={{ color: "#989C9E", fontSize: 9, marginTop: 3 }}>{m.subtitle}</div>
             </button>
           );
         })}
@@ -126,7 +126,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
       </div>
 
       {data?.note && (
-        <p role="note" style={{ color: "#888C8E", fontSize: 10, lineHeight: 1.5, margin: 0 }}>
+        <p role="note" style={{ color: "#989C9E", fontSize: 10, lineHeight: 1.5, margin: 0 }}>
           {data.note}
         </p>
       )}
@@ -134,7 +134,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
       {/* If GAT is active, show attention weights */}
       {activeModel === "GAT" && data && data.attention_weights.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
-          <div style={{ fontSize: 10, color: "#888C8E", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+          <div style={{ fontSize: 10, color: "#989C9E", textTransform: "uppercase", letterSpacing: "0.08em" }}>
             Extracted Edge Attention Coefficients (Top α_ij):
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 90, overflowY: "auto" }}>
@@ -152,7 +152,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
                 }}
               >
                 ({aw.source} → {aw.target}):{" "}
-                <span style={{ color: "#C05640", fontWeight: 700 }}>
+                <span style={{ color: "#E2806A", fontWeight: 700 }}>
                   {aw.weight.toFixed(3)}
                 </span>
               </div>
@@ -164,7 +164,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
       {/* Latent 2D Projection */}
       {data && data.embeddings_2d && Object.keys(data.embeddings_2d).length > 0 && (
         <div style={{ marginTop: 4 }}>
-          <div style={{ fontSize: 10, color: "#888C8E", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
+          <div style={{ fontSize: 10, color: "#989C9E", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
             Layer 1 Hidden State PCA Projection (2D Coordinate Space):
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 75, overflowY: "auto" }}>
@@ -178,11 +178,11 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
                   padding: "2px 8px",
                   fontSize: 10,
                   fontFamily: "'Courier New', monospace",
-                  color: "#888C8E",
+                  color: "#989C9E",
                 }}
               >
                 Node {node}:{" "}
-                <span style={{ color: "#6B8075" }}>
+                <span style={{ color: "#8FA698" }}>
                   [{coords[0].toFixed(2)}, {coords[1].toFixed(2)}]
                 </span>
               </div>
