@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { Domain } from "@/types/domain";
+import { BESPOKE_RENDERERS, Domain } from "@/types/domain";
+import { InvariantsTable } from "@/components/generic";
 import { OracleResponse } from "@/lib/api";
 import {
   MathResponse,
@@ -35,6 +36,8 @@ export interface MicroscopeProps {
   batchData: BatchDataPoint[] | null;
   tdaResult: TDAResponse | null;
   wlResult: WLResponse | null;
+  /** Result of a domain without a bespoke view, shown as a table built from its result schema. */
+  genericResult?: Record<string, unknown> | null;
   wlStep: number;
   setWlStep: (s: number) => void;
   conjectures: string[] | null;
@@ -58,6 +61,7 @@ export function Microscope({
   batchData,
   tdaResult,
   wlResult,
+  genericResult = null,
   wlStep,
   setWlStep,
   conjectures,
@@ -71,13 +75,15 @@ export function Microscope({
   perturbationCount,
   deletedEdges,
 }: MicroscopeProps) {
-  const isKnotDomain = domain.id === "knot";
-  const isTopooDomain = domain.id === "topology";
-  const isCircuitDomain = domain.id === "circuit";
-  const isAlgebraicDomain = domain.id === "algebraic-geometry";
-  const isBatchDomain = domain.id === "batch-explorer";
-  const isTDADomain = domain.id === "tda";
-  const isWLDomain = domain.id === "wl_test";
+  // Views are chosen by the manifest's renderer kind, not by domain id.
+  const isKnotDomain = domain.renderer === "knot-3d";
+  const isSurfaceDomain = domain.renderer === "surface-mesh";
+  const isCircuitDomain = domain.renderer === "circuit-dag";
+  const isAlgebraicDomain = domain.renderer === "isosurface";
+  const isBatchDomain = domain.renderer === "dataset";
+  const isTDADomain = domain.renderer === "point-cloud";
+  const isWLDomain = domain.renderer === "graph-pair";
+  const isGenericDomain = !BESPOKE_RENDERERS.has(domain.renderer);
   const hasResult = !!(
     result ||
     knotResult ||
@@ -86,7 +92,8 @@ export function Microscope({
     algebraicResult ||
     batchData ||
     tdaResult ||
-    wlResult
+    wlResult ||
+    genericResult
   );
 
   return (
@@ -130,7 +137,7 @@ export function Microscope({
         </div>
         {result &&
           !isKnotDomain &&
-          !isTopooDomain &&
+          !isSurfaceDomain &&
           !isCircuitDomain &&
           !isAlgebraicDomain &&
           !isBatchDomain &&
@@ -189,7 +196,7 @@ export function Microscope({
             Torus Knot · {knotResult.nodes.length} pts
           </span>
         )}
-        {manifoldResult && isTopooDomain && (
+        {manifoldResult && isSurfaceDomain && (
           <span
             style={{
               background: `${domain.color}20`,
@@ -327,7 +334,7 @@ export function Microscope({
               {error}
             </div>
           </div>
-        ) : isTopooDomain ? (
+        ) : isSurfaceDomain ? (
           manifoldResult ? (
             <ManifoldResultView
               manifoldResult={manifoldResult}
@@ -543,6 +550,12 @@ export function Microscope({
         ) : isWLDomain ? (
           wlResult ? (
             <WLResultView wlResult={wlResult} wlStep={wlStep} setWlStep={setWlStep} />
+          ) : (
+            <EmptyMicroscope domain={domain} />
+          )
+        ) : isGenericDomain ? (
+          genericResult && domain.manifest ? (
+            <InvariantsTable manifest={domain.manifest} result={genericResult} color={domain.color} />
           ) : (
             <EmptyMicroscope domain={domain} />
           )

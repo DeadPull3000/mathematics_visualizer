@@ -29,7 +29,7 @@ const LAB_MODULES: { id: string; title: string; category: string; description: s
       {
         id: "path-vs-cycle",
         title: "Experiment 1.1: Acyclic Tree vs Homological Loop",
-        domainId: "topology",
+        domainId: "graph",
         inputType: "edge_list",
         rawData: "0 1\n1 2\n2 3\n3 4",
         theory: "A tree has β₀=1, β₁=0, and Euler characteristic χ = |V| - |E| = 5 - 4 = 1.",
@@ -39,7 +39,7 @@ const LAB_MODULES: { id: string; title: string; category: string; description: s
       {
         id: "closed-cycle",
         title: "Experiment 1.2: The Cycle Graph C₅",
-        domainId: "topology",
+        domainId: "graph",
         inputType: "edge_list",
         rawData: "0 1\n1 2\n2 3\n3 4\n4 0",
         theory: "Cycle C₅ contains an independent non-bounding 1-cycle generator in H₁(X).",
@@ -57,7 +57,7 @@ const LAB_MODULES: { id: string; title: string; category: string; description: s
       {
         id: "barbell-bottleneck",
         title: "Experiment 2.1: The Barbell Bridge Bottleneck",
-        domainId: "topology",
+        domainId: "graph",
         inputType: "edge_list",
         rawData: "0 1\n0 2\n0 3\n1 2\n1 3\n2 3\n3 4\n4 5\n5 6\n5 7\n5 8\n6 7\n6 8\n7 8",
         theory: "The Cheeger inequality λ₁/2 ≤ h(G) ≤ √(2λ₁) bounds the worst-case conductance across graph cuts.",
@@ -75,7 +75,7 @@ const LAB_MODULES: { id: string; title: string; category: string; description: s
       {
         id: "triangulated-diamond",
         title: "Experiment 3.1: Diamond with 2-Simplices",
-        domainId: "topology",
+        domainId: "graph",
         inputType: "edge_list",
         rawData: "0 1\n1 2\n2 3\n3 0\n0 2",
         theory: "The chord (0,2) splits the 4-cycle into two triangles (0,1,2) and (0,2,3).",
@@ -93,7 +93,7 @@ const LAB_MODULES: { id: string; title: string; category: string; description: s
       {
         id: "smooth-sphere",
         title: "Experiment 4.1: Smooth Unit 2-Sphere",
-        domainId: "algebraic-geometry",
+        domainId: "variety",
         inputType: "formula",
         rawData: "x^2 + y^2 + z^2 - 1",
         theory: "The gradient ∇F = (2x, 2y, 2z) never vanishes on the unit sphere.",
@@ -103,7 +103,7 @@ const LAB_MODULES: { id: string; title: string; category: string; description: s
       {
         id: "singular-cone",
         title: "Experiment 4.2: Nodal Singularity of the Double Cone",
-        domainId: "algebraic-geometry",
+        domainId: "variety",
         inputType: "formula",
         rawData: "x^2 + y^2 - z^2",
         theory: "At the origin (0,0,0), both F and ∇F = (2x, 2y, -2z) vanish simultaneously.",

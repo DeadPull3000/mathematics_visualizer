@@ -1,14 +1,19 @@
 "use client";
 
 import React from "react";
-import { Domain, DOMAINS } from "@/types/domain";
+import type { Domain } from "@/types/domain";
+import type { DomainsState } from "@/hooks/useDomains";
 
 export interface SidebarProps {
+  domains: Domain[];
+  status: DomainsState["status"];
+  error: string | null;
+  onRetry: () => void;
   selected: Domain;
   onSelect: (d: Domain) => void;
 }
 
-export function Sidebar({ selected, onSelect }: SidebarProps) {
+export function Sidebar({ domains, status, error, onRetry, selected, onSelect }: SidebarProps) {
   return (
     <aside
       style={{
@@ -56,37 +61,58 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
         Mathematical Domain
       </div>
 
-      {DOMAINS.map((d) => {
+      {status === "loading" && (
+        <div role="status" style={{ padding: "12px 20px", color: "#888C8E", fontSize: 12 }}>
+          Loading domains…
+        </div>
+      )}
+
+      {status === "error" && (
+        <div role="alert" style={{ padding: "12px 20px", color: "#C05640", fontSize: 12, lineHeight: 1.5 }}>
+          Could not load the domains from the backend.
+          <div style={{ color: "#888C8E", fontSize: 10, marginTop: 4, wordBreak: "break-word" }}>{error}</div>
+          <button
+            type="button"
+            onClick={onRetry}
+            style={{
+              marginTop: 8,
+              background: "transparent",
+              border: "1px solid #2C3133",
+              borderRadius: 4,
+              color: "#E6E4DF",
+              cursor: "pointer",
+              fontSize: 11,
+              padding: "4px 10px",
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {domains.map((d) => {
         const isActive = d.id === selected.id;
-        const isLive =
-          d.id === "combinatorics" ||
-          d.id === "knot" ||
-          d.id === "topology" ||
-          d.id === "circuit" ||
-          d.id === "algebraic-geometry" ||
-          d.id === "batch-explorer" ||
-          d.id === "tda" ||
-          d.id === "wl_test";
         return (
           <button
             key={d.id}
             id={`domain-btn-${d.id}`}
-            onClick={() => isLive && onSelect(d)}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onSelect(d)}
             style={{
               background: isActive ? "#222628" : "transparent",
               border: "none",
               borderLeft: isActive ? `2px solid ${d.color}` : "2px solid transparent",
-              cursor: isLive ? "pointer" : "default",
+              cursor: "pointer",
               padding: "12px 20px",
               textAlign: "left",
               transition: "all 0.15s ease",
               display: "flex",
               alignItems: "center",
               gap: 12,
-              opacity: isLive ? 1 : 0.4,
             }}
             onMouseEnter={(e) => {
-              if (!isActive && isLive)
+              if (!isActive)
                 (e.currentTarget as HTMLButtonElement).style.background = "#1e2124";
             }}
             onMouseLeave={(e) => {
@@ -120,7 +146,7 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
                 {d.label}
               </div>
               <div style={{ color: "#888C8E", fontSize: 10, marginTop: 1 }}>
-                {isLive ? d.subtitle : "Coming soon"}
+                {d.subtitle}
               </div>
             </div>
           </button>

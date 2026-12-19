@@ -595,11 +595,9 @@ export function AlgebraicResultView({
       )}
 
       {/* Tropical Geometry & Newton Polygons */}
-      {/* keyed by formula: a new variety starts a fresh inspector instead of syncing state in an effect */}
-      <TropicalInspector
-        key={algebraicResult.formula ?? ""}
-        initialFormula={algebraicResult.formula ?? "y**2 - x**3 - x - 1"}
-      />
+      {/* The inspector studies plane curves f(x, y), so it starts from an elliptic curve rather than the
+          surface F(x, y, z) above. */}
+      <TropicalInspector initialFormula="y**2 - x**3 - x - 1" />
 
       {/* Professor's Notes */}
       <ProfessorNotes domain="algebraic" invariants={algebraicResult as unknown as Record<string, unknown>} />

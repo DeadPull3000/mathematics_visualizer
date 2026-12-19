@@ -12,6 +12,7 @@ import {
   processTDA,
   processWL,
   processOracle,
+  computeDomain,
   OracleResponse,
   ApiError,
   type InputType,
@@ -25,7 +26,10 @@ import {
   type WLResponse,
   type ManifoldRequest,
 } from "@/lib/api";
-import { Domain, DOMAINS, InputMode } from "@/types/domain";
+import { BESPOKE_RENDERERS, canonicalDomainId, Domain, InputMode, PLACEHOLDER_DOMAIN } from "@/types/domain";
+import { useDomains } from "@/hooks/useDomains";
+import { initialValues, type JsonSchema } from "@/components/generic/schema";
+import { GenericDomainForm } from "@/components/generic";
 import { Sidebar } from "@/components/Sidebar";
 import { Microscope } from "@/components/Microscope";
 import { RightPanel } from "@/components/RightPanel";
@@ -42,7 +46,15 @@ import {
 import { ViewMode } from "@/components/GraphVisualizer";
 
 export default function HomePage() {
-  const [selectedDomain, setSelectedDomain] = useState<Domain>(DOMAINS[1]);
+  const domainList = useDomains();
+  // The selection is an id; the domain itself comes from the manifests once they arrive.
+  const [selectedDomainId, setSelectedDomainId] = useState<string>(PLACEHOLDER_DOMAIN.id);
+  const selectedDomain: Domain =
+    domainList.domains.find((d) => d.id === selectedDomainId) ??
+    (selectedDomainId === PLACEHOLDER_DOMAIN.id ? PLACEHOLDER_DOMAIN : domainList.domains[0] ?? PLACEHOLDER_DOMAIN);
+  // Domains without a bespoke view: the input built from the manifest's schema, and the raw result.
+  const [genericInput, setGenericInput] = useState<Record<string, unknown>>({});
+  const [genericResult, setGenericResult] = useState<Record<string, unknown> | null>(null);
   const [inputMode, setInputMode] = useState<InputMode>("paste");
   const [pastedText, setPastedText] = useState("");
   const [formulaText, setFormulaText] = useState("K_5");
@@ -106,14 +118,16 @@ export default function HomePage() {
   const [wlFormula2, setWLFormula2] = useState("0 1\n1 2\n2 3\n3 4\n4 5\n5 0");
   const [wlStep, setWlStep] = useState(0);
 
-  const activeDomain = selectedDomain.id;
-  const isKnotDomain = activeDomain === "knot";
-  const isTopologyDomain = activeDomain === "topology";
-  const isCircuitDomain = activeDomain === "circuit";
-  const isAlgebraicDomain = activeDomain === "algebraic-geometry";
-  const isBatchDomain = activeDomain === "batch-explorer";
-  const isTDADomain = activeDomain === "tda";
-  const isWLDomain = activeDomain === "wl_test";
+  // Views are chosen by the manifest's renderer kind, not by domain id.
+  const renderer = selectedDomain.renderer;
+  const isKnotDomain = renderer === "knot-3d";
+  const isSurfaceDomain = renderer === "surface-mesh";
+  const isCircuitDomain = renderer === "circuit-dag";
+  const isAlgebraicDomain = renderer === "isosurface";
+  const isBatchDomain = renderer === "dataset";
+  const isTDADomain = renderer === "point-cloud";
+  const isWLDomain = renderer === "graph-pair";
+  const isGenericDomain = !BESPOKE_RENDERERS.has(renderer);
 
   /** Clears every domain's result. Called by the handlers that change the active domain. */
   const clearResults = useCallback(() => {
@@ -125,12 +139,16 @@ export default function HomePage() {
     setBatchData(null);
     setTDAResult(null);
     setWLResult(null);
+    setGenericResult(null);
     setError(null);
   }, []);
 
   // Clear results when switching domain
   const handleDomainSelect = useCallback((d: Domain) => {
-    setSelectedDomain(d);
+    setSelectedDomainId(d.id);
+    if (d.manifest) {
+      setGenericInput(initialValues(d.manifest.input_schema as JsonSchema, d.manifest.examples?.[0] as Record<string, unknown>));
+    }
     clearResults();
     setHistory([]);
     setDeletedEdges([]);
@@ -153,9 +171,33 @@ export default function HomePage() {
     setAlgebraicResult(null);
     setTDAResult(null);
     setWLResult(null);
+    setGenericResult(null);
 
-    // ── Topology domain (Surfaces & Manifolds) ────────────────────────────────
-    if (isTopologyDomain) {
+    // ── Domains without a bespoke view: POST the schema-built input to the manifest's endpoint ──
+    if (isGenericDomain) {
+      if (!selectedDomain.manifest) {
+        setError("This domain's manifest has not loaded yet.");
+        setIsLoading(false);
+        return;
+      }
+      try {
+        const response = await computeDomain(selectedDomain.manifest.endpoint, genericInput);
+        setGenericResult(response);
+        setHistory([{ id: Date.now().toString(), type: "genesis", detail: `${selectedDomain.label}` }]);
+      } catch (err) {
+        let msg: string;
+        if (err instanceof ApiError) msg = err.detail;
+        else if (err instanceof Error) msg = err.message;
+        else msg = String(err);
+        setError(msg);
+      } finally {
+        setIsLoading(false);
+      }
+      return;
+    }
+
+    // ── Surfaces & Manifolds ──────────────────────────────────────────────────
+    if (isSurfaceDomain) {
       setDeletedManifoldNodes([]);
       try {
         const req: ManifoldRequest = {
@@ -352,7 +394,9 @@ export default function HomePage() {
       setIsLoading(false);
     }
   }, [
-    isTopologyDomain,
+    isGenericDomain,
+    genericInput,
+    isSurfaceDomain,
     manifoldShape,
     deformation,
     exprX,
@@ -432,8 +476,9 @@ export default function HomePage() {
   /** handleLaunchScenario — launches guided curriculum scenario into active workspace. */
   const handleLaunchScenario = useCallback(
     (domainId: string, inputType: "edge_list" | "formula" | "json", rawData: string) => {
-      const dom = DOMAINS.find((d) => d.id === domainId) ?? DOMAINS[0];
-      setSelectedDomain(dom);
+      // Scenarios name domains by id; older ones use the pre-v1 ids.
+      const id = canonicalDomainId(domainId);
+      setSelectedDomainId(id);
       clearResults();
       setInputMode(inputType === "formula" ? "formula" : "paste");
       if (inputType === "formula") {
@@ -444,7 +489,7 @@ export default function HomePage() {
       }
       setIsLoading(true);
       setError(null);
-      if (dom.id === "topology") {
+      if (id === "graph") {
         processObject(inputType, rawData)
           .then((res) => {
             setResult(res);
@@ -453,7 +498,7 @@ export default function HomePage() {
           })
           .catch((err) => setError(String(err)))
           .finally(() => setIsLoading(false));
-      } else if (dom.id === "algebraic-geometry") {
+      } else if (id === "variety") {
         processAlgebraic({ formula: rawData })
           .then((res) => {
             setAlgebraicResult(res);
@@ -685,7 +730,16 @@ export default function HomePage() {
 
         {/* Body */}
         <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-          {!isPresentationMode && <Sidebar selected={selectedDomain} onSelect={handleDomainSelect} />}
+          {!isPresentationMode && (
+            <Sidebar
+              domains={domainList.domains}
+              status={domainList.status}
+              error={domainList.error}
+              onRetry={domainList.retry}
+              selected={selectedDomain}
+              onSelect={handleDomainSelect}
+            />
+          )}
 
           {/* Central scrollable column */}
           <main style={{ flex: 1, minWidth: 0, overflowY: "auto", padding: isPresentationMode ? 20 : 32, display: "flex", flexDirection: "column", gap: isPresentationMode ? 20 : 32 }}>
@@ -714,7 +768,7 @@ export default function HomePage() {
                 </div>
                 {/* Domain Quick Switchers */}
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {DOMAINS.map((d) => (
+                  {domainList.domains.map((d) => (
                     <button
                       key={d.id}
                       onClick={() => handleDomainSelect(d)}
@@ -765,7 +819,7 @@ export default function HomePage() {
             <section style={{ flexShrink: 0, background: "#1C1F21", border: "1px solid #2C3133", borderRadius: 12, padding: 24, display: "flex", flexDirection: "column", gap: 16, minHeight: 280 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <span style={{ color: "#888C8E", fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-                  {isTopologyDomain
+                  {isSurfaceDomain
                     ? "◎ Manifold Shape"
                     : isKnotDomain
                     ? "∞ Knot Formula"
@@ -782,7 +836,7 @@ export default function HomePage() {
                     : "⬆ Input / Data Source"}
                 </span>
                 <span style={{ color: "#888C8E", fontSize: 10 }}>
-                  {isTopologyDomain
+                  {isSurfaceDomain
                     ? "Parametric mesh · Laplacian harmonics"
                     : isKnotDomain
                     ? "Torus knot parametric engine"
@@ -799,7 +853,7 @@ export default function HomePage() {
                     : "All parsing is performed server-side"}
                 </span>
               </div>
-              {isTopologyDomain ? (
+              {isSurfaceDomain ? (
                 <ManifoldDropzone
                   domain={selectedDomain}
                   manifoldShape={manifoldShape}
@@ -901,6 +955,14 @@ export default function HomePage() {
                   onCompute={handleDiscover}
                   isLoading={isLoading}
                 />
+              ) : isGenericDomain && selectedDomain.manifest ? (
+                <GenericDomainForm
+                  key={selectedDomain.id}
+                  manifest={selectedDomain.manifest}
+                  color={selectedDomain.color}
+                  value={genericInput}
+                  onChange={setGenericInput}
+                />
               ) : isWLDomain ? (
                 <WLDropzone
                   domain={selectedDomain}
@@ -964,7 +1026,7 @@ export default function HomePage() {
                 {isLoading ? (
                   <>
                     <span style={{ animation: "spin 1s linear infinite", display: "inline-block" }}>⟳</span>{" "}
-                    {isTopologyDomain
+                    {isSurfaceDomain
                       ? "Generating Mesh…"
                       : isKnotDomain
                       ? "Generating Knot…"
@@ -983,7 +1045,7 @@ export default function HomePage() {
                 ) : (
                   <>
                     <span>
-                      {isTopologyDomain
+                      {isSurfaceDomain
                         ? "◎"
                         : isKnotDomain
                         ? "∞"
@@ -999,7 +1061,7 @@ export default function HomePage() {
                         ? "⋍"
                         : "⚗"}
                     </span>{" "}
-                    {isTopologyDomain
+                    {isSurfaceDomain
                       ? "Generate Manifold"
                       : isKnotDomain
                       ? "Generate Knot"
@@ -1111,6 +1173,7 @@ export default function HomePage() {
                 batchData={batchData}
                 tdaResult={tdaResult}
                 wlResult={wlResult}
+                genericResult={genericResult}
                 wlStep={wlStep}
                 setWlStep={setWlStep}
                 conjectures={conjectures}
@@ -1121,16 +1184,17 @@ export default function HomePage() {
                 setViewMode={setViewMode}
                 onEdgeRemove={
                   isKnotDomain ||
-                  isTopologyDomain ||
+                  isSurfaceDomain ||
                   isCircuitDomain ||
                   isAlgebraicDomain ||
                   isBatchDomain ||
                   isTDADomain ||
-                  isWLDomain
+                  isWLDomain ||
+                  isGenericDomain
                     ? undefined
                     : handleEdgeRemove
                 }
-                onNodeRemove={isTopologyDomain ? handleManifoldNodeRemove : undefined}
+                onNodeRemove={isSurfaceDomain ? handleManifoldNodeRemove : undefined}
                 perturbationCount={perturbationCount}
                 deletedEdges={deletedEdges}
               />

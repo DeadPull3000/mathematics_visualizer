@@ -3,7 +3,10 @@
  * -------------------------------------------------------------------------
  * Typed API client for the Visual Mathematical Discovery Engine.
  *
- * Step 3 update:
+ * Request types are generated from the backend's OpenAPI schema
+ * (lib/generated/api.ts); response types are written by hand and checked
+ * against the generated ones in lib/api-drift.ts.
+ *
  *   - All responses are read as raw text FIRST (never blindly .json()).
  *   - Empty bodies and non-JSON payloads are caught and reported cleanly.
  *   - TopologyMetadata / updated MathResponse schemas added.
@@ -12,6 +15,11 @@
 
 // --- Configuration -----------------------------------------------------------
 
+import type { components } from "@/lib/generated/api";
+
+/** Schemas generated from the backend's OpenAPI document (npm run generate:api). */
+export type Schemas = components["schemas"];
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 // --- Shared types (mirrors backend models.py) --------------------------------
@@ -19,13 +27,8 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 /** The three parsing strategies accepted by the backend. */
 export type InputType = "edge_list" | "formula" | "json";
 
-/** Request body for POST /api/process-object */
-export interface MathRequest {
-  /** How raw_data should be parsed. */
-  input_type: InputType;
-  /** The raw user text — completely unprocessed. */
-  raw_data: string;
-}
+/** Request body for POST /api/v1/domains/graph */
+export type MathRequest = Schemas["MathRequest"];
 
 /** Topological invariants of the parsed graph (mirrors GraphMetadata). */
 export interface GraphMetadata {
@@ -108,7 +111,7 @@ export interface TopologyMetadata {
   ricci_curvature?: RicciResponse;
 }
 
-/** Response from POST /api/process-object */
+/** Response from POST /api/v1/domains/graph */
 export interface MathResponse {
   /** Sorted list of node identifiers (number | string). */
   nodes: (number | string)[];
@@ -134,11 +137,8 @@ export interface HealthResponse {
 
 // --- Knot Theory types -------------------------------------------------------
 
-/** Request body for POST /api/process-knot */
-export interface KnotRequest {
-  /** Torus knot formula, e.g. T_3_2 (Trefoil) or T_5_3. */
-  formula: string;
-}
+/** Request body for POST /api/v1/domains/knot */
+export type KnotRequest = Schemas["KnotRequest"];
 
 /** A single node with fixed 3D world-space coordinates. */
 export interface KnotNode {
@@ -161,7 +161,7 @@ export interface KnotInvariants {
   writhe?: number;
 }
 
-/** Response from POST /api/process-knot */
+/** Response from POST /api/v1/domains/knot */
 export interface KnotResponse {
   nodes: KnotNode[];
   edges: [number, number][];
@@ -175,37 +175,8 @@ export interface KnotResponse {
 
 // --- Topology (Surfaces & Manifolds) types -----------------------------------
 
-/** Request body for POST /api/process-manifold */
-export interface ManifoldRequest {
-  /** Manifold shape identifier: "Sphere", "Torus", or "Custom". */
-  shape: "Sphere" | "Torus" | "Custom";
-  /** Resolution of the parametric grid (number of divisions per axis). */
-  resolution?: number;
-  /**
-   * Geometric deformation applied before computing the Cotangent Laplacian.
-   * "none"    — standard parametric surface
-   * "stretch" — prolate ellipsoid (z × 2)
-   * "ripple"  — high-frequency sine interference pattern
-   */
-  deformation?: "none" | "stretch" | "ripple";
-  /** Custom parametric equation for X(u, v). Required when shape is "Custom". */
-  expr_x?: string;
-  /** Custom parametric equation for Y(u, v). Required when shape is "Custom". */
-  expr_y?: string;
-  /** Custom parametric equation for Z(u, v). Required when shape is "Custom". */
-  expr_z?: string;
-  /** Minimum value of the u parameter. Default: 0. */
-  u_min?: number;
-  /** Maximum value of the u parameter. Default: 2π. */
-  u_max?: number;
-  /** Minimum value of the v parameter. Default: 0. */
-  v_min?: number;
-  /** Maximum value of the v parameter. Default: 2π. */
-  v_max?: number;
-  /** Node IDs to excise from the manifold mesh (Manifold Surgery). */
-  deleted_nodes?: number[];
-  parameter_t?: number;
-}
+/** Request body for POST /api/v1/domains/surface */
+export type ManifoldRequest = Schemas["ManifoldRequest"];
 
 /** Topological invariants of the discretised manifold mesh. */
 export interface ManifoldInvariants {
@@ -215,7 +186,7 @@ export interface ManifoldInvariants {
   euler_characteristic: number;
 }
 
-/** Response from POST /api/process-manifold */
+/** Response from POST /api/v1/domains/surface */
 export interface ManifoldResponse {
   /** Fixed-position nodes: id + fx/fy/fz world-space coordinates (scaled × 50). */
   nodes: KnotNode[];
@@ -380,7 +351,7 @@ export async function processObject(
     input_type: inputType,
     raw_data: rawData,
   };
-  return apiFetch<MathResponse>("/api/process-object", {
+  return apiFetch<MathResponse>("/api/v1/domains/graph", {
     method: "POST",
     body: JSON.stringify(body),
   });
@@ -399,7 +370,7 @@ export async function processObject(
  * @throws {ApiError}  On network failure or a non-2xx HTTP status.
  */
 export async function exportToPython(request: MathRequest): Promise<void> {
-  const url = `${API_BASE_URL}/api/export-python`;
+  const url = `${API_BASE_URL}/api/v1/export-python`;
 
   let response: Response;
   try {
@@ -469,7 +440,7 @@ export async function exportToPython(request: MathRequest): Promise<void> {
  * const knot = await processKnot({ formula: "T_3_2" });
  */
 export async function processKnot(request: KnotRequest): Promise<KnotResponse> {
-  return apiFetch<KnotResponse>("/api/process-knot", {
+  return apiFetch<KnotResponse>("/api/v1/domains/knot", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -485,7 +456,7 @@ export async function processKnot(request: KnotRequest): Promise<KnotResponse> {
  * const mesh = await processManifold({ shape: "Torus", resolution: 15 });
  */
 export async function processManifold(request: ManifoldRequest): Promise<ManifoldResponse> {
-  return apiFetch<ManifoldResponse>("/api/process-manifold", {
+  return apiFetch<ManifoldResponse>("/api/v1/domains/surface", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -495,11 +466,8 @@ export async function processManifold(request: ManifoldRequest): Promise<Manifol
 // Complexity Theory — Boolean Circuit
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-circuit */
-export interface CircuitRequest {
-  /** Boolean logic formula, e.g. "(x1 & x2) | (~x3 & x4)". */
-  formula: string;
-}
+/** Request body for POST /api/v1/domains/circuit */
+export type CircuitRequest = Schemas["CircuitRequest"];
 
 /** Single gate/variable node in the circuit DAG. */
 export interface CircuitNode {
@@ -509,7 +477,7 @@ export interface CircuitNode {
   gate_type: "VAR" | "AND" | "OR" | "NOT" | "XOR";
 }
 
-/** Response from POST /api/process-circuit */
+/** Response from POST /api/v1/domains/circuit */
 export interface CircuitResponse {
   /** All gate and variable nodes in the DAG. */
   nodes: CircuitNode[];
@@ -544,7 +512,7 @@ export interface CircuitResponse {
  * const circuit = await processCircuit({ formula: "(x1 & x2) | (~x3 & x4)" });
  */
 export async function processCircuit(request: CircuitRequest): Promise<CircuitResponse> {
-  return apiFetch<CircuitResponse>("/api/process-circuit", {
+  return apiFetch<CircuitResponse>("/api/v1/domains/circuit", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -554,31 +522,11 @@ export async function processCircuit(request: CircuitRequest): Promise<CircuitRe
 // Algebraic Geometry — Implicit Varieties
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-algebraic */
-export interface AlgebraicRequest {
-  /**
-   * Implicit polynomial equation F(x, y, z) = 0.
-   * Uses Python / numexpr syntax — `**` for powers.
-   * Example: "x**2 + y**2 - z**2" (cone)
-   */
-  formula: string;
-  /**
-   * Grid resolution for the Marching Cubes voxel lattice.
-   * Higher values produce finer meshes but are slower.
-   * @default 30
-   */
-  resolution?: number;
-  /**
-   * Spatial extent: the grid spans [-bounds, bounds] on each axis.
-   * @default 3.0
-   */
-  bounds?: number;
-  parameter_t?: number;
-}
+/** Request body for POST /api/v1/domains/variety */
+export type AlgebraicRequest = Schemas["AlgebraicRequest"];
 
-/** Response from POST /api/process-algebraic */
+/** Response from POST /api/v1/domains/variety */
 export interface AlgebraicResponse {
-  formula?: string;
   /** Isosurface vertices with 3D display coordinates. */
   nodes: { id: number; fx: number; fy: number; fz: number }[];
   /** Triangular faces as [v0, v1, v2] index triples. */
@@ -626,7 +574,7 @@ export interface AlgebraicResponse {
  * const variety = await processAlgebraic({ formula: "x**2 + y**2 - z**3" });
  */
 export async function processAlgebraic(request: AlgebraicRequest): Promise<AlgebraicResponse> {
-  return apiFetch<AlgebraicResponse>("/api/process-algebraic", {
+  return apiFetch<AlgebraicResponse>("/api/v1/domains/variety", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -636,14 +584,8 @@ export async function processAlgebraic(request: AlgebraicRequest): Promise<Algeb
 // Batch Dataset Explorer
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-batch */
-export interface BatchRequest {
-  /**
-   * Number of random Erdős-Rényi graphs to generate.
-   * @default 100
-   */
-  num_samples?: number;
-}
+/** Request body for POST /api/v1/domains/batch */
+export type BatchRequest = Schemas["BatchRequest"];
 
 /** Single data point returned by the batch generator. */
 export interface BatchDataPoint {
@@ -661,7 +603,7 @@ export interface BatchDataPoint {
   betti_0: number;
 }
 
-/** Response from POST /api/process-batch */
+/** Response from POST /api/v1/domains/batch */
 export interface BatchResponse {
   /** Array of graph invariant records. */
   data: BatchDataPoint[];
@@ -676,7 +618,7 @@ export interface BatchResponse {
  * const batch = await processBatch({ num_samples: 200 });
  */
 export async function processBatch(request: BatchRequest): Promise<BatchResponse> {
-  return apiFetch<BatchResponse>("/api/process-batch", {
+  return apiFetch<BatchResponse>("/api/v1/domains/batch", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -686,17 +628,10 @@ export async function processBatch(request: BatchRequest): Promise<BatchResponse
 // Topological Data Analysis (Persistent Homology)
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-tda */
-export interface TDARequest {
-  /** Point cloud shape: "noisy_circle" | "noisy_sphere" | "random_noise". */
-  shape: "noisy_circle" | "noisy_sphere" | "random_noise" | string;
-  /** Number of sample points in the cloud. Default: 150. */
-  num_points?: number;
-  /** Standard deviation of Gaussian noise. Default: 0.15. */
-  noise_level?: number;
-}
+/** Request body for POST /api/v1/domains/tda */
+export type TDARequest = Schemas["TDARequest"];
 
-/** Response from POST /api/process-tda */
+/** Response from POST /api/v1/domains/tda */
 export interface TDAResponse {
   /** 3D coordinates for each sample point in the point cloud. */
   nodes: { id: number; fx: number; fy: number; fz: number }[];
@@ -721,7 +656,7 @@ export interface TDAResponse {
  * const tda = await processTDA({ shape: "noisy_circle", num_points: 150, noise_level: 0.15 });
  */
 export async function processTDA(request: TDARequest): Promise<TDAResponse> {
-  return apiFetch<TDAResponse>("/api/process-tda", {
+  return apiFetch<TDAResponse>("/api/v1/domains/tda", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -731,15 +666,10 @@ export async function processTDA(request: TDARequest): Promise<TDAResponse> {
 // Graph Theory — Weisfeiler-Lehman Isomorphism Test
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-wl */
-export interface WLRequest {
-  /** First graph formula or edge list. */
-  formula1: string;
-  /** Second graph formula or edge list. */
-  formula2: string;
-}
+/** Request body for POST /api/v1/domains/isomorphism */
+export type WLRequest = Schemas["WLRequest"];
 
-/** Response from POST /api/process-wl */
+/** Response from POST /api/v1/domains/isomorphism */
 export interface WLResponse {
   /** Nodes for the first graph. */
   graph1_nodes: { id: string | number; fx?: number; fy?: number; fz?: number }[];
@@ -774,7 +704,7 @@ export interface WLResponse {
  * const result = await processWL({ formula1: "C_6", formula2: "P_6" });
  */
 export async function processWL(request: WLRequest): Promise<WLResponse> {
-  return apiFetch<WLResponse>("/api/process-wl", {
+  return apiFetch<WLResponse>("/api/v1/domains/isomorphism", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -784,13 +714,10 @@ export async function processWL(request: WLRequest): Promise<WLResponse> {
 // Conjecture Oracle — SVD-based linear law discovery
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-oracle */
-export interface OracleRequest {
-  /** The batch dataset of graph invariant dictionaries to analyse. */
-  batch_data: Record<string, number>[];
-}
+/** Request body for POST /api/v1/domains/oracle */
+export type OracleRequest = Schemas["OracleRequest"];
 
-/** Response from POST /api/process-oracle */
+/** Response from POST /api/v1/domains/oracle */
 export interface BatchAnomaly {
   id: number;
   vertices: number;
@@ -814,11 +741,7 @@ export interface OracleResponse {
 // Mathematical Narrator ("Professor's Notes")
 // ---------------------------------------------------------------------------
 
-export interface NarratorRequest {
-  domain: string;
-  invariants: Record<string, unknown>;
-  formula?: string;
-}
+export type NarratorRequest = Schemas["NarratorRequest"];
 
 export interface NarratorResponse {
   summary: string;
@@ -828,7 +751,7 @@ export interface NarratorResponse {
 }
 
 export async function processNarrator(request: NarratorRequest): Promise<NarratorResponse> {
-  return apiFetch<NarratorResponse>("/api/narrate", {
+  return apiFetch<NarratorResponse>("/api/v1/narrate", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -838,11 +761,7 @@ export async function processNarrator(request: NarratorRequest): Promise<Narrato
 // GNN Playground (GCN, GAT, GraphSAGE)
 // ---------------------------------------------------------------------------
 
-export interface GNNInspectRequest {
-  nodes: (number | string)[];
-  edges: (number | string)[][];
-  model_type: "GCN" | "GAT" | "GraphSAGE";
-}
+export type GNNInspectRequest = Schemas["GNNInspectRequest"];
 
 export interface GNNInspectResponse {
   model_type: string;
@@ -856,7 +775,7 @@ export interface GNNInspectResponse {
 }
 
 export async function processGNNInspect(request: GNNInspectRequest): Promise<GNNInspectResponse> {
-  return apiFetch<GNNInspectResponse>("/api/gnn-inspect", {
+  return apiFetch<GNNInspectResponse>("/api/v1/domains/gnn", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -872,7 +791,7 @@ export async function processGNNInspect(request: GNNInspectRequest): Promise<GNN
  * const result = await processOracle({ batch_data: batchData });
  */
 export async function processOracle(request: OracleRequest): Promise<OracleResponse> {
-  return apiFetch<OracleResponse>("/api/process-oracle", {
+  return apiFetch<OracleResponse>("/api/v1/domains/oracle", {
     method: "POST",
     body: JSON.stringify(request),
   });
@@ -894,7 +813,7 @@ export async function streamBatch(
   numSamples: number,
   onProgress: (event: BatchStreamEvent) => void
 ): Promise<BatchDataPoint[]> {
-  const url = `${API_BASE_URL}/api/stream-batch?num_samples=${numSamples}`;
+  const url = `${API_BASE_URL}/api/v1/stream-batch?num_samples=${numSamples}`;
   const response = await fetch(url);
   if (!response.ok || !response.body) {
     throw new ApiError(response.status, "Failed to initiate Server-Sent Events stream");
@@ -942,11 +861,11 @@ export interface CacheStats {
 }
 
 export async function getCacheStats(): Promise<CacheStats> {
-  return apiFetch<CacheStats>("/api/cache/stats");
+  return apiFetch<CacheStats>("/api/v1/cache/stats");
 }
 
 export async function clearCache(): Promise<{ status: string }> {
-  return apiFetch<{ status: string }>("/api/cache/clear", { method: "POST" });
+  return apiFetch<{ status: string }>("/api/v1/cache/clear", { method: "POST" });
 }
 
 
@@ -954,19 +873,22 @@ export async function clearCache(): Promise<{ status: string }> {
 // Session Persistence & Domain Registry (Phase 5)
 // ---------------------------------------------------------------------------
 
-export interface DomainManifest {
-  id: string;
-  name: string;
-  description: string;
-  category: string;
-  color: string;
-  icon: string;
-  endpoint: string;
-  is_active: boolean;
+export type DomainManifest = Schemas["DomainManifest"];
+
+/** Every registered domain: its input and result schemas, renderer kind, cost model and sidebar entry. */
+export async function listDomainManifests(): Promise<DomainManifest[]> {
+  return apiFetch<DomainManifest[]>("/api/v1/domains");
 }
 
-export async function listDomainManifests(): Promise<DomainManifest[]> {
-  return apiFetch<DomainManifest[]>("/api/domains");
+/**
+ * Run any domain's computation: POST its manifest's endpoint with a body that
+ * satisfies its input schema. Used for domains the web app has no bespoke view for.
+ */
+export async function computeDomain(endpoint: string, body: unknown): Promise<Record<string, unknown>> {
+  return apiFetch<Record<string, unknown>>(endpoint, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }
 
 export interface SessionItem {
@@ -992,18 +914,18 @@ export interface SessionDetail extends SessionItem {
 }
 
 export async function listSessions(): Promise<SessionItem[]> {
-  return apiFetch<SessionItem[]>("/api/sessions");
+  return apiFetch<SessionItem[]>("/api/v1/sessions");
 }
 
 export async function createSession(title: string = "Untitled Session"): Promise<SessionItem> {
-  return apiFetch<SessionItem>("/api/sessions", {
+  return apiFetch<SessionItem>("/api/v1/sessions", {
     method: "POST",
     body: JSON.stringify({ title }),
   });
 }
 
 export async function getSession(sessionId: string): Promise<SessionDetail> {
-  return apiFetch<SessionDetail>(`/api/sessions/${sessionId}`);
+  return apiFetch<SessionDetail>(`/api/v1/sessions/${sessionId}`);
 }
 
 export async function saveExploration(
@@ -1013,7 +935,7 @@ export async function saveExploration(
   rawData: string,
   resultData: unknown
 ): Promise<ExplorationItem> {
-  return apiFetch<ExplorationItem>(`/api/sessions/${sessionId}/explorations`, {
+  return apiFetch<ExplorationItem>(`/api/v1/sessions/${sessionId}/explorations`, {
     method: "POST",
     body: JSON.stringify({
       domain,
@@ -1025,7 +947,7 @@ export async function saveExploration(
 }
 
 export async function deleteSession(sessionId: string): Promise<{ status: string; session_id: string }> {
-  return apiFetch<{ status: string; session_id: string }>(`/api/sessions/${sessionId}`, {
+  return apiFetch<{ status: string; session_id: string }>(`/api/v1/sessions/${sessionId}`, {
     method: "DELETE",
   });
 }
@@ -1089,21 +1011,21 @@ export interface TropicalResponse {
 }
 
 export async function computeIharaZeta(rawData: string, inputType: string = "edge_list"): Promise<IharaResponse> {
-  return apiFetch<IharaResponse>("/api/frontiers/ihara", {
+  return apiFetch<IharaResponse>("/api/v1/domains/ihara", {
     method: "POST",
     body: JSON.stringify({ raw_data: rawData, input_type: inputType }),
   });
 }
 
 export async function computeOllivierRicci(rawData: string, inputType: string = "edge_list", alpha: number = 0.0): Promise<RicciResponse> {
-  return apiFetch<RicciResponse>("/api/frontiers/ricci", {
+  return apiFetch<RicciResponse>("/api/v1/domains/ricci", {
     method: "POST",
     body: JSON.stringify({ raw_data: rawData, input_type: inputType, alpha }),
   });
 }
 
 export async function analyzeTropicalCurve(formula: string): Promise<TropicalResponse> {
-  return apiFetch<TropicalResponse>("/api/frontiers/tropical", {
+  return apiFetch<TropicalResponse>("/api/v1/domains/tropical", {
     method: "POST",
     body: JSON.stringify({ formula }),
   });
