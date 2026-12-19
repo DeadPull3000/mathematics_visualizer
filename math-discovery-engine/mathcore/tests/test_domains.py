@@ -131,10 +131,20 @@ def test_symbolic_steps_that_are_not_attempted_make_the_result_partial(formula, 
     assert words in result.value["exact_singularities"][0]["error"]
 
 
-def test_a_symbolic_step_over_its_time_budget_is_reported_not_waited_for():
+def test_a_symbolic_step_over_its_time_budget_is_reported_not_waited_for(monkeypatch):
+    from mathcore.variety import implicit
+
+    # Both symbolic steps are made slow on purpose: a real one can finish inside any tiny budget once
+    # sympy's cache is warm, which made this test depend on what ran before it.
+    def slow(*_args):
+        time.sleep(1.0)
+        raise AssertionError("the budget should have expired first")
+
+    monkeypatch.setattr(implicit, "_jacobian_and_hessian", slow)
+    monkeypatch.setattr(implicit, "_grobner_and_singularities", slow)
     start = time.perf_counter()
-    result = generate_algebraic_variety("x^2 + y^2 + z^2 - 4", res=8, solve_timeout=1e-9)
-    assert time.perf_counter() - start < 5
+    result = generate_algebraic_variety("x^2 + y^2 + z^2 - 4", res=8, solve_timeout=0.05)
+    assert time.perf_counter() - start < 0.9  # neither slow step was waited for
     assert result.status is Status.PARTIAL
     assert result.value["symbolic_status"] == "timeout"
     assert len(result.value["nodes"]) > 0  # the numeric surface is still there
