@@ -41,8 +41,8 @@ You need [uv](https://docs.astral.sh/uv/) (it installs Python 3.13 if you don't 
 **Backend**
 
 ```bash
-cd math-discovery-engine/backend
-uv sync                                    # creates .venv from the locked dependencies
+cd math-discovery-engine
+uv sync                                    # one .venv for the API and mathcore, from uv.lock
 uv run uvicorn mde.app:app --reload        # http://127.0.0.1:8000, docs at /docs
 ```
 
@@ -74,6 +74,28 @@ The backend image is about 2 GB. PyTorch accounts for 750 MB of that, even as th
 | Docker Compose | `.env.example` → `.env` | The API URL baked into the frontend image, and the origins the backend accepts |
 
 The backend refuses to start if a setting is invalid, for example `MDE_PORT=0`.
+
+`MDE_BLAS_THREADS` (default 1) caps the NumPy and SciPy thread pools. Leave it at 1. Their defaults start one thread per CPU in each of two pools, and on many-core machines that made large eigendecompositions up to a hundred times slower.
+
+---
+
+## Using the mathematics without the app
+
+The computations live in `mathcore`, a Python library with no web framework and no I/O. The app uses it, and you can use it directly, for example from a notebook:
+
+```python
+import networkx as nx
+from mathcore.graph.homology import compute_simplicial_homology
+
+result = compute_simplicial_homology(nx.petersen_graph())
+result.value["betti_numbers"]     # [1, 6, 0]
+result.provenance.exactness       # Exactness.NUMERIC
+result.note                       # "Ranks of real boundary matrices: torsion ... is not detected."
+```
+
+Every computation returns a `Result`. Besides the value, it holds the algorithm, whether the value is exact, numerical (with an error bound when one is known) or heuristic, the library versions, the random seed and the running time. An input over a computation's budget gives a `SKIPPED` result with a note, not an error and not a guess. `mathcore.limits` has measured cost models: `estimate_seconds("graph.spectral", 500)` and `max_input_for("frontiers.ricci", 1.0)` both answer from timings on a reference machine.
+
+To install it alone, without FastAPI or pydantic: `uv sync --package mathcore` (add `--extra gnn` for the PyTorch playground).
 
 ---
 
@@ -115,15 +137,24 @@ Input graphs can have up to 1,000 vertices and 10,000 edges. Exact homology is s
 
 ```
 math-discovery-engine/
-├── backend/                 # Python 3.13 · FastAPI · NetworkX · SymPy · SciPy · PyTorch (CPU)
-│   ├── pyproject.toml       # dependencies and tool settings; uv.lock pins every version
+├── pyproject.toml           # uv workspace (backend + mathcore), ruff and mypy settings
+├── uv.lock                  # every Python dependency, pinned with hashes
+├── mathcore/                # the mathematics as a library: no web framework, no I/O
+│   ├── src/mathcore/
+│   │   ├── provenance.py    # Result[T]: value, exactness, error bound, algorithm, versions, cost
+│   │   ├── limits.py        # measured cost models and budgets; `python -m mathcore.calibrate` remeasures
+│   │   ├── expressions.py   # safe formula parser: an AST whitelist, never eval
+│   │   ├── graph/           # parsing, spectra, homology, families, isomorphism, saliency, sampling
+│   │   └── knot/ manifold/ variety/ circuit/ tda/ frontiers/ oracle/ gnn/
+│   ├── corpus/              # objects with known invariants from the literature, checked in CI
+│   └── tests/               # corpus, Hypothesis properties, budgets, provenance contract
+├── backend/                 # FastAPI app `mde`: serves mathcore over HTTP
 │   ├── src/mde/
 │   │   ├── app.py           # application factory: CORS, cache, error handling
 │   │   ├── config.py        # settings from MDE_* environment variables
-│   │   ├── expressions.py   # safe formula parser: an AST whitelist, never eval
 │   │   ├── models/          # request and response schemas, one module per domain
 │   │   ├── routes/          # HTTP endpoints, one module per domain
-│   │   └── services/        # the mathematics, one module per domain
+│   │   └── services/        # orchestration across several mathcore computations
 │   └── tests/
 ├── frontend/                # Next.js 16 · React 19 · TypeScript · three.js
 │   ├── app/                 # the page
@@ -140,10 +171,12 @@ docs/AUDIT-AND-ARCHITECTURE.md   # audit, target architecture and phased plan
 CI runs these on every pull request, so run them before you push:
 
 ```bash
-# backend/
+# math-discovery-engine/
 uv run ruff check
 uv run mypy
-uv run pytest --cov            # fails below 80% coverage
+(cd backend && uv run pytest --cov)            # fails below 80% coverage
+(cd mathcore && uv run pytest --cov)           # fails below 90% coverage
+(cd mathcore && uv run lint-imports)           # mathcore must not import the web layer
 
 # frontend/
 npm run typecheck
@@ -151,13 +184,13 @@ npm run lint
 npm run build
 ```
 
-CI also builds both Docker images and smoke-tests the running stack.
+CI also installs mathcore on its own and checks that FastAPI and pydantic are absent, builds both Docker images, and smoke-tests the running stack.
 
 Branches: `main` is stable. Work happens on `feat/*` and `fix/*` branches and is merged through pull requests. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`.
 
 ## Roadmap
 
-The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phase 0 (security and correctness fixes) and Phase 1 (packaging, configuration, CI, Docker) are done. Next comes Phase 2: moving the mathematics into a standalone, fully tested library.
+The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phases 0 (security and correctness fixes), 1 (packaging, configuration, CI, Docker) and 2 (the standalone, tested `mathcore` library) are done. Next comes Phase 3: one declaration per domain, from which the API routes and the frontend are generated.
 
 ## License
 

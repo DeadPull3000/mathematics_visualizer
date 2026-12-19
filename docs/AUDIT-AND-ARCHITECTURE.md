@@ -576,6 +576,86 @@ All nine tasks are done. Four of them differ from the plan above:
 
 **Phase complete when:** the mathematics is a tested library with a minimum coverage level, and it can be used without the web app.
 
+#### Phase 2 outcome (implemented)
+
+- **2.1 Library:**
+  - The mathematics now lives in `math-discovery-engine/mathcore`, a member of a uv workspace that also holds the backend.
+  - This differs from the `packages/mathcore` path sketched in §3. A workspace gives the two Python packages one lock file and one virtual environment, and the frontend doesn't have to move.
+  - Subpackages:
+    - `graph`: parsing, summary, spectral, homology, saliency, families, isomorphism, sampling
+    - `frontiers`: Ihara, Ricci, tropical
+    - `knot`, `manifold`, `variety`, `circuit`, `tda`, `oracle` and `gnn`
+  - Top-level modules: `provenance`, `limits`, `threads`, `calibrate`, `expressions`, `timeouts`.
+  - mathcore imports no FastAPI, Starlette, Pydantic, settings or HTTP models:
+    - TDA no longer takes the HTTP request model.
+    - The algebraic solver takes its timeout as an argument.
+  - Budgets that belong to an algorithm are now mathcore constants, and the API imports them.
+  - PyTorch is the optional `gnn` extra.
+  - The API's `services/` keeps only orchestration across several computations.
+  - API responses are unchanged:
+    - 76 requests covering every endpoint were recorded before the move and again after it.
+    - They match, except for the intended fixes below.
+    - Random TDA and batch outputs were compared by shape.
+- **2.2 `Result[T]`:**
+  - Every public computation returns a `Result` holding:
+    - the value
+    - its status: `ok`, `partial` or `skipped`
+    - a note
+    - a `Provenance`: the algorithm, its complexity, exactness (`exact`, `numeric` or `heuristic`), an error bound where one can be proved, library versions, the seed and the running time
+  - Each field of a compound value can carry its own provenance. For example, a surface's Euler characteristic is exact while its curvatures are numerical.
+  - The rules:
+    - Invalid input raises `ValueError`.
+    - Valid input over a budget returns `skipped` with a note naming the budget.
+    - Internal failures raise and are never turned into plausible values.
+  - Seven silent fallbacks were removed: the classifier's diameter, radius and clustering, Ihara's `[1.0]` coefficients, Ricci's zero diameter, the homology guess, the curvature eigensolver and tropical's catch-all.
+  - The API reports a homology failure as `failed`, with a note, instead of a guess.
+  - Eigenvalue error bounds follow from LAPACK's backward stability, n·ε·‖A‖₂, plus display rounding.
+  - Exact isomorphism now returns the vertex mapping as a certificate. Batch and TDA results record their seeds.
+- **2.3 Cost models (`limits.py`):**
+  - There are 13 models, each a power law fitted to timings from `python -m mathcore.calibrate`. `max_input_for(algorithm, budget)` answers from them.
+  - At its hard limit every algorithm takes at most 3.6 s on the reference machine. A test enforces a ceiling of 5 s.
+  - **Found by calibrating:** NumPy and SciPy each bundle an OpenBLAS whose default thread pools oversubscribe many-core machines. On an 18-thread CPU this made a 1,000 × 1,000 eigendecomposition take 42 s instead of 0.4 s, and the API ran with those defaults. Now:
+    - `mathcore.threads.limit_threads` caps the pools.
+    - The API applies `MDE_BLAS_THREADS` (default 1) at start-up.
+    - The Docker image sets the matching environment variables.
+  - Exact isomorphism (VF2++) depends on the instance and is exponential in the worst case. Its model is a typical case, not a bound, so Phase 4's time limits must cover it.
+- **2.4 Known-answer corpus (`mathcore/corpus/`):**
+  - 13 graphs, 4 graph pairs, 6 torus knots, 3 surface families and 5 plane curves, each with a source.
+  - Among them: Petersen, Möbius–Kantor, Heawood, the Shrikhande and rook's-graph pair, C₆ against 2C₃, the icosahedron, a flag triangulation of RP², the trefoil and T(5,3).
+  - The checks: spectra, clique-complex Betti numbers, girth, diameter, Ramanujan property and Ihara pole moduli, Ollivier–Ricci curvature, WL and VF2++ verdicts with checked mappings, Alexander polynomials, genus, crossing and bridge numbers, Euler characteristics with discrete Gauss–Bonnet, and Newton polygons.
+  - **It found a real bug:** the sphere mesh was an open cylinder with zero-area triangles at the poles, so χ = 0. The poles are now single vertices, and χ = 2.
+  - Not yet covered:
+    - the figure-eight knot, because mathcore builds only torus knots
+    - the Klein bottle, because there is no non-orientable mesh
+    - torsion: RP²'s H₁ = ℤ/2 is a strict expected failure until integral homology exists (7.5)
+- **2.5 Property tests:** 16 Hypothesis properties. Among them:
+  - β₀ equals the number of components.
+  - Euler–Poincaré holds on K₄-free complexes.
+  - The Laplacian's trace and its zero eigenvalues match the edge and component counts.
+  - The Cheeger bounds bracket the brute-force conductance.
+  - WL never merges colour classes, and a relabelled graph is found isomorphic with a valid mapping.
+  - Invariants don't depend on vertex labels.
+  - Torus knots' Alexander polynomials are symmetric and monic, with degree 2g.
+  - Ricci curvature lies in [−2, 1], and on trees it follows Jost and Liu's closed form.
+  - Newton polygons satisfy Pick's theorem.
+  - Removing one vertex lowers χ by exactly 1.
+  - CI runs a derandomised profile.
+- **2.6 Enforcement:**
+  - Two import-linter contracts: mathcore never imports the web layer, and only `mathcore.gnn` imports torch.
+  - A CI job installs mathcore alone, checks that FastAPI and Pydantic can't be imported, then runs its tests and the contracts.
+  - mathcore: 727 tests, 95% branch coverage, floor 90%. Backend: 92 tests, 85%, floor 80%.
+  - A contract test checks that every public computation returns a `Result` with full provenance, and that the list of them is complete.
+- **Other fixes found on the way:**
+  - Torus knot sampling had no budget. It is now 720 points (24 × the largest p or q).
+  - The oracle has its own row budget.
+  - Ihara poles of equal modulus came out in LAPACK's order, which changes with the BLAS build. They are now sorted.
+  - The JSON graph parser mistook malformed input for an old NetworkX version.
+  - The workspace Docker image was rebuilt, started and smoke-tested.
+- **Handed to later phases:**
+  - The HTTP response cache stores degraded results, such as homology that failed, and serves them again (4.3).
+  - Timed-out SymPy work keeps running in its thread (4.1).
+  - The oracle returns an arbitrary basis of the null space when several laws hold at once, for example "V − E − 0.4988 β₀ − 0.5012 = 0" alongside β₀ = 1. Oracle v2 (Phase 7) should report a reduced basis.
+
 ---
 
 ### Phase 3: Domain plugin contract · ~1.5 weeks
