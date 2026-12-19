@@ -62,6 +62,33 @@ class Settings(BaseSettings):
     # (one per CPU, in each of NumPy's and SciPy's pools) can be a hundred times slower: see mathcore.threads.
     blas_threads: int = Field(default=1, ge=1, le=64)
 
+    # Execution runtime (mde.runtime). Computations run in this many worker processes; 0 runs them on threads
+    # in the server process instead (no isolation and no hard time limit: for tests and debugging).
+    workers: int = Field(default=2, ge=0, le=64)
+    # Requests that find every worker busy wait in a line this long; beyond it they get HTTP 503.
+    max_queue: int = Field(default=32, ge=0, le=10_000)
+    # A synchronous computation running longer is stopped (HTTP 504); jobs get the longer limit.
+    request_timeout_sec: float = Field(default=15.0, gt=0, le=600)
+    job_timeout_sec: float = Field(default=120.0, gt=0, le=3600)
+    # Jobs not yet finished, and finished jobs kept for collection (oldest dropped first, and after job_ttl_sec).
+    max_active_jobs: int = Field(default=32, ge=1, le=10_000)
+    max_retained_jobs: int = Field(default=256, ge=1, le=100_000)
+    job_ttl_sec: float = Field(default=3600.0, gt=0)
+    # Seconds between keep-alive comments on Server-Sent Event streams.
+    sse_heartbeat_sec: float = Field(default=15.0, gt=0, le=300)
+
+    # Result cache: total bytes, largest single result, and lifetime of an entry.
+    cache_max_bytes: int = Field(default=256 * 1024 * 1024, ge=0)
+    cache_max_entry_bytes: int = Field(default=8 * 1024 * 1024, ge=0)
+    cache_max_entries: int = Field(default=4096, ge=1)
+    cache_ttl_sec: int = Field(default=3600, ge=1)
+
+    # Request limits: largest accepted body, and a per-client token bucket (requests per minute, burst size).
+    # A rate of 0 turns rate limiting off.
+    max_body_bytes: int = Field(default=4 * 1024 * 1024, ge=1024)
+    rate_limit_per_minute: float = Field(default=240.0, ge=0)
+    rate_limit_burst: int = Field(default=60, ge=1)
+
     @field_validator("log_level", mode="before")
     @classmethod
     def _normalise_log_level(cls, value: Any) -> Any:

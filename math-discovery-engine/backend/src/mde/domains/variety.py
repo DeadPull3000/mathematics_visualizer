@@ -27,6 +27,7 @@ PLUGIN = DomainPlugin(
     input_model=AlgebraicRequest,
     result_model=AlgebraicResponse,
     compute=compute,
+    complete=lambda result: result.symbolic_status == "complete",
     renderer="isosurface",
     docs=(
         "Accepts a polynomial (or elementary) expression in x, y, z and an optional parameter t. The surface is "

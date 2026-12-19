@@ -34,6 +34,7 @@ PLUGIN = DomainPlugin(
     input_model=MathRequest,
     result_model=MathResponse,
     compute=compute,
+    complete=lambda result: result.topology.homology_status == "computed",
     renderer="graph-3d",
     docs=(
         "Accepts an edge list (one `u v` pair per line), a formula (`K_5`, `C_6`, `P_10`, `S_6`, `B_4_2`, "

@@ -29,6 +29,7 @@ PLUGIN = DomainPlugin(
     input_model=GNNInspectRequest,
     result_model=GNNInspectResponse,
     compute=compute,
+    complete=lambda result: result.saliency_status != "unavailable",
     renderer="gnn-attention",
     docs=(
         "The network is untrained: the output shows how each architecture mixes information along edges, not "

@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
 from mathcore.limits import COST_MODELS
-from mde.app import CACHED_PATHS, app, successor_of
+from mde.app import app, successor_of
 from mde.cache import math_cache
 from mde.domains.contract import API_PREFIX, DomainPlugin, Workspace
 from mde.domains.registry import BUILTIN_PLUGINS, DomainRegistry, domain_registry
@@ -99,13 +99,11 @@ def test_examples_must_validate_against_the_input_model():
         _plugin(examples=({"wrong": 1},))
 
 
-def test_cached_paths_cover_cacheable_domains_and_their_legacy_paths():
+def test_legacy_successors_name_the_v1_routes():
     registry = DomainRegistry([
         _plugin(legacy_path="/api/echo"),
         _plugin(id="sampled", legacy_path="/api/sampled", cacheable=False),
     ])
-    assert registry.cached_paths() == {f"{API_PREFIX}/domains/echo": f"{API_PREFIX}/domains/echo",
-                                       "/api/echo": f"{API_PREFIX}/domains/echo"}
     assert registry.legacy_successors() == {"/api/echo": f"{API_PREFIX}/domains/echo",
                                             "/api/sampled": f"{API_PREFIX}/domains/sampled"}
 
@@ -244,14 +242,16 @@ def test_a_registered_plugin_is_served_with_its_legacy_alias():
 # --------------------------------------------------------------------------------------------
 
 
-def test_cache_policy_is_derived_from_the_registry():
+def test_cache_policy_is_derived_from_the_registry(client):
+    math_cache.clear()
     for plugin in BUILTIN_PLUGINS:
-        assert (plugin.endpoint in CACHED_PATHS) == plugin.cacheable
-        if plugin.legacy_path:
-            assert (plugin.legacy_path in CACHED_PATHS) == plugin.cacheable
-    # The frontier domains are cached now; the sampled batch is not.
-    assert {"/api/v1/domains/ihara", "/api/frontiers/tropical"} <= set(CACHED_PATHS)
-    assert "/api/v1/domains/batch" not in CACHED_PATHS
+        if not plugin.examples:
+            continue
+        response = client.post(plugin.endpoint, json=dict(plugin.examples[0]))
+        assert response.status_code == 200, plugin.id
+        assert ("X-Cache" in response.headers) == plugin.cacheable, plugin.id
+    assert not domain_registry.get("batch").cacheable
+    assert domain_registry.get("tropical").cacheable
 
 
 def test_current_and_legacy_paths_share_cache_entries(client):

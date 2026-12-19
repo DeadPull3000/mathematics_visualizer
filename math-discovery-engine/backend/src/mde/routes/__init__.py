@@ -4,6 +4,7 @@ Routes
 - ``/health`` at the root.
 - ``/api/v1/domains/{id}``: one computation route per registered domain (generated).
 - ``/api/v1/...``: manifests, export, streaming, narration, cache and sessions.
+- ``/api/v1/jobs`` and ``/api/v1/runtime``: background jobs and the runtime's counters (v1 only).
 
 Everything under ``/api/v1`` was served under ``/api`` before; those paths still
 work, are hidden from the OpenAPI schema, and carry a ``Deprecation`` header
@@ -19,6 +20,7 @@ from mde.routes.compute import build_compute_router
 from mde.routes.domains import router as domains_router
 from mde.routes.export import router as export_router
 from mde.routes.health import router as health_router
+from mde.routes.jobs import router as jobs_router
 from mde.routes.narrator import router as narrator_router
 from mde.routes.sessions import router as sessions_router
 from mde.routes.stream import router as stream_router
@@ -33,5 +35,7 @@ api_router.include_router(build_compute_router(domain_registry))
 for _router in _SERVICE_ROUTERS:
     api_router.include_router(_router, prefix=API_PREFIX)
     api_router.include_router(_router, prefix=LEGACY_PREFIX, include_in_schema=False)
+# New in v1: no legacy alias.
+api_router.include_router(jobs_router, prefix=API_PREFIX)
 
 __all__ = ["LEGACY_PREFIX", "api_router"]

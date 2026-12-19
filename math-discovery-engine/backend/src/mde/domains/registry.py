@@ -80,15 +80,5 @@ class DomainRegistry:
         """Legacy path -> its /api/v1 successor."""
         return {p.legacy_path: p.endpoint for p in self._plugins.values() if p.legacy_path is not None}
 
-    def cached_paths(self) -> dict[str, str]:
-        """Every path whose POST responses may be cached -> the canonical path its cache entries share."""
-        paths: dict[str, str] = {}
-        for plugin in self._plugins.values():
-            if plugin.cacheable:
-                paths[plugin.endpoint] = plugin.endpoint
-                if plugin.legacy_path is not None:
-                    paths[plugin.legacy_path] = plugin.endpoint
-        return paths
-
 
 domain_registry = DomainRegistry(BUILTIN_PLUGINS)

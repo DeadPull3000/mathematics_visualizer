@@ -27,6 +27,7 @@ PLUGIN = DomainPlugin(
     input_model=PolynomialsRequest,
     result_model=PolynomialsResponse,
     compute=compute,
+    complete=lambda result: result.status == "ok",
     renderer="invariants-table",
     docs=(
         "Everything is computed over the integers, so every coefficient is the true value (they are returned as "

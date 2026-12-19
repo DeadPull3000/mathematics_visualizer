@@ -1,28 +1,37 @@
 """
 Visual Mathematical Discovery Engine - FastAPI Application Factory
 ===================================================================
-Constructs and configures the FastAPI application instance with middleware,
-CORS policies, lifecycle events, and modular routes.
+Constructs and configures the FastAPI application: middleware, error
+handlers, the execution runtime's lifecycle and the routes.
+
+Middleware, outermost first:
+
+1. CORS, so that every response, refusals included, carries its headers.
+2. Rate limit per client (429).
+3. Body size limit (413).
+4. Response headers: timing, and deprecation of pre-v1 paths.
 """
 
 from __future__ import annotations
 
 import logging
-import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
-from starlette.responses import Response
 
 from mathcore.threads import limit_threads
 from mde import __version__
-from mde.cache import generate_cache_key, math_cache
+from mde.cache import math_cache
 from mde.config import DESCRIPTION, PROJECT_NAME, settings
 from mde.domains.contract import API_PREFIX
 from mde.domains.registry import domain_registry
 from mde.errors import install_error_handlers
+from mde.middleware import BodySizeLimit, RateLimit, ResponseHeaders
 from mde.routes import LEGACY_PREFIX, api_router
+from mde.runtime.state import get_job_store, get_runner
 
 # Setup logging
 logging.basicConfig(
@@ -32,14 +41,6 @@ logging.basicConfig(
 )
 log = logging.getLogger("math-engine")
 
-# Deterministic POST routes whose responses may be cached -> the canonical path their entries share,
-# so a request to a legacy path and to its /api/v1 successor hit the same entry.
-_NARRATE = f"{API_PREFIX}/narrate"
-CACHED_PATHS: dict[str, str] = {
-    **domain_registry.cached_paths(),
-    _NARRATE: _NARRATE,
-    f"{LEGACY_PREFIX}/narrate": _NARRATE,
-}
 _LEGACY_SUCCESSORS = domain_registry.legacy_successors()
 
 
@@ -57,6 +58,23 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    math_cache.configure(
+        max_size=settings.cache_max_entries,
+        default_ttl_seconds=settings.cache_ttl_sec,
+        max_bytes=settings.cache_max_bytes,
+        max_entry_bytes=settings.cache_max_entry_bytes,
+    )
+    runner = get_runner()
+    await runner.start()  # worker processes start (and import the maths libraries) before the first request
+    try:
+        yield
+    finally:
+        await get_job_store().shutdown()
+        await runner.stop()
+
+
 def create_app() -> FastAPI:
     """Application factory for the Mathematical Discovery Engine backend."""
     # Before any request: the default BLAS pools oversubscribe many-core machines (mathcore.threads).
@@ -69,78 +87,13 @@ def create_app() -> FastAPI:
         docs_url="/docs",
         redoc_url="/redoc",
         generate_unique_id_function=_operation_id,
+        lifespan=lifespan,
     )
 
-    # Performance, Caching & Timing Middleware
-    @app.middleware("http")
-    async def add_process_time_and_cache(request: Request, call_next):
-        """Pure functional caching and timing observability middleware."""
-        t0 = time.perf_counter()
-        path = request.url.path
-
-        if request.method == "POST" and path in CACHED_PATHS:
-            body = await request.body()
-            key = generate_cache_key(CACHED_PATHS[path], body)
-            cached_entry = math_cache.get(key)
-
-            if cached_entry:
-                elapsed_ms = (time.perf_counter() - t0) * 1000
-                res = Response(
-                    content=cached_entry["content"],
-                    status_code=200,
-                    media_type="application/json",
-                )
-                res.headers["X-Cache"] = "HIT"
-                res.headers["X-Cache-Key"] = key[:12]
-                res.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
-                return res
-
-            # Cache miss: compute and populate cache
-            response = await call_next(request)
-            if response.status_code == 200:
-                if hasattr(response, "body"):
-                    full_body = response.body
-                elif hasattr(response, "body_iterator"):
-                    chunks = [c async for c in response.body_iterator]
-                    full_body = b"".join(chunks)
-                else:
-                    full_body = b""
-
-                math_cache.set(key, {"content": full_body})
-                elapsed_ms = (time.perf_counter() - t0) * 1000
-                new_res = Response(
-                    content=full_body,
-                    status_code=200,
-                    headers=dict(response.headers),
-                    media_type=response.media_type or "application/json",
-                )
-                new_res.headers["X-Cache"] = "MISS"
-                new_res.headers["X-Cache-Key"] = key[:12]
-                new_res.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
-                return new_res
-
-            elapsed_ms = (time.perf_counter() - t0) * 1000
-            response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
-            return response
-
-        # Non-cached routes
-        response = await call_next(request)
-        elapsed_ms = (time.perf_counter() - t0) * 1000
-        response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
-        return response
-
-    # Pre-v1 paths still work; tell clients where they moved (RFC 9745 Deprecation, RFC 8288 Link).
-    @app.middleware("http")
-    async def mark_deprecated_paths(request: Request, call_next):
-        response = await call_next(request)
-        successor = successor_of(request.url.path)
-        if successor is not None:
-            response.headers["Deprecation"] = "true"
-            response.headers["Link"] = f'<{successor}>; rel="successor-version"'
-        return response
-
-    # CORS is added last, so it is the outermost middleware: every response gets its headers, including
-    # cache hits, which the cache middleware returns without calling the layers inside it.
+    # Each add_middleware wraps the ones before it, so the last added is the outermost.
+    app.add_middleware(ResponseHeaders, successor_of=successor_of)
+    app.add_middleware(BodySizeLimit, max_bytes=settings.max_body_bytes)
+    app.add_middleware(RateLimit, per_minute=settings.rate_limit_per_minute, burst=settings.rate_limit_burst)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -148,6 +101,9 @@ def create_app() -> FastAPI:
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
+        # Let browser code read why it was refused or told to wait, and how a result was served.
+        expose_headers=["Retry-After", "X-Cache", "X-Result-Complete", "X-Process-Time-Ms", "Location",
+                        "Deprecation", "Link"],
     )
 
     # Unexpected errors: log in full server-side, return only a reference id to the client

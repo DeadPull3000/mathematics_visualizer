@@ -37,6 +37,7 @@ PLUGIN = DomainPlugin(
     input_model=WLRequest,
     result_model=WLResponse,
     compute=compute,
+    complete=lambda result: result.is_isomorphic is not None,
     renderer="graph-pair",
     docs=(
         "Each graph is a formula (`C_6`) or an edge list. If 1-WL colour refinement separates the graphs they "

@@ -1,7 +1,14 @@
 """Tests for Algebraic Geometry & Exact Symbolic Computation endpoint."""
 
 
-def test_process_algebraic_cone(client):
+def test_process_algebraic_cone(client, monkeypatch):
+    # This checks what the symbolic stage finds, not its time budget: on a loaded machine the default 5 s
+    # budget can run out, and the (correctly) partial result has no singularities.
+    from mde.cache import math_cache
+    from mde.config import settings
+
+    monkeypatch.setattr(settings, "algebraic_solve_timeout_sec", 60.0)
+    math_cache.clear()
     payload = {
         "formula": "x**2 + y**2 - z**2",
         "resolution": 15,
@@ -10,6 +17,7 @@ def test_process_algebraic_cone(client):
     response = client.post("/api/process-algebraic", json=payload)
     assert response.status_code == 200
     data = response.json()
+    assert data["symbolic_status"] == "complete"
     assert len(data["nodes"]) > 0
     assert len(data["faces"]) > 0
     assert "jacobian" in data

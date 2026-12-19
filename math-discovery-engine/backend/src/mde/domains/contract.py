@@ -14,7 +14,9 @@ by a `DomainPlugin`, and everything else is derived from that description:
 A plugin's ``compute`` takes the validated input model and returns the result
 model. It raises ``ValueError`` for input the user can fix (served as HTTP 400
 with the message intact); anything else is an internal error (HTTP 500 with
-a reference id). See docs/adding-a-domain.md.
+a reference id). ``compute`` runs in a worker process (mde.runtime), so it
+must be a module-level function, and its input and result must pickle.
+See docs/adding-a-domain.md.
 """
 
 from __future__ import annotations
@@ -85,6 +87,11 @@ class DomainPlugin:
     #: Deterministic results may be cached; sampled ones may not.
     cacheable: bool = True
     workspace: Workspace | None = None
+    #: Bump when the algorithm's output changes, so cached results from the old version are not served.
+    version: str = "1"
+    #: Whether a result is complete. Incomplete results (skipped, timed out, partial) are never cached,
+    #: so a later request, perhaps on a less busy server, computes them again. None: always complete.
+    complete: Callable[[Any], bool] | None = None
 
     def __post_init__(self) -> None:
         if not _ID.match(self.id):
@@ -93,6 +100,9 @@ class DomainPlugin:
             raise ValueError(f"Domain {self.id!r} names unknown cost model {self.cost_model!r}.")
         for example in self.examples:
             self.input_model.model_validate(example)
+
+    def is_complete(self, result: BaseModel) -> bool:
+        return self.complete is None or bool(self.complete(result))
 
     @property
     def endpoint(self) -> str:
@@ -128,6 +138,7 @@ class DomainPlugin:
             endpoint=self.endpoint,
             legacy_endpoint=self.legacy_path,
             cacheable=self.cacheable,
+            version=self.version,
             input_schema=self.input_model.model_json_schema(),
             result_schema=self.result_model.model_json_schema(),
             examples=[dict(example) for example in self.examples],
@@ -168,6 +179,7 @@ class DomainManifest(BaseModel):
     endpoint: str = Field(..., description="POST the input here")
     legacy_endpoint: str | None = Field(None, description="Deprecated pre-v1 path for the same computation")
     cacheable: bool
+    version: str = Field(..., description="Algorithm version; results are cached per version")
     input_schema: dict[str, Any] = Field(..., description="JSON Schema of the request body")
     result_schema: dict[str, Any] = Field(..., description="JSON Schema of the response body")
     examples: list[dict[str, Any]] = Field(default_factory=list, description="Valid request bodies")

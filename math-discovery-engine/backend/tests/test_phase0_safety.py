@@ -174,13 +174,22 @@ def test_dense_graph_endpoint_reports_skipped_homology(client):
 # 0.7  No CPU work on the event loop
 # --------------------------------------------------------------------------------------------
 
-def test_no_async_route_handlers_except_streaming():
-    async_routes = sorted(
+def test_no_async_route_handlers_except_streaming_and_the_runtime():
+    """
+    An async handler runs on the event loop, so CPU work there stalls every request. The only async handlers
+    are the streams and the routes that hand their work to mde.runtime (computations and jobs).
+    """
+    from mde.domains.registry import domain_registry
+
+    runtime_paths = {plugin.endpoint for plugin in domain_registry}
+    runtime_paths |= {plugin.legacy_path for plugin in domain_registry if plugin.legacy_path}
+    runtime_paths |= {"/api/v1/jobs", "/api/v1/jobs/{job_id}", "/api/v1/jobs/{job_id}/events", "/api/v1/runtime"}
+    async_routes = {
         route.path for route in app.routes
         if getattr(route, "endpoint", None) is not None and inspect.iscoroutinefunction(route.endpoint)
         and route.path.startswith(("/api", "/health"))
-    )
-    assert async_routes == ["/api/stream-batch", "/api/v1/stream-batch"]
+    }
+    assert async_routes - runtime_paths == {"/api/stream-batch", "/api/v1/stream-batch"}
 
 
 # --------------------------------------------------------------------------------------------
