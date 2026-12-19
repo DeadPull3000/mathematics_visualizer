@@ -76,6 +76,27 @@ The backend image is about 2 GB. PyTorch accounts for 750 MB of that, even as th
 
 The backend refuses to start if a setting is invalid, for example `MDE_PORT=0`.
 
+Computations run in worker processes, not in the web server. The main settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MDE_WORKERS` | 2 | Worker processes. `0` runs computations on threads in the server instead, with no isolation and no hard time limit; the test suite uses it |
+| `MDE_REQUEST_TIMEOUT_SEC` | 15 | A computation requested directly is stopped after this long: HTTP 504 |
+| `MDE_JOB_TIMEOUT_SEC` | 120 | The same for background jobs |
+| `MDE_MAX_QUEUE` | 32 | Requests that may wait for a busy worker; beyond that, HTTP 503 with `Retry-After` |
+| `MDE_CACHE_MAX_BYTES` | 256 MiB | Memory for cached results; `MDE_CACHE_MAX_ENTRY_BYTES` (8 MiB) caps one result |
+| `MDE_MAX_BODY_BYTES` | 4 MiB | Larger request bodies get HTTP 413 |
+| `MDE_RATE_LIMIT_PER_MINUTE`, `MDE_RATE_LIMIT_BURST` | 240, 60 | Requests per client address; beyond them, HTTP 429 with `Retry-After`. `0` turns the limit off |
+
+Each worker imports every domain's libraries (torch included) before it takes work, which takes a few
+seconds, or up to half a minute on a busy machine. The server answers at once; computations wait for the
+first ready worker. A worker that runs past its time limit, or whose job is cancelled, is killed and
+replaced in the background.
+
+The rate limit counts per client address. Behind a reverse proxy every request comes from the proxy, so
+start uvicorn with `--proxy-headers --forwarded-allow-ips=<proxy address>` there, or the whole site shares
+one allowance.
+
 `MDE_BLAS_THREADS` (default 1) caps the NumPy and SciPy thread pools. Leave it at 1. Their defaults start one thread per CPU in each of two pools, and on many-core machines that made large eigendecompositions up to a hundred times slower.
 
 ---
@@ -110,11 +131,17 @@ plugin in `backend/src/mde/domains/`, and its route, manifest and cache policy a
 | `GET /api/v1/domains` | Every domain's manifest: input and result JSON Schemas, renderer kind, measured cost, examples |
 | `GET /api/v1/domains/{id}` | One manifest |
 | `POST /api/v1/domains/{id}` | Compute. Ids: `graph`, `surface`, `knot`, `circuit`, `variety`, `batch`, `tda`, `isomorphism`, `polynomials`, `oracle`, `gnn`, `ihara`, `ricci`, `tropical` |
-| `GET /api/v1/stream-batch` | A random batch, streamed sample by sample (Server-Sent Events) |
+| `POST /api/v1/jobs` | Start a computation in the background (`{"domain": id, "input": body}`): 202 with the job |
+| `GET /api/v1/jobs/{id}`, `GET /api/v1/jobs/{id}/events`, `DELETE /api/v1/jobs/{id}` | Poll a job, follow it (Server-Sent Events), cancel it |
+| `GET /api/v1/stream-batch` | A random batch, streamed sample by sample (Server-Sent Events). Give `seed` to reproduce one; a client that reconnects with `Last-Event-ID` continues where it stopped |
+| `GET /api/v1/runtime` | Worker pool and job counters |
 | `POST /api/v1/narrate`, `POST /api/v1/export-python` | Commentary on a result; a graph as a runnable Python script |
 | `/api/v1/sessions…`, `/api/v1/cache/…`, `GET /health` | Persistence, cache, liveness |
 
-Input the user can fix gets HTTP 400 with the reason; an invalid request body gets 422. For example:
+Input the user can fix gets HTTP 400 with the reason; an invalid request body gets 422. A computation that
+runs past `MDE_REQUEST_TIMEOUT_SEC` is stopped and gets 504; submit it as a job to allow
+`MDE_JOB_TIMEOUT_SEC`. Responses say whether they came from the cache (`X-Cache: HIT` or `MISS`), and
+partial results carry `X-Result-Complete: false`. Partial results are never cached. For example:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/domains/polynomials \
@@ -156,11 +183,13 @@ math-discovery-engine/
 │   └── tests/               # corpus, Hypothesis properties, budgets, provenance contract
 ├── backend/                 # FastAPI app `mde`: serves mathcore over HTTP
 │   ├── src/mde/
-│   │   ├── app.py           # application factory: cache, deprecation headers, CORS, error handling
+│   │   ├── app.py           # application factory: middleware, runtime lifecycle, error handling
 │   │   ├── config.py        # settings from MDE_* environment variables
 │   │   ├── domains/         # one plugin per domain (contract.py), registered in registry.py
+│   │   ├── runtime/         # worker-process pool, time limits, result cache path, background jobs
+│   │   ├── middleware.py    # body size and rate limits, timing and deprecation headers
 │   │   ├── models/          # request and response schemas
-│   │   ├── routes/          # computation routes generated from the registry; manifests, sessions, cache
+│   │   ├── routes/          # computation routes generated from the registry; jobs, manifests, sessions, cache
 │   │   ├── services/        # orchestration across several mathcore computations
 │   │   └── openapi.py       # writes the OpenAPI document the frontend types are generated from
 │   └── tests/
@@ -207,7 +236,7 @@ Branches: `main` is stable. Work happens on `feat/*` and `fix/*` branches and is
 
 ## Roadmap
 
-The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phases 0 (security and correctness fixes), 1 (packaging, configuration, CI, Docker), 2 (the standalone, tested `mathcore` library) and 3 (one plugin per domain, `/api/v1`, a generated TypeScript client) are done. Next comes Phase 4: computations in a process pool with hard time limits, and long jobs that can be followed and cancelled.
+The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phases 0 (security and correctness fixes), 1 (packaging, configuration, CI, Docker), 2 (the standalone, tested `mathcore` library), 3 (one plugin per domain, `/api/v1`, a generated TypeScript client) and 4 (worker processes with hard time limits, background jobs, a bounded result cache, request limits, resumable streams) are done. Next comes Phase 5: the frontend's state, components and tests.
 
 ## License
 

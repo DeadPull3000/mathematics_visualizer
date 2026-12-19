@@ -98,6 +98,7 @@ PLUGIN = DomainPlugin(
     renderer="invariants-table",
     docs="...",
     cost_model="graph.polynomials",
+    complete=lambda result: result.status == "ok",
     examples=({"input_type": "formula", "raw_data": "C_7"}, ...),
     workspace=Workspace(label="Graph Polynomials", subtitle="Exact Algebraic Invariants",
                         icon="℘", color="#9B72CF", order=90),
@@ -107,6 +108,16 @@ PLUGIN = DomainPlugin(
 `compute` receives the validated request model and returns the response model. It keeps the HTTP layer thin:
 it parses input, calls mathcore and shapes the result. `Result.unwrap()` raises `ValueError` with the note when
 nothing was computed, so an over-budget input becomes a 400 that explains the limit.
+
+`compute` runs in a worker process (`mde.runtime`), not in the web server. A request may take at most
+`MDE_REQUEST_TIMEOUT_SEC` (504 beyond it) and a job `MDE_JOB_TIMEOUT_SEC`; past the limit the worker is killed,
+so `compute` needs no time checks of its own. Three rules follow:
+
+- `compute` must be a **module-level function**: it is sent to the worker by name, so a lambda or a closure fails.
+- The input and result models must pickle. Pydantic models of plain fields do.
+- Monkeypatching in tests does not reach worker processes. The test suite therefore runs computations on threads
+  (`MDE_WORKERS=0`, set in `backend/tests/conftest.py`); `tests/test_runtime.py` runs every domain's first example
+  through real workers.
 
 The fields of `DomainPlugin`:
 
@@ -120,7 +131,9 @@ The fields of `DomainPlugin`:
 | `cost_model` | Key of your entry in `mathcore.limits.COST_MODELS`, or `None` if no single algorithm dominates |
 | `examples` | Valid request bodies. They are validated against `input_model` at registration, offered as one-click examples in the web app, and run by the test suite |
 | `legacy_path` | Only for domains that existed before `/api/v1` |
-| `cacheable` | `False` for sampled results (the `batch` domain). Deterministic results are cached |
+| `cacheable` | `False` for sampled results (the `batch` domain). Deterministic results are cached, keyed by the validated input |
+| `complete` | `result -> bool`: whether a result is complete. Partial, skipped or timed-out results are served but never cached, so a later request computes them again. `None` (the default) means always complete |
+| `version` | Algorithm version, part of the cache key. Bump it when the same input starts giving a different result |
 | `workspace` | The sidebar entry; `order` sets its position. `None` for domains used only inside other views, such as `oracle` and `ricci` |
 
 Registration checks that ids and legacy paths are unique, that the cost model exists and that the examples
@@ -158,6 +171,6 @@ renderer registry.
 - [ ] mathcore function returns `Result`, raises `ValueError` for bad input, skips over budget, with honest provenance
 - [ ] Tests against independent answers; added to `ENTRY_POINTS`; benchmark, cost model and limit cases added
 - [ ] Request and response models, every field described and bounded
-- [ ] Plugin module with examples; added to `BUILTIN_PLUGINS`
+- [ ] Plugin module with examples, a module-level `compute`, and `complete` if results can be partial; added to `BUILTIN_PLUGINS`
 - [ ] OpenAPI document and TypeScript types regenerated and committed
 - [ ] `uv run ruff check`, `uv run mypy`, both test suites, `lint-imports`, and `npm run check:api`, `typecheck`, `lint`, `build`

@@ -728,6 +728,59 @@ This phase gives the most return for the effort. It is what turns nine special c
 
 **Phase complete when:** under heavy load the server slows down instead of freezing, and large inputs become slow rather than fatal.
 
+#### Phase 4 outcome (implemented)
+
+- **4.1 Worker processes** (`mde/runtime/pool.py`, `worker.py`):
+  - Every domain computation runs in one of `MDE_WORKERS` (default 2) long-lived worker processes, started with `spawn` on every platform.
+  - A worker imports every domain's libraries, torch included, before it reports ready. Import time therefore never counts against a request's time limit. That import is not small: 18 s cold on the development machine under load, a few seconds normally.
+  - The server does not wait for the workers. `/health` answers at once, and computations wait in line for the first ready worker.
+  - Each computation has a hard limit: `MDE_REQUEST_TIMEOUT_SEC` (15 s) for requests, `MDE_JOB_TIMEOUT_SEC` (120 s) for jobs. Past it the worker is killed, the client gets 504 with a pointer to jobs, and a replacement starts in the background.
+  - Cancelling (a job's DELETE) also kills the worker.
+  - When every worker is busy and `MDE_MAX_QUEUE` requests are already waiting, new requests get 503 with `Retry-After` at once. Jobs may wait without that bound; instead at most `MDE_MAX_ACTIVE_JOBS` exist at a time.
+  - A worker that dies is detected and replaced, and its request gets a 500 with a reference id.
+  - Workers exit by themselves when the server dies: their pipe closes. This was checked after killing the server outright.
+  - `MDE_WORKERS=0` runs computations on threads in the server instead, without a hard limit. The test suite uses it, because monkeypatching does not reach other processes.
+- **4.2 Jobs** (`mde/runtime/jobs.py`, `routes/jobs.py`):
+  - `POST /api/v1/jobs {domain, input}` returns 202 with `Location`.
+  - `GET /api/v1/jobs/{id}` returns the state, timings, `complete`, `cache_hit`, an `error` (with the status the synchronous route would have given), and the result once finished.
+  - `GET /api/v1/jobs/{id}/events` sends Server-Sent Events: one `state` event per change, with the job's sequence number as its id, plus keep-alive comments and `Last-Event-ID` resumption. The last event carries the result.
+  - `DELETE` cancels, and answers 409 for a finished job.
+  - Jobs are in memory, so a restart loses them. Finished jobs are kept for `MDE_JOB_TTL_SEC`, and at most `MDE_MAX_RETAINED_JOBS` of them.
+  - "Progress" means the state and the elapsed time. The mathcore computations are single calls with no intermediate progress to report.
+- **4.3 Result cache** (`mde/runtime/service.py`, `cache.py`):
+  - The HTTP middleware cache is gone. Domain results are cached in the computation path, keyed by the domain id, its new `version` field, the mathcore version and the *validated* input. So a body with and without its defaults, or a legacy path and its v1 successor, share one entry, and an algorithm change never serves stale results.
+  - The cache has a byte budget (`MDE_CACHE_MAX_BYTES`, 256 MiB), a per-entry cap (8 MiB; larger results are served but not stored), an entry cap and a lifetime.
+  - Plugins now say what a complete result is (`complete=`: graph homology computed, variety symbolic stage complete, polynomials not partial, isomorphism verdict reached, GNN saliency available). Incomplete results carry `X-Result-Complete: false` and are never cached, so a timed-out symbolic stage is retried on the next request instead of being served for an hour.
+  - Narration is no longer cached: it is templated text that is cheaper to produce than to hash.
+  - Responses are serialised exactly as before: every deterministic response in the 76-request snapshot is byte-identical to Phase 3. The only differences are the new `version` field in the manifests and the random TDA bars.
+- **4.4 Request limits** (`mde/middleware.py`, plain ASGI rather than `BaseHTTPMiddleware`, which buffers streams):
+  - Bodies over `MDE_MAX_BODY_BYTES` (4 MiB) get 413. The check uses `Content-Length` before reading, or counts while reading a chunked body; the latter raises an `HTTPException`, because FastAPI turns any other exception raised while it reads a body into a 400.
+  - A token bucket per client address (`MDE_RATE_LIMIT_PER_MINUTE` 240, burst 60) answers 429 with `Retry-After`. Health checks and CORS preflights are exempt. The README explains `--proxy-headers` for deployments behind a proxy.
+  - CORS stays the outermost layer, so browsers can read 413, 429 and 503 responses. They can also read `Retry-After`, `X-Cache` and `X-Result-Complete`, which are now exposed.
+- **4.5 Streams:**
+  - `stream-batch` takes a `seed`. Sample *i* depends only on (seed, *i*), through `mathcore.graph.sampling.stream_seed`, which is SHA-256 and so the same in every process.
+  - The first event, `meta`, carries the seed, and every sample has the id `seed:i`. A client reconnecting with `Last-Event-ID` continues the same ensemble after sample *i*.
+  - Keep-alive comments go out while a sample is being computed, and `retry:` sets the reconnection delay.
+  - The web client now parses event ids and reconnects after a dropped connection: up to 3 times in a row without progress, resuming each time. This was checked in Node against a server that drops the connection mid-stream: all 5 samples arrived, none twice.
+- **Handed over from Phase 3:** `test_process_algebraic_cone` now runs with the maximum symbolic budget and checks that the symbolic stage completed. It tests what SymPy finds, not how fast.
+- **Checked live** (uvicorn with 2 workers and a 0.5 s request limit):
+  - `/health` answered in 5 ms while the workers were starting.
+  - The first computation waited 15 s for a ready worker; the repeat was a cache hit in 4 ms, with CORS headers.
+  - The variety example got a 504 after 0.59 s. As a job it succeeded in 0.76 s, and its event stream went running → succeeded.
+  - Cancelling a running job killed its worker (restarts went from 1 to 2).
+  - A 5 MB body got 413, and the 55th request of a burst got 429.
+- **Numbers:**
+
+  | Check | Result |
+  |---|---|
+  | mathcore | 805 tests, 95.0% branch coverage |
+  | backend | 223 tests, 89.6% coverage. Includes 10 tests with real worker processes: every domain's example round-trips, time limit, cancel, full line, dead worker, unpicklable result, shutdown |
+  | static checks | ruff, mypy (97 files) and the import contracts pass |
+  | frontend | `tsc`, ESLint, `check:api` and `next build` pass |
+- **Not done here:**
+  - The Docker image was not rebuilt locally; CI's Docker smoke test covers it.
+  - The web app does not yet offer "run as a job" when a request gets 504. It shows the 504's message, which says what to do. Phase 5 builds that on TanStack Query.
+
 ---
 
 ### Phase 5: Frontend rebuild · ~2 weeks
