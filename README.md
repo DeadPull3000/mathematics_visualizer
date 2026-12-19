@@ -27,10 +27,11 @@ You give the engine a mathematical object: a graph, a knot, a surface, a polynom
 | Boolean circuits | Formula using NOT, AND, XOR, OR | Circuit graph, depth, gate count, fan-in, critical path |
 | Topological data analysis | Noisy point cloud sampled from a shape | H₀ and H₁ persistence barcodes (Ripser) |
 | Weisfeiler–Lehman | Two graphs | 1-WL colour refinement, and an exact isomorphism verdict (VF2++) |
+| Graph polynomials | Graph | Exact characteristic, Laplacian and chromatic polynomials over the integers, factored; spanning-tree count; chromatic number |
 | Batches and the oracle | Random graphs, optionally streamed | Invariants for each graph, then an SVD search for linear and polynomial relations between them |
 | GNN playground | Graph | GCN, GAT and GraphSAGE message passing with gradient saliency (untrained, fixed seed) |
 
-Every domain also has written commentary (`/api/narrate`), and explorations can be saved to sessions in SQLite.
+Every domain also has written commentary (`/api/v1/narrate`), and explorations can be saved to sessions in SQLite.
 
 ---
 
@@ -101,24 +102,29 @@ To install it alone, without FastAPI or pydantic: `uv sync --package mathcore` (
 
 ## API
 
-The interactive reference is at `/docs` once the backend is running. The endpoints are:
+The interactive reference is at `/docs` once the backend is running. Every domain is described by one
+plugin in `backend/src/mde/domains/`, and its route, manifest and cache policy are generated from it:
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/process-object` | Graph topology |
-| `POST /api/frontiers/ihara`, `/ricci`, `/tropical` | Graph frontiers and tropical curves |
-| `POST /api/process-knot`, `/process-manifold`, `/process-algebraic`, `/process-circuit`, `/process-tda`, `/process-wl` | The other domains |
-| `POST /api/process-batch`, `GET /api/stream-batch`, `POST /api/process-oracle` | Random batches (SSE stream) and law discovery |
-| `POST /api/gnn-inspect`, `POST /api/narrate` | GNN playground and commentary |
-| `/api/sessions…`, `/api/domains…`, `/api/cache/…`, `GET /health` | Persistence, domain manifests, cache, liveness |
+| `GET /api/v1/domains` | Every domain's manifest: input and result JSON Schemas, renderer kind, measured cost, examples |
+| `GET /api/v1/domains/{id}` | One manifest |
+| `POST /api/v1/domains/{id}` | Compute. Ids: `graph`, `surface`, `knot`, `circuit`, `variety`, `batch`, `tda`, `isomorphism`, `polynomials`, `oracle`, `gnn`, `ihara`, `ricci`, `tropical` |
+| `GET /api/v1/stream-batch` | A random batch, streamed sample by sample (Server-Sent Events) |
+| `POST /api/v1/narrate`, `POST /api/v1/export-python` | Commentary on a result; a graph as a runnable Python script |
+| `/api/v1/sessions…`, `/api/v1/cache/…`, `GET /health` | Persistence, cache, liveness |
 
-For example:
+Input the user can fix gets HTTP 400 with the reason; an invalid request body gets 422. For example:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/process-object \
+curl -X POST http://127.0.0.1:8000/api/v1/domains/polynomials \
   -H 'Content-Type: application/json' \
   -d '{"input_type": "formula", "raw_data": "C_6"}'
 ```
+
+The paths from before v1 (`/api/process-object`, `/api/frontiers/ricci`, …) still work and return the same
+bodies. They are hidden from the schema and send `Deprecation: true` with a `Link` header naming the v1 path.
+To add a domain, see [docs/adding-a-domain.md](docs/adding-a-domain.md).
 
 Graph formulas are case-insensitive:
 
@@ -150,16 +156,19 @@ math-discovery-engine/
 │   └── tests/               # corpus, Hypothesis properties, budgets, provenance contract
 ├── backend/                 # FastAPI app `mde`: serves mathcore over HTTP
 │   ├── src/mde/
-│   │   ├── app.py           # application factory: CORS, cache, error handling
+│   │   ├── app.py           # application factory: cache, deprecation headers, CORS, error handling
 │   │   ├── config.py        # settings from MDE_* environment variables
-│   │   ├── models/          # request and response schemas, one module per domain
-│   │   ├── routes/          # HTTP endpoints, one module per domain
-│   │   └── services/        # orchestration across several mathcore computations
+│   │   ├── domains/         # one plugin per domain (contract.py), registered in registry.py
+│   │   ├── models/          # request and response schemas
+│   │   ├── routes/          # computation routes generated from the registry; manifests, sessions, cache
+│   │   ├── services/        # orchestration across several mathcore computations
+│   │   └── openapi.py       # writes the OpenAPI document the frontend types are generated from
 │   └── tests/
 ├── frontend/                # Next.js 16 · React 19 · TypeScript · three.js
 │   ├── app/                 # the page
-│   ├── components/          # viewport, input panels, result views
-│   └── lib/api.ts           # typed API client
+│   ├── components/          # viewport, input panels, result views; generic/ for schema-driven domains
+│   ├── hooks/useDomains.ts  # the sidebar's domains, from GET /api/v1/domains
+│   └── lib/                 # api.ts (client), generated/ (OpenAPI document and types), api-drift.ts
 └── docker-compose.yml
 docs/AUDIT-AND-ARCHITECTURE.md   # audit, target architecture and phased plan
 ```
@@ -179,9 +188,17 @@ uv run mypy
 (cd mathcore && uv run lint-imports)           # mathcore must not import the web layer
 
 # frontend/
+npm run check:api                              # generated types match lib/generated/openapi.json
 npm run typecheck
 npm run lint
 npm run build
+```
+
+When you change a request or response model, regenerate the schema and the types, and commit both. CI fails when either is stale:
+
+```bash
+(cd backend && uv run python -m mde.openapi ../frontend/lib/generated/openapi.json)
+(cd frontend && npm run generate:api)
 ```
 
 CI also installs mathcore on its own and checks that FastAPI and pydantic are absent, builds both Docker images, and smoke-tests the running stack.
@@ -190,7 +207,7 @@ Branches: `main` is stable. Work happens on `feat/*` and `fix/*` branches and is
 
 ## Roadmap
 
-The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phases 0 (security and correctness fixes), 1 (packaging, configuration, CI, Docker) and 2 (the standalone, tested `mathcore` library) are done. Next comes Phase 3: one declaration per domain, from which the API routes and the frontend are generated.
+The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phases 0 (security and correctness fixes), 1 (packaging, configuration, CI, Docker), 2 (the standalone, tested `mathcore` library) and 3 (one plugin per domain, `/api/v1`, a generated TypeScript client) are done. Next comes Phase 4: computations in a process pool with hard time limits, and long jobs that can be followed and cancelled.
 
 ## License
 

@@ -673,6 +673,47 @@ This phase gives the most return for the effort. It is what turns nine special c
 
 **Phase complete when:** adding a new domain takes two files, and the frontend can't fall out of sync with the backend.
 
+#### Phase 3 outcome (implemented)
+
+- **3.1 Contract:**
+  - `mde/domains/contract.py` defines `DomainPlugin`: id, name, summary, docs, category, input and result models, a `compute` function, a renderer kind, a cost-model key into `mathcore.limits`, examples, an optional legacy path, whether results may be cached, and an optional sidebar `Workspace`.
+  - Registration fails at start-up if an id or legacy path is taken, the id is not a short slug, the cost model does not exist, or an example does not validate.
+  - `GET /api/v1/domains` serves each manifest: input and result JSON Schemas, renderer, measured cost (hard limit, measured range, predicted seconds at the limit), examples and sidebar entry. Schemas are generated once at start-up.
+- **3.2 Domains:**
+  - 14 plugins, one module each, registered explicitly in `registry.py`. Nine have a sidebar workspace: surface, graph, knot, circuit, variety, batch, tda, isomorphism and the new polynomials domain. Five are used inside other views: oracle, gnn, ihara, ricci and tropical.
+  - `POST /api/v1/domains/{id}` is generated from the registry, with operation id `compute_{id}`. A plugin's `ValueError` becomes 400 with its message. Anything else becomes 500 with a reference id, including a result that fails its own model, which the frontier routes used to report as a 400.
+  - Nine per-domain route modules were deleted.
+  - Recorded responses for 71 deterministic requests are byte-identical on the legacy paths and on their `/api/v1` successors. The exceptions are `/api/domains`, which changed shape on purpose, and the random TDA bar counts.
+- **3.3 Frontend:**
+  - The hard-coded `DOMAINS` list is gone. `hooks/useDomains.ts` fetches the manifests, and the sidebar shows loading, error and retry states.
+  - Views are chosen by renderer kind, not by domain id. A domain with the generic `invariants-table` renderer gets a form built from its input schema and a results table built from its result schema (`components/generic/`). The graph polynomials domain uses this and needed no frontend code.
+  - Pre-v1 ids (`topology`, `combinatorics`, …) are mapped to the new ones for saved sessions and the curriculum.
+- **3.4 Generated client:**
+  - `python -m mde.openapi` writes a deterministic OpenAPI document to `frontend/lib/generated/openapi.json`, and `openapi-typescript` generates `api.ts` from it.
+  - Request types in `lib/api.ts` are now aliases of the generated ones.
+  - Response types stay hand-written, because the UI relies on narrower shapes than some backend models declare (for example `KnotNode[]` where the backend says "list of objects"). `lib/api-drift.ts` makes `tsc` fail when their field names drift from the schema in either direction. Replacing them with precise backend models is Phase 5 work.
+  - CI regenerates the document and fails on a diff, and `npm run check:api` fails when the types are stale.
+- **3.5 Versioning and caching:**
+  - Everything is under `/api/v1`. The old paths still answer, hidden from the schema, with `Deprecation: true` and a `Link: <…>; rel="successor-version"` header.
+  - The cache policy is derived from the registry. The frontier domains are cached now, the sampled batch domain is not, and a legacy path shares cache entries with its successor.
+- **3.6 Tenth domain:**
+  - `docs/adding-a-domain.md` walks through adding a domain, using graph polynomials (`mathcore.graph.polynomials`).
+  - The domain computes exact characteristic and Laplacian polynomials over the integers (Berkowitz), the spanning-tree count from the matrix-tree theorem, and the chromatic polynomial with the chromatic number, all factored over the integers.
+  - The chromatic polynomial is computed block by block, since P(G) = ∏P(B)/x^(b−1). Bridges, cycles and cliques have closed forms. Other blocks are counted exactly by a subset programme over partitions into independent sets, capped at 15 vertices. Above the cap the result is `partial`, never a guess. On the Petersen graph this takes 4 ms, where `networkx.chromatic_polynomial` takes 53 s.
+  - Cost model `graph.polynomials`: 2.5 s at the 60-vertex limit.
+  - Tests check known answers (Petersen, Cayley's formula, K_{m,n}, cycles, cliques, trees, the 4 × 4 grid's 100,352 spanning trees). Hypothesis properties compare against brute-force colouring counts, reduced-Laplacian determinants and the edge and triangle counts in the characteristic polynomial's coefficients.
+- **Checked end to end in a browser** (headless Edge, driven over the DevTools protocol, against the production build): the sidebar comes from the manifests; the generic form posts to the manifest's endpoint; the table shows Petersen's exact results; the 4 × 4 grid comes back partial with its note; the bespoke knot view still works.
+- **Bugs found on the way:**
+  - **Cache hits had no CORS headers.** The CORS middleware was the innermost layer, and the cache middleware returns hits without calling it, so browsers rejected every repeated identical computation. CORS is now the outermost middleware, with a regression test.
+  - The curriculum's graph labs launched into the surfaces view.
+  - The graph view's narration fell through to the generic narrator, because it sent the frontend's domain id. The narrator now accepts registry ids.
+  - The tropical inspector in the variety view read a `formula` field that the API never sends.
+  - A mathcore timeout test passed or failed depending on SymPy's cache. It now uses stubs that are always slow.
+- **Numbers:** mathcore 804 tests at 95.0% branch coverage; backend 179 tests at 87.6%; ruff, mypy (87 files), import contracts, `tsc`, ESLint, `check:api` and `next build` pass.
+- **Handed to later phases:**
+  - The backend test `test_process_algebraic_cone` needs SymPy to solve within the 5 s budget, so it can fail on a heavily loaded machine. Phase 4's process pool and per-request time limits should make the budget a CPU budget.
+  - A pre-existing, moderate npm advisory (ReDoS in `semver`, reached through the dev tools `conf` and `is-bun-module`). It is dev-only and does not fail the production audit in CI.
+
 ---
 
 ### Phase 4: Execution runtime · ~1 week
