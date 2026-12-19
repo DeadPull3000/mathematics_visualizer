@@ -10,6 +10,7 @@ and passing it back reproduces the same graphs.
 
 from __future__ import annotations
 
+import hashlib
 import random
 import secrets
 
@@ -29,6 +30,15 @@ Sample = dict[str, float | int]
 def new_seed() -> int:
     """A fresh 63-bit seed from the operating system's entropy source."""
     return secrets.randbits(63)
+
+
+def stream_seed(seed: int, index: int) -> int:
+    """
+    The seed of sample ``index`` of a streamed ensemble with seed ``seed``. Each sample depends only on
+    (seed, index), so a stream can resume at any index and still produce the same ensemble.
+    """
+    digest = hashlib.sha256(f"mathcore.stream:{seed}:{index}".encode()).digest()
+    return int.from_bytes(digest[:8], "big") >> 1
 
 
 def _sample(sample_id: int, rng: random.Random) -> Sample:

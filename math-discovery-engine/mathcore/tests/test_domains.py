@@ -17,7 +17,7 @@ from mathcore import calibrate
 from mathcore.circuit.boolean import parse_boolean_circuit
 from mathcore.expressions import ExpressionError, evaluate, parse_expression, polynomial_degree, to_sympy
 from mathcore.graph.parsing import MAX_NODES, parse_edge_list, parse_formula, parse_json
-from mathcore.graph.sampling import generate_batch_data, generate_single_sample
+from mathcore.graph.sampling import generate_batch_data, generate_single_sample, stream_seed
 from mathcore.graph.summary import graph_summary
 from mathcore.knot.torus import generate_torus_knot
 from mathcore.manifold.surfaces import generate_manifold
@@ -376,6 +376,14 @@ def test_torus_knot_sampling_is_validated():
         generate_torus_knot(4, 2)
     with pytest.raises(ValueError, match="between 1 and"):
         generate_torus_knot(0, 3)
+
+
+def test_stream_seeds_depend_only_on_the_ensemble_seed_and_the_index():
+    seeds = [stream_seed(7, index) for index in range(200)]
+    assert seeds == [stream_seed(7, index) for index in range(200)]
+    assert len(set(seeds)) == 200 and all(0 <= seed < 2**63 for seed in seeds)
+    assert stream_seed(8, 0) != stream_seed(7, 0)
+    assert stream_seed(7, 3) == 3734971185201626136  # sha256, so the same in every process and on every platform
 
 
 def test_samples_are_reproducible_from_their_seed():
