@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, type Dispatch } from "react";
 
-import { ApiError, errorMessage, processOracle, streamBatch, type BatchDataPoint } from "@/lib/api";
+import { ApiError, errorMessage, runAsJob, streamBatch, type BatchDataPoint, type OracleResponse } from "@/lib/api";
 import type { Action } from "@/state/workbench";
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
@@ -48,22 +48,31 @@ export function useBatchTools(dispatch: Dispatch<Action>, data: BatchDataPoint[]
   const stopStream = useCallback(() => stream.current?.abort(), []);
   useEffect(() => () => stream.current?.abort(), []);
 
+  // A job, not a request: a large batch on a busy server can need longer than a request may take.
+  // Its failure is reported beside the button, because the batch itself is still good.
+  const asking = useRef<AbortController | null>(null);
   const oracle = useMutation({
-    mutationFn: (rows: BatchDataPoint[]) =>
-      processOracle({ batch_data: rows as unknown as Record<string, number>[] }),
-    onMutate: () => dispatch({ type: "oracle", oracle: null }),
-    onSuccess: (response) => dispatch({ type: "oracle", oracle: response }),
-    onError: (error) =>
-      dispatch({
-        type: "computeFailed",
-        failure: { message: errorMessage(error), status: error instanceof ApiError ? error.status : 0 },
-      }),
+    mutationFn: async (rows: BatchDataPoint[]) => {
+      const own = new AbortController();
+      asking.current = own;
+      dispatch({ type: "oracle", oracle: null });
+      const response = (await runAsJob("oracle", { batch_data: rows }, { signal: own.signal })) as unknown as OracleResponse;
+      if (!own.signal.aborted) dispatch({ type: "oracle", oracle: response });
+    },
   });
 
-  const { mutate } = oracle;
+  const { mutate, reset } = oracle;
+  // Laws belong to the batch they were found in: a new batch, or none, drops the question.
+  useEffect(
+    () => () => {
+      asking.current?.abort();
+      reset();
+    },
+    [data, reset]
+  );
   const divine = useCallback(() => {
     if (data && data.length > 0) mutate(data);
   }, [data, mutate]);
 
-  return { startStream, stopStream, divine, divining: oracle.isPending };
+  return { startStream, stopStream, divine, divining: oracle.isPending, divineError: oracle.error && errorMessage(oracle.error) };
 }

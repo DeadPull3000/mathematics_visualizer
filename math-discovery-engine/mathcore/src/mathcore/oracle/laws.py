@@ -231,7 +231,12 @@ def _atlas() -> _Atlas:
     graphs = nx.graph_atlas_g()[1:]
     connectivity = []
     for G in graphs:
-        spectrum = np.linalg.eigvalsh(nx.laplacian_matrix(G).toarray().astype(float))
+        # Written out: networkx builds a sparse matrix per graph, which takes ten times as long at this size.
+        laplacian = np.zeros((len(G), len(G)))  # the atlas numbers its vertices from 0
+        for u, v in G.edges():
+            laplacian[u, v] = laplacian[v, u] = -1.0
+        np.fill_diagonal(laplacian, -laplacian.sum(axis=1))
+        spectrum = np.linalg.eigvalsh(laplacian)
         connectivity.append(float(spectrum[1]) if len(spectrum) > 1 else 0.0)
     columns = {
         "vertices": np.array([G.number_of_nodes() for G in graphs], dtype=float),

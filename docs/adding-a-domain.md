@@ -173,7 +173,8 @@ A bespoke view takes more work:
    the request body (throw an `Error` with a helpful message when the input is incomplete). `app/page.tsx` needs no
    change: it looks the selected domain's renderer up there.
 4. Draw the result in `components/Microscope.tsx`. Pass 3D views stable props (`useMemo` for anything derived), or
-   the scene is rebuilt on every keystroke. Give every control a label, and keep text at 4.5:1 contrast or more
+   the scene is rebuilt on every keystroke. To let people compare results, list the invariants for your renderer in
+   `frontend/lib/facts.ts`; to offer sweeps, add a preset in `frontend/lib/sweep.ts`. Give every control a label, and keep text at 4.5:1 contrast or more
    against its background.
 5. Add the domain to `DOMAINS` in `frontend/e2e/smoke.spec.ts`. The smoke test computes its default input in a
    browser and runs axe on the page.

@@ -893,6 +893,27 @@ Work through the list in §2.3 in order. Each item is now a self-contained chang
 | 9 | `mathcore` notebook client on PyPI |
 | 10 | Third-party domain plugins |
 
+#### Phase 7 outcome
+
+Done on `feat/phase-7-capabilities`. All ten items are built; item 9 is not on PyPI.
+
+- **7.1 Graph editor** (`lib/drawing.ts`, `components/workbench/GraphEditor.tsx`). A **Draw** tab next to the edge list: add, move, join and delete vertices by mouse or keyboard, with undo. It recomputes 0.4 s after the last change, and can take over the graph on screen. Up to 60 vertices. Positions are part of the input, so a link or a saved result opens with the same drawing.
+- **7.2 Comparison** (`lib/facts.ts`, `components/explore/ComparePanel.tsx`). Up to four pinned results per domain next to the one on screen, showing the invariants that differ. When all agree, it says that this does not make two graphs the same, and points to the isomorphism test. Pins last until the page is closed.
+- **7.3 Sweeps** (`lib/sweep.ts`, `components/explore/SweepPanel.tsx`). An input with `{t}` in it, computed for up to 40 values: a line chart with a readout, playback, and a table of the values. For graphs, graph polynomials, knots and varieties. Steps run one after another and wait when the server is busy.
+- **7.4 Oracle v2** (`mathcore/oracle/laws.py`). Columns are scaled, each equation is found on 70% of the batch and tested on the other 30%, and survivors are checked against all 1,252 graphs with up to 7 vertices. The UI says "evidence, not a proof". It used to show "Confidence: 100%" next to every equation, whatever the evidence.
+  - The web app runs the oracle as a background job. As a plain request it could time out on a busy machine; the error then hid the batch, and the offered retry drew a new batch instead of asking the oracle again.
+- **7.5 Torsion** (`mathcore/smith.py`). Homology over the integers by Smith normal form. The result view shows H₁ as a group, for example ℤ/2 for the projective plane.
+- **7.6 Certificates** (`mathcore/graph/certificates.py`, the `certificates` domain). A witness for each of seven yes or no questions, planarity included. A separate checker verifies each one.
+  - Found on the way: cutting a vertex's only edge also deleted the vertex, which changed β₀. It now stays, isolated.
+- **7.7 Exports** (`mathcore/export.py`, `POST /api/v1/export`). Python, SageMath, Macaulay2 and TikZ, for the domains that declare them.
+- **7.8 Guided labs** (`backend/src/mde/labs/`). Five labs with 14 steps, stored as JSON. The server checks the answers and does not send them with the lab. They replace the old curriculum dialog, whose text mixed up λ₁ and λ₂.
+- **7.9 Notebook client** (`client/`). Standard library only: compute, run jobs, export, and make or open share links. **Different from the plan:** it is installed from the repository. Publishing to PyPI is the owner's decision, and it needs an account and a name.
+- **7.10 Plugins** (`backend/src/mde/domains/external.py`). An installed package adds a domain through the `mde.domains` entry point. A broken plugin is logged and left out. There is no sandbox. `examples/mde-partitions` is a working example.
+- **Checks:** 873 mathcore, 397 backend and 135 frontend unit tests, and 38 browser tests in Edge with axe. The exported Python scripts are run by the tests. Not checked:
+  - SageMath, Macaulay2 and TikZ exports were never run, because none of those programs is installed here. Tests only read the files back and compare them with the input.
+  - The Docker images have not been built since Phase 4.
+  - CI has never run, because nothing has been pushed.
+
 ---
 
 ## 5. Why this order

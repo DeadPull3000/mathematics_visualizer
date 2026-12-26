@@ -16,7 +16,7 @@ const QUESTIONS: Record<CertificateInfo["claim"], [yes: string, no: string]> = {
   planar: ["Planar", "Not planar"],
 };
 
-const words = (name: string) => name.replace(/_/g, " ");
+const words = (name: string) => name.replace(/_/g, " ").replace(/euler|kuratowski/, (n) => n[0].toUpperCase() + n.slice(1));
 
 function valueText(name: string, value: unknown): string {
   if (Array.isArray(value)) {

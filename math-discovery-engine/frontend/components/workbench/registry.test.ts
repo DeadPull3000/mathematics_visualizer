@@ -30,6 +30,8 @@ describe("renderer registry", () => {
       .toThrow(/No file loaded/);
     expect(() => graphRequestBody(withInputs({ graph: { ...graph, mode: "formula", formula: "  " } }).inputs, PLACEHOLDER_DOMAIN))
       .toThrow(/Formula is empty/);
+    expect(() => graphRequestBody(withInputs({ graph: { ...graph, mode: "draw" } }).inputs, PLACEHOLDER_DOMAIN))
+      .toThrow(/canvas is empty/);
   });
 
   it("explains what is missing instead of sending an empty formula", () => {
@@ -57,6 +59,7 @@ describe("renderer registry", () => {
       ["graph-3d", { graph: { ...graph, mode: "formula", formula: "C_6" } }],
       ["graph-3d", { graph: { ...graph, mode: "paste", pasted: "0 1\n1 2" } }],
       ["graph-3d", { graph: { ...graph, mode: "upload", file: '{"edges": []}' } }],
+      ["graph-3d", { graph: { ...graph, mode: "draw", drawing: { vertices: [{ id: 0, x: 40, y: 50 }, { id: 1, x: 90, y: 60 }], edges: [[0, 1]] } } }],
       ["surface-mesh", { surface: { ...surface, shape: "Torus", deformation: "ripple" } }],
       ["surface-mesh", { surface: { ...surface, shape: "Custom", exprX: "u", uMin: "1", vMax: "2.5" } }],
       ["knot-3d", { knot: { formula: "T_5_2" } }],
@@ -81,7 +84,9 @@ describe("renderer registry", () => {
     const nonsense = new Proxy({}, { get: () => ({ evil: true }) });
     for (const feature of Object.values(FEATURES)) {
       const [inputs] = Object.values(feature.restore(nonsense, initialState.inputs));
-      for (const value of Object.values(inputs as object)) expect(["string", "number"]).toContain(typeof value);
+      for (const value of Object.values(inputs as object)) {
+        if (value !== initialState.inputs.graph.drawing) expect(["string", "number"]).toContain(typeof value);
+      }
     }
   });
 

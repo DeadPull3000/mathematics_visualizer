@@ -14,6 +14,8 @@ import { Microscope } from "@/components/Microscope";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { RightPanel } from "@/components/RightPanel";
 import { Sidebar } from "@/components/Sidebar";
+import { ComparePanel } from "@/components/explore/ComparePanel";
+import { SweepPanel } from "@/components/explore/SweepPanel";
 import { initialValues, type JsonSchema } from "@/components/generic/schema";
 import { ActionBar } from "@/components/workbench/ActionBar";
 import { PanelBoundary } from "@/components/workbench/PanelBoundary";
@@ -24,8 +26,11 @@ import { useCompute } from "@/hooks/useCompute";
 import { useDomains } from "@/hooks/useDomains";
 import { useLabs } from "@/hooks/useLabs";
 import { useSharedLink } from "@/hooks/useSharedLink";
+import type { SweepStep } from "@/hooks/useSweep";
 import type { LabInfo, LabStep } from "@/lib/api";
+import { factsOf } from "@/lib/facts";
 import { graphBody } from "@/lib/graph-text";
+import { SWEEPS } from "@/lib/sweep";
 import {
   computationLabel,
   edgesAfterCut,
@@ -99,15 +104,20 @@ export default function HomePage() {
     [clearLink, openRequest]
   );
 
-  const handleCompute = useCallback(() => {
-    clearLink();
-    try {
-      const request = feature.request(state, domain);
-      run({ domain, slot: slotFor(domain.renderer), transform: feature.transform, ...request });
-    } catch (error) {
-      fail(error); // incomplete input: the request builder says what is missing
-    }
-  }, [feature, state, domain, run, fail, clearLink]);
+  const computeInput = useCallback(
+    (keep: boolean) => {
+      clearLink();
+      try {
+        const request = feature.request(state, domain);
+        run({ domain, slot: slotFor(domain.renderer), transform: feature.transform, keep, ...request });
+      } catch (error) {
+        fail(error); // incomplete input: the request builder says what is missing
+      }
+    },
+    [feature, state, domain, run, fail, clearLink]
+  );
+  const handleCompute = useCallback(() => computeInput(false), [computeInput]);
+  const handleLiveCompute = useCallback(() => computeInput(true), [computeInput]);
 
   const handleSelect = useCallback(
     (next: Domain) => {
@@ -171,6 +181,22 @@ export default function HomePage() {
     () => computation && { domainId: computation.domainId, request: replayRequest(computation), label },
     [computation, label]
   );
+  const result = results[slotFor(domain.renderer)];
+  const facts = useMemo(() => (result == null ? [] : factsOf(domain.renderer, result)), [domain.renderer, result]);
+  const comparable = saveable && facts.length > 0 ? { ...saveable, label: label.replace(/^Origin: /, ""), facts } : null;
+  const showSweepStep = (step: SweepStep) => {
+    cancel();
+    clearLink();
+    dispatch({ type: "openRequest", domainId: domain.id, inputs: feature.restore(step.body, inputs), deletedSurfaceNodes: [] });
+    dispatch({
+      type: "computeSucceeded",
+      slot: slotFor(domain.renderer),
+      result: step.result,
+      computation: { domainId: domain.id, body: step.body, provenance: step.provenance ?? null },
+      ledger: `Sweep: ${step.text}`,
+      now: Date.now(),
+    });
+  };
   const sampled = domain.renderer === "dataset" ? ("batch" as const) : domain.renderer === "point-cloud" ? ("tda" as const) : null;
   const keepSeed = (seed: number) => {
     if (sampled) dispatch({ type: "input", slice: sampled, patch: { seed: String(seed) } });
@@ -260,7 +286,7 @@ export default function HomePage() {
                 <span style={{ color: "#A3A7A9", fontSize: 10 }}>{feature.inputHint}</span>
               </div>
               <PanelBoundary title="The input panel">
-                <Input domain={domain} state={state} dispatch={dispatch} onCompute={handleCompute} isComputing={compute.isRunning} />
+                <Input domain={domain} state={state} dispatch={dispatch} onCompute={handleCompute} onLiveCompute={handleLiveCompute} isComputing={compute.isRunning} />
               </PanelBoundary>
             </section>
 
@@ -282,6 +308,7 @@ export default function HomePage() {
                       onStopStream: batch.stopStream,
                       canDivine: !!results.dataset?.length,
                       divining: batch.divining,
+                      divineError: batch.divineError,
                       onDivine: batch.divine,
                     }
                   : undefined
@@ -322,6 +349,22 @@ export default function HomePage() {
 
             {provenance && (
               <ProvenancePanel provenance={provenance} onKeepSeed={sampled ? keepSeed : undefined} />
+            )}
+
+            <PanelBoundary title="The comparison">
+              <ComparePanel
+                pins={state.pins.filter((pin) => pin.domainId === domain.id)}
+                current={comparable}
+                isGraph={isGraph}
+                onPin={() => comparable && dispatch({ type: "pin", pin: { ...comparable, id: `${Date.now()}-${state.pins.length}` } })}
+                onUnpin={(id) => dispatch({ type: "unpin", id })}
+                onOpen={handleOpenSaved}
+              />
+            </PanelBoundary>
+            {SWEEPS[domain.id] && (
+              <PanelBoundary key={domain.id} title="The sweep">
+                <SweepPanel domain={domain} onShow={showSweepStep} />
+              </PanelBoundary>
             )}
           </main>
 

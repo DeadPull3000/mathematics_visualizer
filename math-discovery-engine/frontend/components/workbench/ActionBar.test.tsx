@@ -60,10 +60,11 @@ describe("ActionBar", () => {
   });
 
   it("batch tools: stream, stop and divine", async () => {
-    const batch = { streaming: null, onStream: vi.fn(), onStopStream: vi.fn(), canDivine: false, divining: false, onDivine: vi.fn() };
+    const batch = { streaming: null, onStream: vi.fn(), onStopStream: vi.fn(), canDivine: false, divining: false, divineError: "ran too long", onDivine: vi.fn() };
     setup({ feature: featureFor("dataset"), batch });
     expect(screen.getByRole("button", { name: /generate conjecture/i })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /stream/i }));
     expect(batch.onStream).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert")).toHaveTextContent("No conjectures: ran too long");
   });
 });

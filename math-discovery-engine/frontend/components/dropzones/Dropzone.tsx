@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useCallback } from "react";
+import React, { useRef, useCallback, type ReactNode } from "react";
 import { Domain, InputMode } from "@/types/domain";
 
 export interface DropzoneProps {
@@ -14,6 +14,8 @@ export interface DropzoneProps {
   onFileLoad: (raw: string) => void;
   isDragging: boolean;
   setIsDragging: (v: boolean) => void;
+  /** The drawing canvas, shown in the "draw" mode. */
+  editor: ReactNode;
 }
 
 export function Dropzone({
@@ -27,6 +29,7 @@ export function Dropzone({
   onFileLoad,
   isDragging,
   setIsDragging,
+  editor,
 }: DropzoneProps) {
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -53,6 +56,7 @@ export function Dropzone({
     { id: "upload", label: "Upload JSON" },
     { id: "paste", label: "Edge List" },
     { id: "formula", label: "Formula" },
+    { id: "draw", label: "Draw" },
   ];
 
   return (
@@ -183,6 +187,8 @@ export function Dropzone({
           />
         </div>
       )}
+
+      {inputMode === "draw" && editor}
 
       {/* Paste — edge_list */}
       {inputMode === "paste" && (

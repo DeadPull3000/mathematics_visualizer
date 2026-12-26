@@ -28,8 +28,17 @@ You give the engine a mathematical object: a graph, a knot, a surface, a polynom
 | Topological data analysis | Noisy point cloud sampled from a shape | H₀ and H₁ persistence barcodes (Ripser) |
 | Weisfeiler–Lehman | Two graphs | 1-WL colour refinement, and an exact isomorphism verdict (VF2++) |
 | Graph polynomials | Graph | Exact characteristic, Laplacian and chromatic polynomials over the integers, factored; spanning-tree count; chromatic number |
-| Batches and the oracle | Random graphs, optionally streamed | Invariants for each graph, then an SVD search for linear and polynomial relations between them |
+| Batches and the oracle | Random graphs, optionally streamed | Invariants for each graph, then a search for equations between them. Each is found on part of the batch, tested on the rest, and checked against every graph with up to 7 vertices |
+| Certificates | Graph | A checkable proof for each yes or no answer: a spanning tree, an odd cycle, an Euler circuit, a Kuratowski subdivision… |
 | GNN playground | Graph | GCN, GAT and GraphSAGE message passing with gradient saliency (untrained, fixed seed) |
+
+In the web app you can also:
+
+- **draw a graph** by mouse or keyboard, and see its invariants change as you draw;
+- **compare** up to four results of one domain, and see which invariants tell them apart;
+- **sweep a parameter**, for example `C_{t}` for t from 3 to 20, and plot or play back an invariant along it;
+- **export** a graph or polynomial as a Python, SageMath or Macaulay2 script, or as a TikZ picture;
+- work through five **guided labs** that check your answers.
 
 Every domain also has written commentary (`/api/v1/narrate`), and results can be saved to sessions in SQLite or shared as a link. Both keep the input and the random seed, and compute the result again when opened. Under each result, the app says how it was computed: exact, numerical (with an error bound when one is known) or heuristic, by which algorithm and with which library versions.
 
@@ -90,6 +99,7 @@ Computations run in worker processes, not in the web server. The main settings:
 | `MDE_LOG_FORMAT` | text | `json` writes one JSON object per line. Every line carries the request's id, which is also in the `X-Request-ID` response header |
 | `MDE_METRICS` | true | Prometheus counters at `GET /metrics`. Turn them off, or block the path at the proxy, if the API is public |
 | `MDE_OTEL_ENDPOINT` | unset | OTLP/HTTP URL for OpenTelemetry traces; needs `uv sync --extra otel` |
+| `MDE_PLUGINS` | true | Load the domains that other installed packages add. They run with the server's rights, so install only packages you trust |
 | `MDE_MAX_SESSIONS`, `MDE_MAX_EXPLORATIONS` | 200, 500 | Sessions per workspace and saved results per session; beyond them, HTTP 409 |
 
 Each worker imports every domain's libraries (torch included) before it takes work, which takes a few
@@ -105,9 +115,21 @@ one allowance.
 
 ---
 
-## Using the mathematics without the app
+## Using it from Python
 
-The computations live in `mathcore`, a Python library with no web framework and no I/O. The app uses it, and you can use it directly, for example from a notebook:
+**With a running engine**, `math-discovery-engine/client` is a small client for notebooks and scripts. It needs only the
+standard library, and its links open in the web app. It is not on PyPI; install it from this repository:
+
+```python
+# pip install ./math-discovery-engine/client
+from mde_client import Engine
+
+c6 = Engine().compute("graph", input_type="formula", raw_data="C_6")
+c6["topology"]["betti_numbers"]        # [1, 1, 0]
+print(c6.export("sage"))
+```
+
+**Without the app**, the computations live in `mathcore`, a Python library with no web framework and no I/O. The app uses it, and you can use it directly, for example from a notebook:
 
 ```python
 import networkx as nx
@@ -134,12 +156,14 @@ plugin in `backend/src/mde/domains/`, and its route, manifest and cache policy a
 |---|---|
 | `GET /api/v1/domains` | Every domain's manifest: input and result JSON Schemas, renderer kind, measured cost, examples |
 | `GET /api/v1/domains/{id}` | One manifest |
-| `POST /api/v1/domains/{id}` | Compute. Ids: `graph`, `surface`, `knot`, `circuit`, `variety`, `batch`, `tda`, `isomorphism`, `polynomials`, `oracle`, `gnn`, `ihara`, `ricci`, `tropical` |
+| `POST /api/v1/domains/{id}` | Compute. Ids: `graph`, `surface`, `knot`, `circuit`, `variety`, `batch`, `tda`, `isomorphism`, `polynomials`, `oracle`, `gnn`, `ihara`, `ricci`, `tropical`, `certificates` |
 | `POST /api/v1/jobs` | Start a computation in the background (`{"domain": id, "input": body}`): 202 with the job |
 | `GET /api/v1/jobs/{id}`, `GET /api/v1/jobs/{id}/events`, `DELETE /api/v1/jobs/{id}` | Poll a job, follow it (Server-Sent Events), cancel it |
 | `GET /api/v1/stream-batch` | A random batch, streamed sample by sample (Server-Sent Events). Give `seed` to reproduce one; a client that reconnects with `Last-Event-ID` continues where it stopped |
 | `GET /api/v1/runtime` | Worker pool and job counters |
-| `POST /api/v1/narrate`, `POST /api/v1/export-python` | Commentary on a result; a graph as a runnable Python script |
+| `POST /api/v1/narrate` | Commentary on a result |
+| `POST /api/v1/export` | A domain's input as a `python`, `sage`, `macaulay2` or `tikz` program. Each manifest lists the formats its domain has |
+| `GET /api/v1/labs`, `POST /api/v1/labs/{lab}/steps/{step}/answer` | The guided labs, without their answers; check an answer |
 | `/api/v1/sessions…` | Saved sessions. They belong to the `X-Workspace-Key` header, a random string of 32 to 128 characters that the web app makes once per browser; writing without one gets 401 |
 | `/api/v1/cache/…`, `GET /health`, `/health/live`, `/health/ready`, `/metrics` | Cache, liveness, readiness (503 until a worker can compute), Prometheus counters |
 
@@ -156,7 +180,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/domains/polynomials \
 
 The paths from before v1 (`/api/process-object`, `/api/frontiers/ricci`, …) still work and return the same
 bodies. They are hidden from the schema and send `Deprecation: true` with a `Link` header naming the v1 path.
-To add a domain, see [docs/adding-a-domain.md](docs/adding-a-domain.md).
+To add a domain, here or as a package of your own, see [docs/adding-a-domain.md](docs/adding-a-domain.md).
 
 Graph formulas are case-insensitive:
 
@@ -182,7 +206,9 @@ math-discovery-engine/
 │   │   ├── provenance.py    # Result[T]: value, exactness, error bound, algorithm, versions, cost
 │   │   ├── limits.py        # measured cost models and budgets; `python -m mathcore.calibrate` remeasures
 │   │   ├── expressions.py   # safe formula parser: an AST whitelist, never eval
-│   │   ├── graph/           # parsing, spectra, homology, families, isomorphism, saliency, sampling
+│   │   ├── smith.py         # Smith normal form over the integers, for torsion
+│   │   ├── export.py        # Python, SageMath, Macaulay2 and TikZ writers
+│   │   ├── graph/           # parsing, spectra, homology, certificates, families, isomorphism, sampling…
 │   │   └── knot/ manifold/ variety/ circuit/ tda/ frontiers/ oracle/ gnn/
 │   ├── corpus/              # objects with known invariants from the literature, checked in CI
 │   └── tests/               # corpus, Hypothesis properties, budgets, provenance contract
@@ -195,14 +221,19 @@ math-discovery-engine/
 │   │   ├── middleware.py    # body size and rate limits, timing and deprecation headers
 │   │   ├── models/          # request and response schemas
 │   │   ├── routes/          # computation routes generated from the registry; jobs, manifests, sessions, cache
+│   │   ├── labs/            # the guided labs: one JSON file each, in content/
 │   │   ├── services/        # orchestration across several mathcore computations
 │   │   └── openapi.py       # writes the OpenAPI document the frontend types are generated from
 │   └── tests/
+├── client/                  # mde-client: use a running engine from Python
+├── examples/mde-partitions/ # a domain in a package of its own
 ├── frontend/                # Next.js 16 · React 19 · TypeScript · TanStack Query · three.js
 │   ├── app/                 # the page and its providers (query client)
 │   ├── state/workbench.ts   # the workbench's state: one reducer, one slice per kind of input
 │   ├── components/          # viewport, input panels, result views; generic/ for schema-driven domains
-│   │   └── workbench/       # registry.tsx (renderer kind → input, labels, request), action bar, panel boundaries
+│   │   ├── workbench/       # registry.tsx (renderer kind → input, labels, request), graph editor, action bar
+│   │   ├── explore/         # comparing results, sweeping a parameter
+│   │   └── labs/            # the guided labs
 │   ├── hooks/               # useDomains, useCompute (cancellable, retried as a job after a 504), useBatchTools
 │   ├── lib/                 # api.ts (client: timeouts, AbortSignal, jobs, streams), generated/ (OpenAPI types)
 │   └── e2e/                 # Playwright smoke tests with axe
@@ -250,7 +281,7 @@ Branches: `main` is stable. Work happens on `feat/*` and `fix/*` branches and is
 
 ## Roadmap
 
-The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phases 0 (security and correctness fixes), 1 (packaging, configuration, CI, Docker), 2 (the standalone, tested `mathcore` library), 3 (one plugin per domain, `/api/v1`, a generated TypeScript client) and 4 (worker processes with hard time limits, background jobs, a bounded result cache, request limits, resumable streams) are done. Next comes Phase 5: the frontend's state, components and tests.
+The phased plan is in [docs/AUDIT-AND-ARCHITECTURE.md](docs/AUDIT-AND-ARCHITECTURE.md). Phases 0 (security and correctness fixes), 1 (packaging, configuration, CI, Docker), 2 (the standalone, tested `mathcore` library), 3 (one plugin per domain, `/api/v1`, a generated TypeScript client) and 4 (worker processes with hard time limits, background jobs, a bounded result cache, request limits, resumable streams), 5 (the frontend's state, components, accessibility and tests), 6 (provenance, sessions, share links, observability) and 7 (the editor, comparison, sweeps, certificates, torsion, exports, labs, notebook client and plugins) are done. Each phase's outcome in that document lists what was left out or not checked.
 
 ## License
 

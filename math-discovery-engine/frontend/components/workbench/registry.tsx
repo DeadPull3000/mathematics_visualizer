@@ -23,7 +23,9 @@ import type { BatchResponse, InputType, ManifoldRequest } from "@/lib/api";
 import type { Action, Inputs, ResultSlot, WorkbenchState } from "@/state/workbench";
 import { slotFor } from "@/state/workbench";
 import type { Domain, RendererKind } from "@/types/domain";
+import { drawingBody, readDrawing } from "@/lib/drawing";
 import { BatchConfig } from "./BatchConfig";
+import { GraphEditor } from "./GraphEditor";
 import { SeedField } from "./SeedField";
 
 export interface InputPanelProps {
@@ -31,6 +33,8 @@ export interface InputPanelProps {
   state: WorkbenchState;
   dispatch: Dispatch<Action>;
   onCompute: () => void;
+  /** Computes again without clearing the result on screen, for inputs that change continuously. */
+  onLiveCompute: () => void;
   isComputing: boolean;
 }
 
@@ -99,6 +103,10 @@ export function graphRequestBody(inputs: Inputs, domain: Domain): { input_type: 
       raw_data: required(graph.formula, "Formula is empty. Enter a formula such as K_5, C_6, or P_4."),
     };
   }
+  if (graph.mode === "draw") {
+    if (graph.drawing.vertices.length === 0) throw new Error("The canvas is empty. Click it to add a vertex.");
+    return drawingBody(graph.drawing);
+  }
   if (!graph.pasted.trim()) return { input_type: domain.defaultInputType, raw_data: domain.defaultRawData };
   return { input_type: "edge_list", raw_data: graph.pasted };
 }
@@ -123,8 +131,9 @@ export function surfaceRequestBody(state: WorkbenchState): ManifoldRequest {
   };
 }
 
-const GraphInput = ({ domain, state, dispatch }: InputPanelProps) => {
+const GraphInput = ({ domain, state, dispatch, onLiveCompute }: InputPanelProps) => {
   const graph = state.inputs.graph;
+  const result = state.results["graph-3d"];
   const set = (patch: Partial<Inputs["graph"]>) => dispatch({ type: "input", slice: "graph", patch });
   return (
     <Dropzone
@@ -138,6 +147,15 @@ const GraphInput = ({ domain, state, dispatch }: InputPanelProps) => {
       onFileLoad={(file) => set({ file, mode: "upload" })}
       isDragging={state.ui.dragging}
       setIsDragging={(value) => dispatch({ type: "toggle", flag: "dragging", value })}
+      editor={
+        <GraphEditor
+          drawing={graph.drawing}
+          onChange={(drawing) => set({ drawing })}
+          onLiveCompute={onLiveCompute}
+          onScreen={result ? { nodes: result.nodes, edges: result.edges } : null}
+          color={domain.color}
+        />
+      }
     />
   );
 };
@@ -255,12 +273,17 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
     edgeCuts: true,
     request: (state, domain) => {
       const body = graphRequestBody(state.inputs, domain);
-      return { body, ledger: `Origin: ${clip(body.raw_data)}` };
+      const { mode, drawing } = state.inputs.graph;
+      const origin = mode === "draw" ? `drawing, ${drawing.vertices.length} vertices, ${drawing.edges.length} edges` : clip(body.raw_data);
+      return { body, ledger: `Origin: ${origin}` };
     },
     restore: ({ input_type, raw_data }, { graph }) => {
       const raw = text(raw_data);
       if (input_type === "formula") return { graph: { ...graph, mode: "formula", formula: raw } };
-      if (input_type === "json") return { graph: { ...graph, mode: "upload", file: raw } };
+      if (input_type === "json") {
+        const drawing = readDrawing(raw);
+        return { graph: drawing ? { ...graph, mode: "draw", drawing } : { ...graph, mode: "upload", file: raw } };
+      }
       return { graph: { ...graph, mode: "paste", pasted: raw } };
     },
   },

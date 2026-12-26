@@ -26,7 +26,7 @@ export type Domain = {
   manifest: DomainManifest | null;
 };
 
-export type InputMode = "upload" | "paste" | "formula";
+export type InputMode = "upload" | "paste" | "formula" | "draw";
 
 /** Renderers with a bespoke view in this app. Any other renderer gets the generic form and table. */
 export const BESPOKE_RENDERERS: ReadonlySet<RendererKind> = new Set<RendererKind>([

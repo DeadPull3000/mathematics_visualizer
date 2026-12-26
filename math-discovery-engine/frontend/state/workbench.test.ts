@@ -8,6 +8,7 @@ import {
   replayRequest,
   slotFor,
   workbenchReducer,
+  type Action,
   type Computation,
   type WorkbenchState,
 } from "./workbench";
@@ -88,6 +89,23 @@ describe("workbench reducer", () => {
     state = workbenchReducer(state, { type: "streamFinished", ledger: "Streamed 2 graphs", now: 5 });
     expect(state.stream).toBeNull();
     expect(state.history[0].detail).toBe("Streamed 2 graphs");
+  });
+
+  it("a cut also cuts the drawing it came from", () => {
+    const drawing = { vertices: [0, 1, 2].map((id) => ({ id, x: 50, y: 50 })), edges: [[0, 1], [1, 2]] as [number, number][] };
+    const drawn = run(
+      { type: "input", slice: "graph", patch: { mode: "draw", drawing } },
+      { type: "computeSucceeded", slot: "graph-3d", result: { edges: drawing.edges }, ledger: "x", now: 1 },
+      { type: "edgeCut", source: "2", target: "1", now: 2 }
+    );
+    expect(drawn.inputs.graph.drawing.edges).toEqual([[0, 1]]);
+    expect(drawn.graph.currentEdges).toEqual([[0, 1]]);
+  });
+
+  it("pins survive switching domains, up to a limit in each", () => {
+    const pin = (id: string, domainId = "graph") => ({ type: "pin", pin: { id, domainId, request: {}, label: id, facts: [] } }) satisfies Action;
+    const pinned = run(...["a", "b", "c", "d", "e"].map((id) => pin(id)), pin("k", "knot"), { type: "selectDomain", domainId: "knot" }, { type: "unpin", id: "b" });
+    expect(pinned.pins.map((p) => p.id)).toEqual(["a", "c", "d", "k"]);
   });
 
   it("a lab step survives opening its example, and leaving forgets it", () => {

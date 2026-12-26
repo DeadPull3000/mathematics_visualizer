@@ -754,7 +754,6 @@ export async function processWL(request: WLRequest, call?: CallOptions): Promise
 // ---------------------------------------------------------------------------
 
 /** Request body for POST /api/v1/domains/oracle */
-export type OracleRequest = Schemas["OracleRequest"];
 
 /** Response from POST /api/v1/domains/oracle */
 export interface BatchAnomaly {
@@ -834,24 +833,6 @@ export async function processGNNInspect(request: GNNInspectRequest, call?: CallO
     body: JSON.stringify(request),
   }, call);
 }
-
-/**
- * Send a batch dataset to the Oracle engine to discover linear algebraic laws
- * via Singular Value Decomposition (SVD) null-space analysis.
- *
- * @param request  An OracleRequest with `batch_data` — list of graph invariant dicts.
- *
- * @example
- * const result = await processOracle({ batch_data: batchData });
- */
-export async function processOracle(request: OracleRequest, call?: CallOptions): Promise<OracleResponse> {
-  return apiFetch<OracleResponse>("/api/v1/domains/oracle", {
-    method: "POST",
-    body: JSON.stringify(request),
-  }, call);
-}
-
-
 
 // ---------------------------------------------------------------------------
 // Server-Sent Events (SSE) Batch Streaming & Cache Telemetry (Phase 4)

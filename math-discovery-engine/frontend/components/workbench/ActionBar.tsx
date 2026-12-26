@@ -22,6 +22,8 @@ export interface ActionBarProps {
     onStopStream: () => void;
     canDivine: boolean;
     divining: boolean;
+    /** Why the last conjecture request failed. */
+    divineError: string | null;
     onDivine: () => void;
   };
 }
@@ -151,6 +153,12 @@ export function ActionBar(props: ActionBarProps) {
           </>
         )}
       </div>
+
+      {batch?.divineError && (
+        <p role="alert" style={{ margin: 0, color: "#E2806A", fontSize: 12 }}>
+          No conjectures: {batch.divineError}
+        </p>
+      )}
 
       {job && (
         <p role="status" style={{ margin: 0, color: "#D19E4A", fontSize: 12 }}>

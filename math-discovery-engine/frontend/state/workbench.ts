@@ -18,6 +18,8 @@ import type {
   TDAResponse,
   WLResponse,
 } from "@/lib/api";
+import { EMPTY_DRAWING, toggleEdge, type Drawing } from "@/lib/drawing";
+import type { Fact } from "@/lib/facts";
 import type { InputMode, RendererKind } from "@/types/domain";
 import { PLACEHOLDER_DOMAIN } from "@/types/domain";
 
@@ -31,7 +33,7 @@ export type Edge = (string | number)[];
 
 /** What the user has entered in each bespoke view. Kept across domain switches, like the old page did. */
 export interface Inputs {
-  graph: { mode: InputMode; pasted: string; formula: string; file: string };
+  graph: { mode: InputMode; pasted: string; formula: string; file: string; drawing: Drawing };
   surface: {
     shape: ManifoldShape;
     deformation: Deformation;
@@ -76,6 +78,18 @@ export interface Computation {
   provenance: Provenance | null;
 }
 
+/** A result kept for comparison. It survives switching domains, unlike the result on screen. */
+export interface Pin {
+  id: string;
+  domainId: string;
+  request: Record<string, unknown>;
+  label: string;
+  facts: Fact[];
+}
+
+/** Per domain: more columns than this do not fit. */
+export const MAX_PINS = 4;
+
 export interface LedgerEntry {
   id: string;
   type: "genesis" | "cut";
@@ -104,6 +118,7 @@ export interface WorkbenchState {
   stream: { current: number; total: number } | null;
   wlStep: number;
   lab: { labId: string; stepId: string } | null;
+  pins: Pin[];
   ui: {
     presentation: boolean;
     labsOpen: boolean;
@@ -116,7 +131,7 @@ export interface WorkbenchState {
 export const initialState: WorkbenchState = {
   domainId: PLACEHOLDER_DOMAIN.id,
   inputs: {
-    graph: { mode: "paste", pasted: "", formula: "K_5", file: "" },
+    graph: { mode: "paste", pasted: "", formula: "K_5", file: "", drawing: EMPTY_DRAWING },
     surface: {
       shape: "Sphere",
       deformation: "none",
@@ -146,6 +161,7 @@ export const initialState: WorkbenchState = {
   stream: null,
   wlStep: 0,
   lab: null,
+  pins: [],
   ui: {
     presentation: false,
     labsOpen: false,
@@ -207,6 +223,8 @@ export type Action =
   | { type: "labStep"; lab: { labId: string; stepId: string } | null }
   /** A saved or shared request: shows its input; the page then computes it. */
   | { type: "openRequest"; domainId: string; inputs: Partial<Inputs>; deletedSurfaceNodes: number[]; viewMode?: ViewMode }
+  | { type: "pin"; pin: Pin }
+  | { type: "unpin"; id: string }
   | { type: "wlStep"; step: number }
   | { type: "setViewMode"; viewMode: ViewMode }
   | { type: "toggle"; flag: "presentation" | "labsOpen" | "paramsOpen" | "dragging"; value?: boolean };
@@ -293,8 +311,12 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
     case "edgeCut": {
       const remaining = edgesAfterCut(state.graph.currentEdges, action.source, action.target);
       if (remaining === null) return state; // refuse to cut the last edge
+      const { graph } = state.inputs;
+      const drawn = graph.drawing.edges.find((edge) => sameEdge(edge, action.source, action.target));
       return {
         ...state,
+        // Keep the canvas in step, or its next change would bring the edge back.
+        inputs: graph.mode === "draw" && drawn ? { ...state.inputs, graph: { ...graph, drawing: toggleEdge(graph.drawing, ...drawn) } } : state.inputs,
         graph: {
           currentEdges: remaining,
           deletedEdges: [...state.graph.deletedEdges, [action.source, action.target]],
@@ -358,6 +380,13 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         ui: { ...state.ui, viewMode: action.viewMode ?? state.ui.viewMode, labsOpen: false },
       };
     }
+
+    case "pin":
+      if (state.pins.filter((pin) => pin.domainId === action.pin.domainId).length >= MAX_PINS) return state;
+      return { ...state, pins: [...state.pins, action.pin] };
+
+    case "unpin":
+      return { ...state, pins: state.pins.filter((pin) => pin.id !== action.id) };
 
     case "wlStep":
       return { ...state, wlStep: action.step };
