@@ -16,9 +16,13 @@
 // --- Configuration -----------------------------------------------------------
 
 import type { components } from "@/lib/generated/api";
+import { workspaceKey } from "@/lib/workspace";
 
 /** Schemas generated from the backend's OpenAPI document (npm run generate:api). */
 export type Schemas = components["schemas"];
+
+/** How a result was computed, and how far it can be trusted. */
+export type Provenance = Schemas["ProvenanceInfo"];
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
@@ -113,6 +117,8 @@ export interface TopologyMetadata {
 
 /** Response from POST /api/v1/domains/graph */
 export interface MathResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Sorted list of node identifiers (number | string). */
   nodes: (number | string)[];
   /** Edge list as [source, target] pairs. */
@@ -163,6 +169,8 @@ export interface KnotInvariants {
 
 /** Response from POST /api/v1/domains/knot */
 export interface KnotResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   nodes: KnotNode[];
   edges: [number, number][];
   invariants: KnotInvariants;
@@ -188,6 +196,8 @@ export interface ManifoldInvariants {
 
 /** Response from POST /api/v1/domains/surface */
 export interface ManifoldResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Fixed-position nodes: id + fx/fy/fz world-space coordinates (scaled × 50). */
   nodes: KnotNode[];
   /** Edge list as [source, target] integer pairs. */
@@ -360,6 +370,8 @@ async function apiFetch<T>(path: string, init?: RequestInit, call?: CallOptions)
     }
     throw new ApiError(response.status, detail, undefined, parseRetryAfter(response.headers.get("Retry-After")));
   }
+
+  if (response.status === 204) return undefined as T; // done, nothing to say
 
   // ── 4. Successful response — parse JSON safely ───────────────────────────
   const parsed = safeParseJSON<T>(text, response.status);
@@ -543,6 +555,8 @@ export interface CircuitNode {
 
 /** Response from POST /api/v1/domains/circuit */
 export interface CircuitResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** All gate and variable nodes in the DAG. */
   nodes: CircuitNode[];
   /** Directed edges [source, target] — data flows from inputs to output. */
@@ -591,6 +605,8 @@ export type AlgebraicRequest = Schemas["AlgebraicRequest"];
 
 /** Response from POST /api/v1/domains/variety */
 export interface AlgebraicResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Isosurface vertices with 3D display coordinates. */
   nodes: { id: number; fx: number; fy: number; fz: number }[];
   /** Triangular faces as [v0, v1, v2] index triples. */
@@ -669,6 +685,8 @@ export interface BatchDataPoint {
 
 /** Response from POST /api/v1/domains/batch */
 export interface BatchResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Array of graph invariant records. */
   data: BatchDataPoint[];
 }
@@ -697,6 +715,8 @@ export type TDARequest = Schemas["TDARequest"];
 
 /** Response from POST /api/v1/domains/tda */
 export interface TDAResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** 3D coordinates for each sample point in the point cloud. */
   nodes: { id: number; fx: number; fy: number; fz: number }[];
   /**
@@ -735,6 +755,8 @@ export type WLRequest = Schemas["WLRequest"];
 
 /** Response from POST /api/v1/domains/isomorphism */
 export interface WLResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Nodes for the first graph. */
   graph1_nodes: { id: string | number; fx?: number; fy?: number; fz?: number }[];
   /** Edges for the first graph. */
@@ -794,6 +816,8 @@ export interface BatchAnomaly {
 }
 
 export interface OracleResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Discovered linear and polynomial law strings. */
   conjectures: string[];
   linear_conjectures?: string[];
@@ -828,6 +852,8 @@ export async function processNarrator(request: NarratorRequest, call?: CallOptio
 export type GNNInspectRequest = Schemas["GNNInspectRequest"];
 
 export interface GNNInspectResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   model_type: string;
   saliency_scores: Record<string, number>;
   attention_weights: { source: number | string; target: number | string; weight: number }[];
@@ -919,10 +945,12 @@ async function readServerSentEvents(
 export async function streamBatch(
   numSamples: number,
   onProgress: (event: BatchStreamEvent) => void,
-  signal?: AbortSignal
-): Promise<BatchDataPoint[]> {
-  const url = `${API_BASE_URL}/api/v1/stream-batch?num_samples=${numSamples}`;
+  signal?: AbortSignal,
+  seed?: number
+): Promise<BatchResponse> {
+  const url = `${API_BASE_URL}/api/v1/stream-batch?num_samples=${numSamples}${seed === undefined ? "" : `&seed=${seed}`}`;
   const collected: BatchDataPoint[] = [];
+  let provenance: Provenance | null = null;
   let lastEventId: string | null = null;
   let retryMs = 1000;
 
@@ -939,14 +967,15 @@ export async function streamBatch(
       }
       await readServerSentEvents(response.body, (event) => {
         if (event.retry && Number.isFinite(Number(event.retry))) retryMs = Number(event.retry);
-        if (event.event === "complete") {
-          complete = true;
-          return;
-        }
+        if (event.event === "complete") complete = true;
         let payload: unknown;
         try {
           payload = JSON.parse(event.data ?? "");
         } catch {
+          return;
+        }
+        if (complete) {
+          provenance = (payload as { provenance?: Provenance }).provenance ?? null;
           return;
         }
         if (event.event === "error") {
@@ -964,7 +993,7 @@ export async function streamBatch(
       // The server's own refusals and errors, and the caller's abort, end the stream; a dropped connection does not.
       if (error instanceof ApiError || signal?.aborted) throw error;
     }
-    if (complete) return collected;
+    if (complete) return { data: collected, provenance };
     failures = collected.length > before ? 1 : failures + 1;
     if (failures > STREAM_RECONNECTS) {
       throw new ApiError(0, `The batch stream was interrupted after ${collected.length} of ${numSamples} samples.`);
@@ -1085,71 +1114,49 @@ export async function runAsJob(
   throw new ApiError(job.error?.status ?? 500, job.error?.detail ?? `The job ended as ${job.state}.`);
 }
 
-export interface SessionItem {
-  id: string;
-  title: string;
-  created_at: number;
-  updated_at: number;
-  exploration_count: number;
-}
+export type SessionItem = Schemas["SessionInfo"];
+export type SessionDetail = Schemas["SessionDetail"];
+export type ExplorationItem = Schemas["Exploration"];
 
-export interface ExplorationItem {
-  id: string;
-  session_id: string;
-  domain: string;
-  input_type: string;
-  raw_data: string;
-  result: Record<string, unknown>;
-  created_at: number;
-}
-
-export interface SessionDetail extends SessionItem {
-  explorations: ExplorationItem[];
-}
+/** Sessions belong to this browser's workspace key (lib/workspace.ts). */
+const owned = (init?: RequestInit): RequestInit => ({ ...init, headers: { "X-Workspace-Key": workspaceKey() } });
 
 export async function listSessions(call?: CallOptions): Promise<SessionItem[]> {
-  return apiFetch<SessionItem[]>("/api/v1/sessions", undefined, call);
+  return apiFetch<SessionItem[]>("/api/v1/sessions", owned(), call);
 }
 
-export async function createSession(title: string = "Untitled Session", call?: CallOptions): Promise<SessionItem> {
-  return apiFetch<SessionItem>("/api/v1/sessions", {
-    method: "POST",
-    body: JSON.stringify({ title }),
-  }, call);
+export async function createSession(title: string, call?: CallOptions): Promise<SessionItem> {
+  return apiFetch<SessionItem>("/api/v1/sessions", owned({ method: "POST", body: JSON.stringify({ title }) }), call);
 }
 
 export async function getSession(sessionId: string, call?: CallOptions): Promise<SessionDetail> {
-  return apiFetch<SessionDetail>(`/api/v1/sessions/${sessionId}`, undefined, call);
+  return apiFetch<SessionDetail>(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, owned(), call);
 }
 
+/** Saves a request, not its result: opening it computes it again. A sampled domain's request must have its seed. */
 export async function saveExploration(
   sessionId: string,
-  domain: string,
-  inputType: string,
-  rawData: string,
-  resultData: unknown,
+  exploration: { domain: string; request: Record<string, unknown>; label: string },
   call?: CallOptions
 ): Promise<ExplorationItem> {
-  return apiFetch<ExplorationItem>(`/api/v1/sessions/${sessionId}/explorations`, {
-    method: "POST",
-    body: JSON.stringify({
-      domain,
-      input_type: inputType,
-      raw_data: rawData,
-      result_data: resultData,
-    }),
-  }, call);
+  return apiFetch<ExplorationItem>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/explorations`,
+    owned({ method: "POST", body: JSON.stringify(exploration) }),
+    call
+  );
 }
 
-export async function deleteSession(
-  sessionId: string,
-  call?: CallOptions
-): Promise<{ status: string; session_id: string }> {
-  return apiFetch<{ status: string; session_id: string }>(`/api/v1/sessions/${sessionId}`, {
-    method: "DELETE",
-  }, call);
+export async function deleteSession(sessionId: string, call?: CallOptions): Promise<void> {
+  return apiFetch<void>(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, owned({ method: "DELETE" }), call);
 }
 
+export async function deleteExploration(sessionId: string, explorationId: string, call?: CallOptions): Promise<void> {
+  return apiFetch<void>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/explorations/${encodeURIComponent(explorationId)}`,
+    owned({ method: "DELETE" }),
+    call
+  );
+}
 
 // --- Phase 6: Mathematical Frontiers types ----------------------------------
 
@@ -1160,6 +1167,8 @@ export interface IharaPole {
 }
 
 export interface IharaResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   num_vertices: number;
   num_edges: number;
   cyclomatic_rank: number;
@@ -1185,6 +1194,8 @@ export interface RicciEdge {
 }
 
 export interface RicciResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   edges: RicciEdge[];
   average_curvature: number;
   min_curvature: number;
@@ -1196,6 +1207,8 @@ export interface RicciResponse {
 }
 
 export interface TropicalResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   formula: string;
   monomials: { x_pow: number; y_pow: number; coeff: number }[];
   newton_polygon_vertices: number[][];

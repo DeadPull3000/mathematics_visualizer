@@ -46,7 +46,7 @@ export default defineConfig({
       reuseExistingServer: !CI,
       timeout: 300_000, // includes the cold start of the worker processes
       // Every domain is computed in a row; the rate limit is for the open internet, not this test.
-      env: { MDE_RATE_LIMIT_PER_MINUTE: "0", MDE_DATA_DIR: DATA_DIR },
+      env: { MDE_RATE_LIMIT_PER_MINUTE: "0", MDE_DATA_DIR: DATA_DIR, MDE_LOG_LEVEL: "WARNING" },
       stdout: "ignore",
       stderr: "pipe",
     },

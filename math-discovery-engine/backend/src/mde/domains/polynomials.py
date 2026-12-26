@@ -7,6 +7,7 @@ from mathcore.provenance import Status
 from mde.domains.contract import DomainPlugin, Workspace
 from mde.domains.graph_input import parse_graph
 from mde.models.polynomials import PolynomialsRequest, PolynomialsResponse
+from mde.models.provenance import ProvenanceInfo
 
 
 def compute(payload: PolynomialsRequest) -> PolynomialsResponse:
@@ -16,6 +17,7 @@ def compute(payload: PolynomialsRequest) -> PolynomialsResponse:
         **result.unwrap(),
         status="partial" if result.status is Status.PARTIAL else "ok",
         note=result.note,
+        provenance=ProvenanceInfo.of(result),
     )
 
 

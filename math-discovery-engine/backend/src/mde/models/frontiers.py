@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from mde.models.base import InputType
 from mde.models.limits import MAX_FORMULA_CHARS, MAX_GRAPH_INPUT_CHARS
+from mde.models.provenance import DomainResult
 
 
 class IharaPole(BaseModel):
@@ -25,7 +26,7 @@ class IharaRequest(BaseModel):
     input_type: InputType = Field("edge_list", description="Input parser mode: edge_list | formula | json")
 
 
-class IharaResponse(BaseModel):
+class IharaResponse(DomainResult):
     """Computed Ihara Zeta function, Bass determinant, and Ramanujan certificate."""
     num_vertices: int
     num_edges: int
@@ -59,7 +60,7 @@ class RicciRequest(BaseModel):
     alpha: float = Field(0.0, ge=0.0, lt=1.0, description="Idleness parameter in [0, 1) for lazy random walk measure")
 
 
-class RicciResponse(BaseModel):
+class RicciResponse(DomainResult):
     """Ollivier-Ricci curvature spectrum and network bottleneck geometry."""
     edges: list[RicciEdge]
     average_curvature: float
@@ -78,7 +79,7 @@ class TropicalRequest(BaseModel):
     )
 
 
-class TropicalResponse(BaseModel):
+class TropicalResponse(DomainResult):
     """Newton polygon, Pick's theorem genus, and tropical corner locus."""
     formula: str
     monomials: list[dict]

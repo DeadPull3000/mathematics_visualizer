@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1, le=65535)
     reload: bool = False
     log_level: LogLevel = "INFO"
+    log_format: Literal["text", "json"] = "text"
+    # Prometheus counters at GET /metrics, and OpenTelemetry traces (needs the otel extra).
+    metrics: bool = True
+    otel_endpoint: str | None = Field(default=None, description="OTLP/HTTP traces URL; unset: no tracing")
 
     # Browser origins allowed to call the API: a comma-separated list or a JSON array
     cors_origins: Annotated[list[str], NoDecode] = Field(
@@ -53,6 +57,9 @@ class Settings(BaseSettings):
 
     # Where the SQLite exploration ledger lives. A relative path is resolved against the working directory.
     data_dir: Path = Path("data")
+    # Sessions per workspace, and explorations per session.
+    max_sessions: int = Field(default=200, ge=1)
+    max_explorations: int = Field(default=500, ge=1)
 
     # Mathematical engine limits
     planarity_edge_limit: int = Field(default=1000, ge=0)

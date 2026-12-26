@@ -15,15 +15,19 @@ the result model.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import time
 from dataclasses import dataclass
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 import mathcore
 from mde.cache import math_cache, result_key
 from mde.domains.contract import DomainPlugin
+from mde.observability import COMPUTATIONS, COMPUTE_SECONDS, span
+from mde.runtime.pool import Saturated, TimeLimitExceeded
 from mde.runtime.state import get_runner
 
 log = logging.getLogger("math-engine.service")
@@ -51,6 +55,19 @@ def render(result: BaseModel) -> bytes:
     ).encode("utf-8")
 
 
+def _outcome(exc: BaseException) -> str:
+    """The label a failed computation is counted under. ValidationError is a ValueError, but our bug."""
+    if isinstance(exc, asyncio.CancelledError):
+        return "cancelled"
+    if isinstance(exc, Saturated):
+        return "refused"
+    if isinstance(exc, TimeLimitExceeded):
+        return "timeout"
+    if isinstance(exc, ValueError) and not isinstance(exc, ValidationError):
+        return "invalid"
+    return "error"
+
+
 async def compute(plugin: DomainPlugin, payload: BaseModel, *, timeout: float, bounded: bool = True) -> Computed:
     """
     Compute (or recall) one domain result.
@@ -58,6 +75,22 @@ async def compute(plugin: DomainPlugin, payload: BaseModel, *, timeout: float, b
     Raises ValueError for input the user can fix, and the runtime's Saturated, TimeLimitExceeded and
     RemoteError; anything else is a bug.
     """
+    started = time.perf_counter()
+    with span(f"compute {plugin.id}", {"mde.domain": plugin.id}) as current:
+        try:
+            computed = await _compute(plugin, payload, timeout=timeout, bounded=bounded)
+        except BaseException as exc:
+            COMPUTATIONS.labels(plugin.id, _outcome(exc)).inc()
+            raise
+        if current is not None:
+            current.set_attribute("mde.cache_hit", computed.cache_hit)
+    COMPUTATIONS.labels(plugin.id, "cached" if computed.cache_hit else "computed").inc()
+    if not computed.cache_hit:
+        COMPUTE_SECONDS.labels(plugin.id).observe(time.perf_counter() - started)
+    return computed
+
+
+async def _compute(plugin: DomainPlugin, payload: BaseModel, *, timeout: float, bounded: bool) -> Computed:
     key = cache_key(plugin, payload)
     if key is not None:
         cached = math_cache.get(key)

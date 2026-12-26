@@ -19,9 +19,13 @@ export interface TopBarProps {
   presentation: boolean;
   onOpenCurriculum: () => void;
   onTogglePresentation: () => void;
+  /** Copies a link to the result on screen; undefined when there is none. */
+  onShare?: () => void;
+  /** What became of the last share. */
+  shareNotice: string;
 }
 
-export function TopBar({ domain, presentation, onOpenCurriculum, onTogglePresentation }: TopBarProps) {
+export function TopBar({ domain, presentation, onOpenCurriculum, onTogglePresentation, onShare, shareNotice }: TopBarProps) {
   return (
     <header
       style={{
@@ -42,6 +46,26 @@ export function TopBar({ domain, presentation, onOpenCurriculum, onTogglePresent
         </h1>
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <span role="status" style={{ color: "#8FA698", fontSize: 11 }}>
+          {shareNotice}
+        </span>
+        <button
+          id="share-btn"
+          type="button"
+          onClick={onShare}
+          disabled={!onShare}
+          style={{
+            ...pill,
+            background: "#2C313380",
+            border: "1px solid #2C3133",
+            color: onShare ? "#E6E4DF" : "#989C9E",
+            cursor: onShare ? "pointer" : "not-allowed",
+          }}
+          title={onShare ? "Copy a link that computes this result again" : "Compute something to share it"}
+        >
+          <span aria-hidden="true">🔗</span>
+          <span>SHARE</span>
+        </button>
         <button
           id="curriculum-btn"
           type="button"

@@ -1,86 +1,27 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { Download } from "lucide-react";
-import { Domain } from "@/types/domain";
-import { MathRequest, exportToPython, listSessions, createSession, saveExploration, SessionItem } from "@/lib/api";
+import { MathRequest, exportToPython } from "@/lib/api";
+import { SessionVault, type SessionVaultProps } from "@/components/SessionVault";
 
-export interface RightPanelProps {
-  domain: Domain;
+export interface RightPanelProps extends SessionVaultProps {
   isOpen: boolean;
   setIsOpen: (v: boolean) => void;
   history: { id: string; type: "genesis" | "cut"; detail: string }[];
   currentEdges: (string | number)[][];
-  currentResult?: unknown;
-  rawInput?: string;
 }
 
 export function RightPanel({
-  domain,
   isOpen,
   setIsOpen,
   history,
   currentEdges,
-  currentResult,
-  rawInput,
+  current,
+  domains,
+  onOpen,
 }: RightPanelProps) {
   const [isExporting, setIsExporting] = useState(false);
-  const [sessions, setSessions] = useState<SessionItem[]>([]);
-  const [activeSessionId, setActiveSessionId] = useState<string>("");
-  const [newSessionTitle, setNewSessionTitle] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
-
-  // Load sessions from SQLite on mount
-  React.useEffect(() => {
-    listSessions().then((res) => {
-      setSessions(res);
-      if (res.length > 0) {
-        setActiveSessionId((current) => current || res[0].id);
-      }
-    }).catch(console.error);
-  }, []);
-
-  const handleCreateSession = async () => {
-    if (!newSessionTitle.trim()) return;
-    try {
-      const created = await createSession(newSessionTitle.trim());
-      setSessions((prev) => [created, ...prev]);
-      setActiveSessionId(created.id);
-      setNewSessionTitle("");
-    } catch (err) {
-      console.error("Create session error:", err);
-    }
-  };
-
-  const handleSaveExploration = async () => {
-    if (!activeSessionId && sessions.length === 0) {
-      const created = await createSession("Laboratory Session");
-      setSessions([created]);
-      setActiveSessionId(created.id);
-    }
-    const sessId = activeSessionId || (sessions[0]?.id ?? "default");
-    setIsSaving(true);
-    try {
-      const dataToSave = currentResult || { edges: currentEdges };
-      await saveExploration(
-        sessId,
-        domain.id,
-        "edge_list",
-        rawInput || currentEdges.map(([u, v]) => `${u} ${v}`).join("\n") || "empty",
-        dataToSave
-      );
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2500);
-      // Refresh sessions to update count
-      const updated = await listSessions();
-      setSessions(updated);
-    } catch (err) {
-      console.error("Save exploration error:", err);
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const handleExport = useCallback(async () => {
     if (currentEdges.length === 0) return;
@@ -314,120 +255,7 @@ export function RightPanel({
             </div>
           )}
 
-          {/* ── Session Persistence ───────────────────────────────────── */}
-          <div>
-            <div
-              style={{
-                color: "#989C9E",
-                fontSize: 10,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                marginBottom: 12,
-              }}
-            >
-              ◈ Session Vault
-            </div>
-
-            {/* Create new session */}
-            <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-              <input
-                type="text"
-                value={newSessionTitle}
-                onChange={(e) => setNewSessionTitle(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleCreateSession()}
-                placeholder="Session title…"
-                aria-label="New session title"
-                style={{
-                  flex: 1,
-                  background: "#0F1113",
-                  border: "1px solid #2C3133",
-                  borderRadius: 6,
-                  color: "#E6E4DF",
-                  fontSize: 11,
-                  padding: "6px 8px",
-                  outline: "none",
-                  fontFamily: "'Courier New', monospace",
-                }}
-              />
-              <button
-                onClick={handleCreateSession}
-                disabled={!newSessionTitle.trim()}
-                style={{
-                  background: newSessionTitle.trim() ? "#2C3133" : "#1C1F21",
-                  border: "1px solid #2C3133",
-                  borderRadius: 6,
-                  color: newSessionTitle.trim() ? "#E6E4DF" : "#989C9E",
-                  cursor: newSessionTitle.trim() ? "pointer" : "not-allowed",
-                  fontSize: 10,
-                  fontWeight: 700,
-                  padding: "6px 10px",
-                  transition: "all 0.15s",
-                  letterSpacing: "0.06em",
-                }}
-              >
-                NEW
-              </button>
-            </div>
-
-            {/* Session selector */}
-            {sessions.length > 0 && (
-              <select
-                value={activeSessionId}
-                onChange={(e) => setActiveSessionId(e.target.value)}
-                aria-label="Session to save to"
-                style={{
-                  width: "100%",
-                  background: "#0F1113",
-                  border: "1px solid #2C3133",
-                  borderRadius: 6,
-                  color: "#E6E4DF",
-                  fontSize: 11,
-                  padding: "6px 8px",
-                  marginBottom: 10,
-                  cursor: "pointer",
-                  outline: "none",
-                }}
-              >
-                {sessions.map((s) => (
-                  <option key={s.id} value={s.id} style={{ background: "#1C1F21" }}>
-                    {s.title} ({s.exploration_count ?? 0})
-                  </option>
-                ))}
-              </select>
-            )}
-
-            {/* Save exploration button */}
-            <button
-              id="save-exploration-btn"
-              onClick={handleSaveExploration}
-              disabled={isSaving}
-              style={{
-                width: "100%",
-                background: saveSuccess
-                  ? "#8FA69822"
-                  : isSaving
-                  ? "#2C3133"
-                  : "#D19E4A18",
-                border: `1px solid ${saveSuccess ? "#8FA698" : isSaving ? "#2C3133" : "#D19E4A"}`,
-                borderRadius: 6,
-                color: saveSuccess ? "#8FA698" : isSaving ? "#989C9E" : "#D19E4A",
-                cursor: isSaving ? "not-allowed" : "pointer",
-                fontSize: 10,
-                fontWeight: 700,
-                padding: "7px 10px",
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                transition: "all 0.2s ease",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-              }}
-            >
-              {saveSuccess ? "✓ Saved" : isSaving ? "Saving…" : "⊕ Save Exploration"}
-            </button>
-          </div>
+          <SessionVault current={current} domains={domains} onOpen={onOpen} />
         </div>
       )}
     </div>

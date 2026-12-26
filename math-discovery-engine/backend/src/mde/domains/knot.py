@@ -7,6 +7,7 @@ import re
 from mathcore.knot.torus import generate_torus_knot
 from mde.domains.contract import DomainPlugin, Workspace
 from mde.models.knots import KnotRequest, KnotResponse
+from mde.models.provenance import ProvenanceInfo
 
 _TORUS = re.compile(r"^T_(\d{1,3})_(\d{1,3})$", re.IGNORECASE)
 
@@ -16,7 +17,8 @@ def compute(payload: KnotRequest) -> KnotResponse:
     match = _TORUS.match(formula)
     if not match:
         raise ValueError(f"Unsupported knot formula: {formula!r}. Expected T_p_q, e.g. T_3_2 for the trefoil.")
-    return KnotResponse(**generate_torus_knot(int(match.group(1)), int(match.group(2))).unwrap())
+    result = generate_torus_knot(int(match.group(1)), int(match.group(2)))
+    return KnotResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 PLUGIN = DomainPlugin(

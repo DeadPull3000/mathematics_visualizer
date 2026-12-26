@@ -5,10 +5,11 @@ from __future__ import annotations
 from mathcore.manifold.surfaces import generate_manifold
 from mde.domains.contract import DomainPlugin, Workspace
 from mde.models.manifolds import ManifoldRequest, ManifoldResponse
+from mde.models.provenance import ProvenanceInfo
 
 
 def compute(payload: ManifoldRequest) -> ManifoldResponse:
-    data = generate_manifold(
+    result = generate_manifold(
         shape=payload.shape,
         res=payload.resolution,
         deformation=payload.deformation,
@@ -21,8 +22,8 @@ def compute(payload: ManifoldRequest) -> ManifoldResponse:
         v_min=payload.v_min,
         v_max=payload.v_max,
         deleted_nodes=payload.deleted_nodes,
-    ).unwrap()
-    return ManifoldResponse(**data)
+    )
+    return ManifoldResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 PLUGIN = DomainPlugin(

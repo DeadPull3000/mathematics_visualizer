@@ -3,6 +3,7 @@
 import { useId } from "react";
 
 import type { InputPanelProps } from "./registry";
+import { SeedField } from "./SeedField";
 
 const PRESETS = [50, 100, 200, 500];
 
@@ -71,6 +72,10 @@ export function BatchConfig({ domain, state, dispatch }: InputPanelProps) {
           </button>
         ))}
       </div>
+      <SeedField
+        value={state.inputs.batch.seed}
+        onChange={(seed) => dispatch({ type: "input", slice: "batch", patch: { seed } })}
+      />
       <div style={{ background: "#111315", border: "1px solid #2C3133", borderRadius: 8, padding: "10px 14px", fontSize: 10, lineHeight: 1.9, color: "#8A8F92" }}>
         <span style={{ color: "#B8BCBE", fontWeight: 600 }}>Scatter axes</span>
         {"  "}

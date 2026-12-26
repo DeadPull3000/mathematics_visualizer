@@ -839,7 +839,7 @@ Done on `feat/phase-5-frontend`.
 - **Vitest failed when the project was opened through a link** (a Windows junction). Its root is now the real path.
 - **A new advisory** (`es-toolkit`, high, through Recharts) would have failed CI's audit step. Updated to 1.54.
 - **The browser tests wrote to the developer's session database**, and did not wait for the workers. They now use a temporary `MDE_DATA_DIR` and wait for the new `/health/ready` (task 6.5), which answers 503 until a worker can compute. `/health/live` is the liveness check.
-- **Known and moved to 6.3:** *Save Exploration* stores the wrong input (always the graph formula, labelled as an edge list), ignores five of the nine domains' results, and sends the first save to a session called "default". The bug predates the rebuild, which carried it over.
+- **Known and moved to 6.3:** *Save Exploration* stores the wrong input (always the graph formula, labelled as an edge list), keeps no result for four of the nine domains (batch, TDA, isomorphism, graph polynomials), and sends the first save to a session called "default". The bug predates the rebuild, which carried it over. Fixed in 6.3.
 - **Still unverified:** the Docker images since Phase 4 (Docker was not running here), and the CI workflow itself, since nothing has been pushed. The e2e job's install step was tried in a clean environment and works.
 
 ---
@@ -856,6 +856,23 @@ Done on `feat/phase-5-frontend`.
 | 6.6 | Optional accounts (session cookie or OIDC) required for writing, with a quota per user |
 
 **Phase complete when:** every result can be reproduced, traced back to how it was computed, and shared. A "discovery engine" needs this to be believed.
+
+#### Phase 6 outcome (implemented)
+
+- **6.1 Provenance.** Every one of the 14 domains returns `provenance` with its result: algorithm, exactness, cost, error bound, library versions, seed and time, for the whole and for each part (the graph domain has seven). A combined result claims only the exactness of its weakest part. The web app shows it in a panel under the result, and as a badge in the zeta, curvature, tropical and GNN inspectors.
+- **6.2 Seeds.** Batch and TDA accept a `seed` and always report the one used. Seeds stay below 2^53, because JavaScript reads larger integers inexactly. Batch and stream now draw the same ensemble for the same seed; before, they used different schemes, so the batch domain's version went from 1 to 2.
+- **6.3 Persistence.** `mde.persistence` replaces `storage.py`: Alembic migrations, WAL, full UUIDs, indexes and quotas.
+  - An exploration is now the *request* that made a result, validated by its domain, not a copy of the result. Opening it computes it again. A sampled request without its seed is refused.
+  - Databases from before keep their rows. Old explorations are listed but cannot be opened, because the input stored with them was wrong (see the audit of Phase 5).
+  - The Session Vault can now open and delete, and it shows errors.
+- **6.4 Share links.** The request and the view mode, compressed into the URL's fragment, which browsers do not send to servers. Decoding caps the size before and during decompression. Inputs too large for a 16,000-character link must be saved to a session instead.
+- **6.5 Observability.** Request ids (`X-Request-ID`) on responses and on every log line, worker processes included; JSON logs with `MDE_LOG_FORMAT=json`; Prometheus counters at `/metrics`; OpenTelemetry traces with the optional `otel` extra. Liveness and readiness were split in the audit of Phase 5.
+  - Found on the way: unexpected errors (HTTP 500) were sent without CORS headers, so a browser could not read them or their reference id. They are now answered inside the CORS middleware.
+- **6.6 Ownership: different from the plan.** There are no accounts. Each browser makes a random workspace key and sends it with session requests; the server stores only its SHA-256. Writing without a key gets 401, and another workspace's session answers 404. Quotas are per workspace (200 sessions of 500 explorations each).
+  - Why: the app stores nothing that identifies a person, and accounts would need an identity provider that a local install does not have. The key works like a secret link: whoever has it has the workspace, and a lost key cannot be recovered.
+  - It does not stop one person from making many keys, so the quota limits accidents, not abuse. Put the API behind a proxy with real sign-in before opening it to the internet.
+  - Sessions from before keys existed have no owner. Everyone can see them, and anyone with a key can add to or delete them.
+- **Checks:** 805 mathcore, 292 backend and 88 frontend unit tests, and 32 browser tests in Edge with axe. One browser test shares a random sample and checks that a second browser computes the same data from the link. The migration was tried on a copy of a real database from before. Not checked: the Docker images, since Phase 4, and CI, which has never run because nothing has been pushed.
 
 ---
 

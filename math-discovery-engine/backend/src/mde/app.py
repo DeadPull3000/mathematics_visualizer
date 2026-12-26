@@ -7,9 +7,10 @@ handlers, the execution runtime's lifecycle and the routes.
 Middleware, outermost first:
 
 1. CORS, so that every response, refusals included, carries its headers.
-2. Rate limit per client (429).
-3. Body size limit (413).
-4. Response headers: timing, and deprecation of pre-v1 paths.
+2. Request id, log line, metrics and trace, and unexpected errors (500).
+3. Rate limit per client (429).
+4. Body size limit (413).
+5. Response headers: timing, and deprecation of pre-v1 paths.
 """
 
 from __future__ import annotations
@@ -30,15 +31,12 @@ from mde.domains.contract import API_PREFIX
 from mde.domains.registry import domain_registry
 from mde.errors import install_error_handlers
 from mde.middleware import BodySizeLimit, RateLimit, ResponseHeaders
+from mde.observability import RequestContext, configure_logging, configure_tracing
 from mde.routes import LEGACY_PREFIX, api_router
 from mde.runtime.state import get_job_store, get_runner
 
 # Setup logging
-logging.basicConfig(
-    level=settings.log_level,
-    format="%(asctime)s  %(levelname)-8s  %(name)s -- %(message)s",
-    datefmt="%Y-%m-%dT%H:%M:%S",
-)
+configure_logging(settings.log_level, settings.log_format)
 log = logging.getLogger("math-engine")
 
 _LEGACY_SUCCESSORS = domain_registry.legacy_successors()
@@ -79,6 +77,7 @@ def create_app() -> FastAPI:
     """Application factory for the Mathematical Discovery Engine backend."""
     # Before any request: the default BLAS pools oversubscribe many-core machines (mathcore.threads).
     limit_threads(settings.blas_threads)
+    configure_tracing(settings.otel_endpoint)
 
     app = FastAPI(
         title=PROJECT_NAME,
@@ -94,15 +93,16 @@ def create_app() -> FastAPI:
     app.add_middleware(ResponseHeaders, successor_of=successor_of)
     app.add_middleware(BodySizeLimit, max_bytes=settings.max_body_bytes)
     app.add_middleware(RateLimit, per_minute=settings.rate_limit_per_minute, burst=settings.rate_limit_burst)
+    app.add_middleware(RequestContext)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        # The API uses no cookies or auth headers, so credentialed CORS stays off.
+        # The API uses no cookies, so credentialed CORS stays off.
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
         # Let browser code read why it was refused or told to wait, and how a result was served.
-        expose_headers=["Retry-After", "X-Cache", "X-Result-Complete", "X-Process-Time-Ms", "Location",
+        expose_headers=["Retry-After", "X-Cache", "X-Result-Complete", "X-Process-Time-Ms", "X-Request-ID", "Location",
                         "Deprecation", "Link"],
     )
 

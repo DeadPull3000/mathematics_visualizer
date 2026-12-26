@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from mde.models.base import InputType
 from mde.models.limits import MAX_GRAPH_INPUT_CHARS
+from mde.models.provenance import DomainResult
 
 
 class PolynomialsRequest(BaseModel):
@@ -37,7 +38,7 @@ class Polynomial(BaseModel):
     factored_latex: str = Field(..., description="Factored form")
 
 
-class PolynomialsResponse(BaseModel):
+class PolynomialsResponse(DomainResult):
     """Exact polynomial invariants of a graph."""
 
     num_vertices: int

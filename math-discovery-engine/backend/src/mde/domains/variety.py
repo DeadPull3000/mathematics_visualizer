@@ -6,17 +6,18 @@ from mathcore.variety.implicit import generate_algebraic_variety
 from mde.config import settings
 from mde.domains.contract import DomainPlugin, Workspace
 from mde.models.algebraic import AlgebraicRequest, AlgebraicResponse
+from mde.models.provenance import ProvenanceInfo
 
 
 def compute(payload: AlgebraicRequest) -> AlgebraicResponse:
-    data = generate_algebraic_variety(
+    result = generate_algebraic_variety(
         formula=payload.formula,
         res=payload.resolution,
         bounds=payload.bounds,
         parameter_t=payload.parameter_t,
         solve_timeout=settings.algebraic_solve_timeout_sec,
-    ).unwrap()
-    return AlgebraicResponse(**data)
+    )
+    return AlgebraicResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 PLUGIN = DomainPlugin(

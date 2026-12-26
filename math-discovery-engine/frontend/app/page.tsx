@@ -10,24 +10,28 @@ import { useCallback, useMemo, useReducer } from "react";
 
 import { CurriculumModal } from "@/components/CurriculumModal";
 import { Microscope } from "@/components/Microscope";
+import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { RightPanel } from "@/components/RightPanel";
 import { Sidebar } from "@/components/Sidebar";
 import { initialValues, type JsonSchema } from "@/components/generic/schema";
 import { ActionBar } from "@/components/workbench/ActionBar";
 import { PanelBoundary } from "@/components/workbench/PanelBoundary";
-import { featureFor, graphRequestBody, surfaceRequestBody } from "@/components/workbench/registry";
+import { featureFor, graphRequestBody, seedFrom, surfaceRequestBody } from "@/components/workbench/registry";
 import { PresentationBar, TopBar } from "@/components/workbench/TopBar";
 import { useBatchTools } from "@/hooks/useBatchTools";
 import { useCompute } from "@/hooks/useCompute";
 import { useDomains } from "@/hooks/useDomains";
+import { useSharedLink } from "@/hooks/useSharedLink";
 import type { InputType } from "@/lib/api";
 import {
+  computationLabel,
   edgeListText,
   edgesAfterCut,
   initialState,
+  replayRequest,
   slotFor,
   workbenchReducer,
-  type WorkbenchState,
+  type ViewMode,
 } from "@/state/workbench";
 import { canonicalDomainId, PLACEHOLDER_DOMAIN, type Domain } from "@/types/domain";
 
@@ -36,14 +40,12 @@ function resolveDomain(domains: Domain[], id: string): Domain {
   return domains.find((d) => d.id === id) ?? (id === PLACEHOLDER_DOMAIN.id ? PLACEHOLDER_DOMAIN : domains[0] ?? PLACEHOLDER_DOMAIN);
 }
 
-/** What the right panel exports and saves: the graph-like result on screen and the text it came from. */
-function panelContext(state: WorkbenchState) {
-  const r = state.results;
-  const inputs = state.inputs;
-  return {
-    currentResult: r["graph-3d"] ?? r["knot-3d"] ?? r["surface-mesh"] ?? r.isosurface ?? r["circuit-dag"] ?? null,
-    rawInput: inputs.graph.formula || inputs.graph.pasted || inputs.variety.formula || inputs.circuit.formula,
-  };
+/** A saved or shared request to show. */
+interface OpenTarget {
+  domainId: string;
+  request: Record<string, unknown>;
+  label?: string;
+  viewMode?: ViewMode;
 }
 
 export default function HomePage() {
@@ -59,31 +61,70 @@ export default function HomePage() {
     dispatch({ type: "computeFailed", failure: { message: error instanceof Error ? error.message : String(error), status: 0 } });
   }, []);
 
+  const { stopStream } = batch;
+  const { domains } = domainList;
+  const { inputs } = state;
+  const openRequest = useCallback(
+    ({ domainId, request, label, viewMode }: OpenTarget) => {
+      const target = domains.find((d) => d.id === canonicalDomainId(domainId));
+      if (!target) {
+        fail(new Error(`This server has no domain called “${domainId}”.`));
+        return;
+      }
+      stopStream();
+      const { restore, transform } = featureFor(target.renderer);
+      const cut = request.deleted_nodes;
+      dispatch({
+        type: "openRequest",
+        domainId: target.id,
+        inputs: restore(request, inputs),
+        deletedSurfaceNodes: Array.isArray(cut) ? cut.filter((n): n is number => typeof n === "number") : [],
+        viewMode,
+      });
+      // The request itself is computed, not one rebuilt from the inputs, which may not show all of it.
+      run({ domain: target, slot: slotFor(target.renderer), body: request, ledger: label || `Opened: ${target.label}`, transform, keep: true });
+    },
+    [domains, inputs, run, fail, stopStream]
+  );
+  const link = useSharedLink(domainList.status === "ready", openRequest, fail);
+  const { clear: clearLink } = link;
+
+  const handleOpenSaved = useCallback(
+    (saved: OpenTarget) => {
+      clearLink();
+      openRequest(saved);
+    },
+    [clearLink, openRequest]
+  );
+
   const handleCompute = useCallback(() => {
+    clearLink();
     try {
       const request = feature.request(state, domain);
-      run({ domain, slot: slotFor(domain.renderer), ...request });
+      run({ domain, slot: slotFor(domain.renderer), transform: feature.transform, ...request });
     } catch (error) {
       fail(error); // incomplete input: the request builder says what is missing
     }
-  }, [feature, state, domain, run, fail]);
+  }, [feature, state, domain, run, fail, clearLink]);
 
   const handleSelect = useCallback(
     (next: Domain) => {
       cancel();
-      batch.stopStream();
+      clearLink();
+      stopStream();
       const genericInput = next.manifest
         ? initialValues(next.manifest.input_schema as JsonSchema, next.manifest.examples?.[0] as Record<string, unknown>)
         : undefined;
       dispatch({ type: "selectDomain", domainId: next.id, genericInput });
     },
-    [cancel, batch]
+    [cancel, clearLink, stopStream]
   );
 
   const handleEdgeCut = useCallback(
     (source: string | number, target: string | number) => {
       const remaining = edgesAfterCut(state.graph.currentEdges, String(source), String(target));
       if (!remaining) return; // refuse to cut the last edge
+      clearLink();
       dispatch({ type: "edgeCut", source: String(source), target: String(target), now: Date.now() });
       run({
         domain,
@@ -92,24 +133,26 @@ export default function HomePage() {
         keep: true,
       });
     },
-    [state.graph.currentEdges, domain, run]
+    [state.graph.currentEdges, domain, run, clearLink]
   );
 
   const handleSurfaceCut = useCallback(
     (nodeId: string | number) => {
       const id = Number(nodeId);
       if (Number.isNaN(id) || state.deletedSurfaceNodes.includes(id)) return;
+      clearLink();
       dispatch({ type: "surfaceNodeCut", nodeId: id, now: Date.now() });
-      const body = surfaceRequestBody({ ...state, deletedSurfaceNodes: [...state.deletedSurfaceNodes, id] });
+      const body = { ...surfaceRequestBody({ ...state, deletedSurfaceNodes: [...state.deletedSurfaceNodes, id] }) };
       run({ domain, slot: "surface-mesh", body, keep: true });
     },
-    [state, domain, run]
+    [state, domain, run, clearLink]
   );
 
   const handleScenario = useCallback(
     (scenarioDomain: string, inputType: InputType, rawData: string) => {
       const id = canonicalDomainId(scenarioDomain); // scenarios may use pre-v1 ids
       cancel();
+      clearLink();
       dispatch({ type: "launchScenario", domainId: id, inputType, rawData });
       const target = resolveDomain(domainList.domains, id);
       if (id === "graph") {
@@ -122,12 +165,30 @@ export default function HomePage() {
         run({ domain: target, slot: "isosurface", body: { formula: rawData }, ledger: `Curriculum Lab: ${rawData}` });
       }
     },
-    [cancel, domainList.domains, state.inputs, run]
+    [cancel, clearLink, domainList.domains, state.inputs, run]
   );
 
   const { results, ui } = state;
   const isGraph = domain.renderer === "graph-3d";
-  const panel = useMemo(() => panelContext(state), [state]);
+  const { computation } = state;
+  const provenance = computation?.provenance;
+  const label = computationLabel(state);
+  const saveable = useMemo(
+    () => computation && { domainId: computation.domainId, request: replayRequest(computation), label },
+    [computation, label]
+  );
+  const sampled = domain.renderer === "dataset" ? ("batch" as const) : domain.renderer === "point-cloud" ? ("tda" as const) : null;
+  const keepSeed = (seed: number) => {
+    if (sampled) dispatch({ type: "input", slice: sampled, patch: { seed: String(seed) } });
+  };
+  const handleStream = () => {
+    clearLink();
+    try {
+      void batch.startStream(inputs.batch.samples, seedFrom(inputs.batch.seed).seed);
+    } catch (error) {
+      fail(error);
+    }
+  };
   const Input = feature.Input;
   const status = compute.isRunning
     ? feature.busy(state.inputs)
@@ -145,6 +206,8 @@ export default function HomePage() {
           presentation={ui.presentation}
           onOpenCurriculum={() => dispatch({ type: "toggle", flag: "curriculumOpen", value: true })}
           onTogglePresentation={() => dispatch({ type: "toggle", flag: "presentation" })}
+          onShare={saveable ? () => void link.share({ ...saveable, viewMode: ui.viewMode }) : undefined}
+          shareNotice={link.notice}
         />
 
         <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
@@ -217,7 +280,7 @@ export default function HomePage() {
                 domain.renderer === "dataset"
                   ? {
                       streaming: state.stream,
-                      onStream: () => batch.startStream(state.inputs.batch.samples),
+                      onStream: handleStream,
                       onStopStream: batch.stopStream,
                       canDivine: !!results.dataset?.length,
                       divining: batch.divining,
@@ -258,18 +321,22 @@ export default function HomePage() {
                 />
               </PanelBoundary>
             </section>
+
+            {provenance && (
+              <ProvenancePanel provenance={provenance} onKeepSeed={sampled ? keepSeed : undefined} />
+            )}
           </main>
 
           {!ui.presentation && (
             <PanelBoundary title="The side panel">
               <RightPanel
-                domain={domain}
                 isOpen={ui.paramsOpen}
                 setIsOpen={(value) => dispatch({ type: "toggle", flag: "paramsOpen", value })}
                 history={state.history}
                 currentEdges={state.graph.currentEdges}
-                currentResult={panel.currentResult}
-                rawInput={panel.rawInput}
+                current={saveable}
+                domains={domainList.domains}
+                onOpen={handleOpenSaved}
               />
             </PanelBoundary>
           )}

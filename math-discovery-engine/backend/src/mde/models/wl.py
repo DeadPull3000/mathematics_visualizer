@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from mde.models.limits import MAX_GRAPH_INPUT_CHARS
+from mde.models.provenance import DomainResult
 
 
 class WLRequest(BaseModel):
@@ -13,7 +14,7 @@ class WLRequest(BaseModel):
     formula2: str = Field(..., min_length=1, max_length=MAX_GRAPH_INPUT_CHARS, description="Second graph formula or edge list")
 
 
-class WLResponse(BaseModel):
+class WLResponse(DomainResult):
     """Response containing two graphs and their WL color steps."""
     graph1_nodes: list[dict] = Field(..., description="List of nodes for Graph 1 with id, fx, fy, fz optional")
     graph1_edges: list[list[int | str]] = Field(..., description="List of edges for Graph 1")

@@ -15,22 +15,26 @@ from mde.models.frontiers import (
     TropicalRequest,
     TropicalResponse,
 )
+from mde.models.provenance import ProvenanceInfo
 
 PETERSEN = "0 1\n1 2\n2 3\n3 4\n4 0\n0 5\n1 6\n2 7\n3 8\n4 9\n5 7\n7 9\n9 6\n6 8\n8 5"
 
 
 def compute_ihara(payload: IharaRequest) -> IharaResponse:
     graph = parse_graph(payload.input_type, payload.raw_data)
-    return IharaResponse(**compute_ihara_zeta(graph).unwrap())
+    result = compute_ihara_zeta(graph)
+    return IharaResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 def compute_ricci(payload: RicciRequest) -> RicciResponse:
     graph = parse_graph(payload.input_type, payload.raw_data)
-    return RicciResponse(**compute_ollivier_ricci(graph, alpha=payload.alpha).unwrap())
+    result = compute_ollivier_ricci(graph, alpha=payload.alpha)
+    return RicciResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 def compute_tropical(payload: TropicalRequest) -> TropicalResponse:
-    return TropicalResponse(**analyze_tropical_curve(payload.formula).unwrap())
+    result = analyze_tropical_curve(payload.formula)
+    return TropicalResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 IHARA = DomainPlugin(

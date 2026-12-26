@@ -137,7 +137,7 @@ def process_tda(shape: str, num_points: int, noise_level: float, seed: int | Non
         raise ValueError("A point cloud needs at least one point.")
     if num_points > MAX_POINTS:
         return skipped(_persistence_provenance(), _too_many_points(num_points))
-    seed = secrets.randbits(63) if seed is None else seed
+    seed = secrets.randbits(53) if seed is None else seed  # exact as a JSON number
     points = generate_point_cloud(shape, num_points, noise_level, np.random.default_rng(seed))
     persistence = compute_persistent_homology(points)
     barcodes = persistence.unwrap()

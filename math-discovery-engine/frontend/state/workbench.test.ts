@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import type { MathResponse } from "@/lib/api";
-import { edgeListText, edgesAfterCut, initialState, slotFor, workbenchReducer, type WorkbenchState } from "./workbench";
+import {
+  computationLabel,
+  edgeListText,
+  edgesAfterCut,
+  initialState,
+  replayRequest,
+  slotFor,
+  workbenchReducer,
+  type Computation,
+  type WorkbenchState,
+} from "./workbench";
 
 const graphResult = (edges: (string | number)[][]) => ({ edges, nodes: [] }) as unknown as MathResponse;
 
@@ -109,5 +119,51 @@ describe("helpers", () => {
   it("maps renderer kinds to result slots, generic ones to one shared slot", () => {
     expect(slotFor("knot-3d")).toBe("knot-3d");
     expect(slotFor("invariants-table")).toBe("generic");
+  });
+});
+
+describe("the computation on screen", () => {
+  const computation: Computation = {
+    domainId: "tda",
+    body: { shape: "noisy_circle" },
+    provenance: { algorithm: "sampling", exactness: "heuristic", seed: 7 },
+  };
+  const done = { type: "computeSucceeded", slot: "point-cloud", result: {}, computation, ledger: "TDA", now: 1 } as const;
+
+  it("is what is saved: gone when its result is, kept through a failed recomputation", () => {
+    expect(run(done).computation).toBe(computation);
+    expect(run(done, { type: "computeStarted", slot: "point-cloud" }).computation).toBeNull();
+    expect(run(done, { type: "selectDomain", domainId: "graph" }).computation).toBeNull();
+    expect(run(done, { type: "streamStarted", total: 5 }).computation).toBeNull();
+    const kept = run(done, { type: "computeStarted", slot: "point-cloud", keep: true }, { type: "computeFailed", failure: { message: "x", status: 0 } });
+    expect(kept.computation).toBe(computation);
+  });
+
+  it("a stopped stream is no computation, a finished one is", () => {
+    expect(run({ type: "streamStarted", total: 5 }, { type: "streamFinished", now: 1 }).computation).toBeNull();
+    expect(run({ type: "streamStarted", total: 5 }, { type: "streamFinished", computation, now: 1 }).computation).toBe(computation);
+  });
+
+  it("is replayed with the seed the server drew", () => {
+    expect(replayRequest(computation)).toEqual({ shape: "noisy_circle", seed: 7 });
+    expect(replayRequest({ ...computation, provenance: { algorithm: "a", exactness: "exact", seed: 0 } })).toHaveProperty("seed", 0);
+    expect(replayRequest({ ...computation, provenance: null })).toBe(computation.body);
+  });
+
+  it("is labelled by its origin and its cuts", () => {
+    let state = run({ type: "computeSucceeded", slot: "graph-3d", result: graphResult([[0, 1], [1, 2], [2, 3]]), ledger: "Origin: P_4", now: 1 });
+    expect(computationLabel(state)).toBe("Origin: P_4");
+    state = workbenchReducer(state, { type: "edgeCut", source: "0", target: "1", now: 2 });
+    expect(computationLabel(state)).toBe("Origin: P_4 · 1 cut");
+  });
+
+  it("opening a request selects its domain, shows its input and clears the old result", () => {
+    const state = run(done, {
+      type: "openRequest", domainId: "surface", inputs: { knot: { formula: "T_7_2" } }, deletedSurfaceNodes: [4], viewMode: "saliency",
+    });
+    expect(state).toMatchObject({ domainId: "surface", results: {}, computation: null, deletedSurfaceNodes: [4], ui: { viewMode: "saliency" } });
+    expect(state.inputs.knot.formula).toBe("T_7_2");
+    // Computing it keeps the cut vertices.
+    expect(workbenchReducer(state, { type: "computeStarted", slot: "surface-mesh", keep: true }).deletedSurfaceNodes).toEqual([4]);
   });
 });

@@ -5,10 +5,12 @@ from __future__ import annotations
 from mathcore.graph.sampling import generate_batch_data
 from mde.domains.contract import DomainPlugin, Workspace
 from mde.models.batch import BatchRequest, BatchResponse
+from mde.models.provenance import ProvenanceInfo
 
 
 def compute(payload: BatchRequest) -> BatchResponse:
-    return BatchResponse(data=generate_batch_data(payload.num_samples).unwrap())
+    result = generate_batch_data(payload.num_samples, seed=payload.seed)
+    return BatchResponse(data=result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 PLUGIN = DomainPlugin(
@@ -26,6 +28,7 @@ PLUGIN = DomainPlugin(
         "sample by sample from GET /api/v1/stream-batch."
     ),
     examples=({"num_samples": 100},),
+    version="2",  # samples are seeded one by one, like the stream
     legacy_path="/api/process-batch",
     cacheable=False,
     workspace=Workspace(label="Batch Explorer", subtitle="Statistical Trends", icon="⋯", color="#8FA698", order=60),

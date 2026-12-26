@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { IharaResponse, RicciResponse, computeIharaZeta, computeOllivierRicci } from "@/lib/api";
+import { ExactnessBadge } from "@/components/ProvenancePanel";
 import { ScrollRegion } from "@/components/ScrollRegion";
 
 interface FrontiersInspectorProps {
@@ -159,6 +160,7 @@ export function FrontiersInspector({
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {/* Badges strip */}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                {ihara.provenance && <ExactnessBadge exactness={ihara.provenance.exactness} />}
                 {ihara.is_regular ? (
                   ihara.is_ramanujan ? (
                     <div
@@ -406,6 +408,11 @@ export function FrontiersInspector({
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {ricci.provenance && (
+                <div>
+                  <ExactnessBadge exactness={ricci.provenance.exactness} />
+                </div>
+              )}
               {/* Summary Stats */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
                 <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 8, padding: "10px 12px", textAlign: "center" }}>

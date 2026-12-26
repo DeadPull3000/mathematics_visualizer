@@ -27,6 +27,7 @@ from dataclasses import asdict, dataclass
 from multiprocessing.connection import Connection
 from typing import Any, Protocol
 
+from mde.observability import request_id_var
 from mde.runtime import worker as worker_module
 
 log = logging.getLogger("math-engine.runtime")
@@ -267,7 +268,7 @@ class ProcessPool:
         self._busy += 1
         healthy = False
         try:
-            await asyncio.to_thread(worker.conn.send, (function, argument))
+            await asyncio.to_thread(worker.conn.send, (function, argument, request_id_var.get()))
             reply = loop.run_in_executor(self._io, worker.conn.recv)
             reply.add_done_callback(_consume)
             try:

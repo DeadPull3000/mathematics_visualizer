@@ -110,6 +110,17 @@
             "title": "Nodes",
             "type": "array"
           },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
           "saliency_scores": {
             "additionalProperties": {
               "type": "number"
@@ -157,6 +168,20 @@
             "minimum": 1.0,
             "title": "Num Samples",
             "type": "integer"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Random seed; omitted, a fresh one is drawn and reported in the provenance",
+            "title": "Seed"
           }
         },
         "title": "BatchRequest",
@@ -172,6 +197,17 @@
             },
             "title": "Data",
             "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           }
         },
         "required": [
@@ -223,6 +259,17 @@
             },
             "title": "Nodes",
             "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           },
           "saliency_scores": {
             "additionalProperties": {
@@ -431,6 +478,78 @@
         "title": "DomainManifest",
         "type": "object"
       },
+      "Exploration": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "domain_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the domain when this was saved",
+            "title": "Domain Version"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mathcore_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of mathcore when this was saved",
+            "title": "Mathcore Version"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The body to POST to the domain to see it again. Null for explorations too old to replay.",
+            "title": "Request"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "domain",
+          "label",
+          "request",
+          "domain_version",
+          "mathcore_version",
+          "created_at"
+        ],
+        "title": "Exploration",
+        "type": "object"
+      },
       "GNNInspectRequest": {
         "description": "Payload to inspect GNN internal representations, attention weights, and saliency.",
         "properties": {
@@ -520,6 +639,17 @@
             "description": "What the model is and is not, in plain language",
             "title": "Note",
             "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           },
           "saliency_scores": {
             "additionalProperties": {
@@ -743,6 +873,17 @@
           "poles_count": {
             "title": "Poles Count",
             "type": "integer"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           },
           "ramanujan_bound": {
             "title": "Ramanujan Bound",
@@ -1005,6 +1146,17 @@
             "title": "Nodes",
             "type": "array"
           },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
           "saliency_scores": {
             "additionalProperties": {
               "type": "number"
@@ -1203,6 +1355,17 @@
             },
             "title": "Nodes",
             "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           }
         },
         "required": [
@@ -1288,6 +1451,17 @@
             },
             "title": "Nodes",
             "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           },
           "topology": {
             "$ref": "#/components/schemas/TopologyMetadata",
@@ -1427,6 +1601,17 @@
             },
             "title": "Polynomial Conjectures",
             "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           }
         },
         "title": "OracleResponse",
@@ -1600,6 +1785,17 @@
             "title": "Num Vertices",
             "type": "integer"
           },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
           "spanning_trees": {
             "description": "Number of spanning trees (matrix-tree theorem), as a decimal string",
             "title": "Spanning Trees",
@@ -1624,6 +1820,101 @@
           "spanning_trees"
         ],
         "title": "PolynomialsResponse",
+        "type": "object"
+      },
+      "ProvenanceInfo": {
+        "description": "How a value was computed, and how far it can be trusted.",
+        "properties": {
+          "algorithm": {
+            "description": "What was computed and how",
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "complexity": {
+            "default": "",
+            "description": "Asymptotic cost",
+            "title": "Complexity",
+            "type": "string"
+          },
+          "error_bound": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upper bound on the absolute error of every float; null: none claimed",
+            "title": "Error Bound"
+          },
+          "exactness": {
+            "description": "exact: the true answer (a float is the true value rounded for display); numeric: floating-point, within error_bound when one is given; heuristic: no guarantee",
+            "enum": [
+              "exact",
+              "numeric",
+              "heuristic"
+            ],
+            "title": "Exactness",
+            "type": "string"
+          },
+          "libraries": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Library versions the result depends on",
+            "title": "Libraries",
+            "type": "object"
+          },
+          "note": {
+            "default": "",
+            "description": "Caveats, in plain language",
+            "title": "Note",
+            "type": "string"
+          },
+          "parts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProvenanceInfo"
+            },
+            "description": "Provenance of individual fields or groups, where it differs from the whole",
+            "title": "Parts",
+            "type": "object"
+          },
+          "seconds": {
+            "default": 0.0,
+            "description": "Wall-clock time of the computation",
+            "title": "Seconds",
+            "type": "number"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Random seed of a sampled result: send it back to get the same result",
+            "title": "Seed"
+          },
+          "status": {
+            "default": "ok",
+            "description": "Whether the whole value was computed",
+            "enum": [
+              "ok",
+              "partial",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "algorithm",
+          "exactness"
+        ],
+        "title": "ProvenanceInfo",
         "type": "object"
       },
       "RicciEdge": {
@@ -1769,6 +2060,17 @@
           "min_curvature": {
             "title": "Min Curvature",
             "type": "number"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           }
         },
         "required": [
@@ -1878,36 +2180,116 @@
       "SaveExplorationRequest": {
         "properties": {
           "domain": {
-            "description": "Active domain identifier",
+            "description": "Domain id",
             "maxLength": 200,
             "minLength": 1,
             "title": "Domain",
             "type": "string"
           },
-          "input_type": {
-            "description": "Input parsing type",
+          "label": {
+            "default": "",
+            "description": "What to call it in lists",
             "maxLength": 200,
-            "title": "Input Type",
+            "title": "Label",
             "type": "string"
           },
-          "raw_data": {
-            "description": "Input string submitted",
-            "maxLength": 500000,
-            "title": "Raw Data",
-            "type": "string"
-          },
-          "result_data": {
-            "description": "Full mathematical result response dictionary",
-            "title": "Result Data"
+          "request": {
+            "description": "The domain's input, as sent to compute it",
+            "title": "Request",
+            "type": "object"
           }
         },
         "required": [
           "domain",
-          "input_type",
-          "raw_data",
-          "result_data"
+          "request"
         ],
         "title": "SaveExplorationRequest",
+        "type": "object"
+      },
+      "SessionDetail": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "exploration_count": {
+            "title": "Exploration Count",
+            "type": "integer"
+          },
+          "explorations": {
+            "items": {
+              "$ref": "#/components/schemas/Exploration"
+            },
+            "title": "Explorations",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "shared": {
+            "description": "Saved before workspaces existed: visible to every caller",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "exploration_count",
+          "shared",
+          "explorations"
+        ],
+        "title": "SessionDetail",
+        "type": "object"
+      },
+      "SessionInfo": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "exploration_count": {
+            "title": "Exploration Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "shared": {
+            "description": "Saved before workspaces existed: visible to every caller",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "exploration_count",
+          "shared"
+        ],
+        "title": "SessionInfo",
         "type": "object"
       },
       "TDARequest": {
@@ -1928,6 +2310,20 @@
             "minimum": 3.0,
             "title": "Num Points",
             "type": "integer"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Random seed; omitted, a fresh one is drawn and reported in the provenance",
+            "title": "Seed"
           },
           "shape": {
             "default": "noisy_circle",
@@ -1964,6 +2360,17 @@
             },
             "title": "Nodes",
             "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           }
         },
         "required": [
@@ -2251,6 +2658,17 @@
             "title": "Newton Polygon Vertices",
             "type": "array"
           },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
           "tropical_genus": {
             "title": "Tropical Genus",
             "type": "integer"
@@ -2401,6 +2819,17 @@
             "description": "How the exact verdict was reached, in plain language",
             "title": "Isomorphism Method",
             "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
           },
           "wl_indistinguishable": {
             "description": "True when 1-WL colour refinement stabilised without separating the graphs. This is NOT a proof of isomorphism (e.g. C_6 vs C_3 + C_3).",
@@ -3623,15 +4052,32 @@
     },
     "/api/v1/sessions": {
       "get": {
-        "description": "Returns all saved exploration sessions sorted by update time.",
         "operationId": "list_sessions",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
-                    "type": "object"
+                    "$ref": "#/components/schemas/SessionInfo"
                   },
                   "title": "Response List Sessions",
                   "type": "array"
@@ -3639,16 +4085,43 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
-        "summary": "List all persistent exploration sessions",
+        "summary": "List the workspace's sessions",
         "tags": [
-          "Session Persistence"
+          "Sessions"
         ]
       },
       "post": {
-        "description": "Initializes a new session ledger.",
         "operationId": "create_session",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -3664,8 +4137,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Create Session",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SessionInfo"
                 }
               }
             },
@@ -3682,15 +4154,14 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Create a new exploration session",
+        "summary": "Create a session",
         "tags": [
-          "Session Persistence"
+          "Sessions"
         ]
       }
     },
     "/api/v1/sessions/{session_id}": {
       "delete": {
-        "description": "Deletes the specified session.",
         "operationId": "delete_session",
         "parameters": [
           {
@@ -3704,18 +4175,26 @@
               "title": "Session Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "title": "Response Delete Session",
-                  "type": "object"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "422": {
@@ -3729,13 +4208,12 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete a session and all associated explorations",
+        "summary": "Delete a session and its explorations",
         "tags": [
-          "Session Persistence"
+          "Sessions"
         ]
       },
       "get": {
-        "description": "Retrieve full session history and results.",
         "operationId": "get_session",
         "parameters": [
           {
@@ -3749,6 +4227,22 @@
               "title": "Session Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
           }
         ],
         "responses": {
@@ -3756,8 +4250,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Get Session",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SessionDetail"
                 }
               }
             },
@@ -3774,16 +4267,15 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Get session details and all saved mathematical explorations",
+        "summary": "A session and its explorations",
         "tags": [
-          "Session Persistence"
+          "Sessions"
         ]
       }
     },
     "/api/v1/sessions/{session_id}/explorations": {
       "post": {
-        "description": "Records an exploration into the session history.",
-        "operationId": "save_exploration_to_session",
+        "operationId": "save_exploration",
         "parameters": [
           {
             "in": "path",
@@ -3795,6 +4287,22 @@
               "pattern": "^[A-Za-z0-9_-]+$",
               "title": "Session Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
             }
           }
         ],
@@ -3813,8 +4321,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "title": "Response Save Exploration To Session",
-                  "type": "object"
+                  "$ref": "#/components/schemas/Exploration"
                 }
               }
             },
@@ -3831,9 +4338,75 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Save a mathematical exploration result to a session",
+        "summary": "Save an exploration",
         "tags": [
-          "Session Persistence"
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}/explorations/{exploration_id}": {
+      "delete": {
+        "operationId": "delete_exploration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete an exploration",
+        "tags": [
+          "Sessions"
         ]
       }
     },
@@ -3864,7 +4437,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maximum": 9223372036854775807,
+                  "maximum": 9007199254740991,
                   "minimum": 0,
                   "type": "integer"
                 },

@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from mde.models.limits import ORACLE_MAX_ROWS
+from mde.models.provenance import DomainResult
 
 
 class OracleRequest(BaseModel):
@@ -16,7 +17,7 @@ class OracleRequest(BaseModel):
     )
 
 
-class OracleResponse(BaseModel):
+class OracleResponse(DomainResult):
     """Response containing discovered mathematical conjectures and anomalies."""
     conjectures: list[str] = Field(default_factory=list, description="All discovered mathematical relationships")
     linear_conjectures: list[str] = Field(default_factory=list, description="Discovered linear null-space laws")

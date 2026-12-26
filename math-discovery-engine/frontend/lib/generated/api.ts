@@ -518,16 +518,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * List all persistent exploration sessions
-         * @description Returns all saved exploration sessions sorted by update time.
-         */
+        /** List the workspace's sessions */
         get: operations["list_sessions"];
         put?: never;
-        /**
-         * Create a new exploration session
-         * @description Initializes a new session ledger.
-         */
+        /** Create a session */
         post: operations["create_session"];
         delete?: never;
         options?: never;
@@ -542,17 +536,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get session details and all saved mathematical explorations
-         * @description Retrieve full session history and results.
-         */
+        /** A session and its explorations */
         get: operations["get_session"];
         put?: never;
         post?: never;
-        /**
-         * Delete a session and all associated explorations
-         * @description Deletes the specified session.
-         */
+        /** Delete a session and its explorations */
         delete: operations["delete_session"];
         options?: never;
         head?: never;
@@ -568,12 +556,26 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Save a mathematical exploration result to a session
-         * @description Records an exploration into the session history.
-         */
-        post: operations["save_exploration_to_session"];
+        /** Save an exploration */
+        post: operations["save_exploration"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{session_id}/explorations/{exploration_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an exploration */
+        delete: operations["delete_exploration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -733,6 +735,8 @@ export interface components {
              * @description List of nodes with id, fx, fy, fz
              */
             nodes: Record<string, unknown>[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /**
              * Saliency Scores
              * @description Singularity Score mapping node ID to [0.0, 1.0]
@@ -765,6 +769,11 @@ export interface components {
              * @default 100
              */
             num_samples?: number;
+            /**
+             * Seed
+             * @description Random seed; omitted, a fresh one is drawn and reported in the provenance
+             */
+            seed?: number | null;
         };
         /**
          * BatchResponse
@@ -776,6 +785,8 @@ export interface components {
              * @description List of dictionaries containing graph properties
              */
             data: Record<string, unknown>[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
         };
         /**
          * CircuitRequest
@@ -808,6 +819,8 @@ export interface components {
              * @description List of nodes with id and gate_type
              */
             nodes: Record<string, unknown>[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /**
              * Saliency Scores
              * @description Saliency mapping (1.0 on critical path, 0.2 otherwise)
@@ -916,6 +929,34 @@ export interface components {
             /** @description Sidebar entry; null for domains used inside other views */
             workspace?: components["schemas"]["WorkspaceInfo"] | null;
         };
+        /** Exploration */
+        Exploration: {
+            /** Created At */
+            created_at: number;
+            /** Domain */
+            domain: string;
+            /**
+             * Domain Version
+             * @description Version of the domain when this was saved
+             */
+            domain_version: string | null;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Mathcore Version
+             * @description Version of mathcore when this was saved
+             */
+            mathcore_version: string | null;
+            /**
+             * Request
+             * @description The body to POST to the domain to see it again. Null for explorations too old to replay.
+             */
+            request: Record<string, unknown> | null;
+            /** Session Id */
+            session_id: string;
+        };
         /**
          * GNNInspectRequest
          * @description Payload to inspect GNN internal representations, attention weights, and saliency.
@@ -967,6 +1008,8 @@ export interface components {
              * @default
              */
             note?: string;
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /**
              * Saliency Scores
              * @description Node saliency gradients [0, 1]
@@ -1095,6 +1138,8 @@ export interface components {
             poles: components["schemas"]["IharaPole"][];
             /** Poles Count */
             poles_count: number;
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /** Ramanujan Bound */
             ramanujan_bound: number;
         };
@@ -1227,6 +1272,8 @@ export interface components {
              * @description List of nodes with id, fx, fy, fz
              */
             nodes: Record<string, unknown>[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /**
              * Saliency Scores
              * @description Local entanglement saliency scores mapping node ID to [0.0, 1.0].
@@ -1359,6 +1406,8 @@ export interface components {
              * @description List of nodes with id, fx, fy, fz
              */
             nodes: Record<string, unknown>[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
         };
         /**
          * MathRequest
@@ -1399,6 +1448,8 @@ export interface components {
              * @description Sorted list of node identifiers (int or str).
              */
             nodes: (number | string)[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /** @description Spectral topological features (Laplacian). */
             topology: components["schemas"]["TopologyMetadata"];
         };
@@ -1486,6 +1537,8 @@ export interface components {
              * @description Discovered non-linear polynomial cross-term laws
              */
             polynomial_conjectures?: string[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
         };
         /**
          * Polynomial
@@ -1588,6 +1641,8 @@ export interface components {
             num_edges: number;
             /** Num Vertices */
             num_vertices: number;
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /**
              * Spanning Trees
              * @description Number of spanning trees (matrix-tree theorem), as a decimal string
@@ -1600,6 +1655,72 @@ export interface components {
              * @enum {string}
              */
             status?: "ok" | "partial";
+        };
+        /**
+         * ProvenanceInfo
+         * @description How a value was computed, and how far it can be trusted.
+         */
+        ProvenanceInfo: {
+            /**
+             * Algorithm
+             * @description What was computed and how
+             */
+            algorithm: string;
+            /**
+             * Complexity
+             * @description Asymptotic cost
+             * @default
+             */
+            complexity?: string;
+            /**
+             * Error Bound
+             * @description Upper bound on the absolute error of every float; null: none claimed
+             */
+            error_bound?: number | null;
+            /**
+             * Exactness
+             * @description exact: the true answer (a float is the true value rounded for display); numeric: floating-point, within error_bound when one is given; heuristic: no guarantee
+             * @enum {string}
+             */
+            exactness: "exact" | "numeric" | "heuristic";
+            /**
+             * Libraries
+             * @description Library versions the result depends on
+             */
+            libraries?: {
+                [key: string]: string;
+            };
+            /**
+             * Note
+             * @description Caveats, in plain language
+             * @default
+             */
+            note?: string;
+            /**
+             * Parts
+             * @description Provenance of individual fields or groups, where it differs from the whole
+             */
+            parts?: {
+                [key: string]: components["schemas"]["ProvenanceInfo"];
+            };
+            /**
+             * Seconds
+             * @description Wall-clock time of the computation
+             * @default 0
+             */
+            seconds?: number;
+            /**
+             * Seed
+             * @description Random seed of a sampled result: send it back to get the same result
+             */
+            seed?: number | null;
+            /**
+             * Status
+             * @description Whether the whole value was computed
+             * @default ok
+             * @enum {string}
+             */
+            status?: "ok" | "partial" | "skipped";
         };
         /**
          * RicciEdge
@@ -1663,6 +1784,8 @@ export interface components {
             max_curvature: number;
             /** Min Curvature */
             min_curvature: number;
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
         };
         /** RuntimeView */
         RuntimeView: {
@@ -1709,24 +1832,58 @@ export interface components {
         SaveExplorationRequest: {
             /**
              * Domain
-             * @description Active domain identifier
+             * @description Domain id
              */
             domain: string;
             /**
-             * Input Type
-             * @description Input parsing type
+             * Label
+             * @description What to call it in lists
+             * @default
              */
-            input_type: string;
+            label?: string;
             /**
-             * Raw Data
-             * @description Input string submitted
+             * Request
+             * @description The domain's input, as sent to compute it
              */
-            raw_data: string;
+            request: Record<string, unknown>;
+        };
+        /** SessionDetail */
+        SessionDetail: {
+            /** Created At */
+            created_at: number;
+            /** Exploration Count */
+            exploration_count: number;
+            /** Explorations */
+            explorations: components["schemas"]["Exploration"][];
+            /** Id */
+            id: string;
             /**
-             * Result Data
-             * @description Full mathematical result response dictionary
+             * Shared
+             * @description Saved before workspaces existed: visible to every caller
              */
-            result_data: unknown;
+            shared: boolean;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: number;
+        };
+        /** SessionInfo */
+        SessionInfo: {
+            /** Created At */
+            created_at: number;
+            /** Exploration Count */
+            exploration_count: number;
+            /** Id */
+            id: string;
+            /**
+             * Shared
+             * @description Saved before workspaces existed: visible to every caller
+             */
+            shared: boolean;
+            /** Title */
+            title: string;
+            /** Updated At */
+            updated_at: number;
         };
         /**
          * TDARequest
@@ -1745,6 +1902,11 @@ export interface components {
              * @default 150
              */
             num_points?: number;
+            /**
+             * Seed
+             * @description Random seed; omitted, a fresh one is drawn and reported in the provenance
+             */
+            seed?: number | null;
             /**
              * Shape
              * @description Point cloud shape: 'noisy_circle', 'noisy_sphere', or 'random_noise'
@@ -1769,6 +1931,8 @@ export interface components {
              * @description List of nodes with id, fx, fy, fz
              */
             nodes: Record<string, unknown>[];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
         };
         /**
          * TopologyMetadata
@@ -1918,6 +2082,8 @@ export interface components {
             monomials: Record<string, unknown>[];
             /** Newton Polygon Vertices */
             newton_polygon_vertices: number[][];
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /** Tropical Genus */
             tropical_genus: number;
         };
@@ -1982,6 +2148,8 @@ export interface components {
              * @default
              */
             isomorphism_method?: string;
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
             /**
              * Wl Indistinguishable
              * @description True when 1-WL colour refinement stabilised without separating the graphs. This is NOT a proof of isomorphism (e.g. C_6 vs C_3 + C_3).
@@ -3138,7 +3306,9 @@ export interface operations {
     list_sessions: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-workspace-key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3150,7 +3320,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, unknown>[];
+                    "application/json": components["schemas"]["SessionInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3158,7 +3337,9 @@ export interface operations {
     create_session: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-workspace-key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -3174,7 +3355,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, unknown>;
+                    "application/json": components["schemas"]["SessionInfo"];
                 };
             };
             /** @description Validation Error */
@@ -3191,7 +3372,9 @@ export interface operations {
     get_session: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-workspace-key"?: string | null;
+            };
             path: {
                 session_id: string;
             };
@@ -3205,7 +3388,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, unknown>;
+                    "application/json": components["schemas"]["SessionDetail"];
                 };
             };
             /** @description Validation Error */
@@ -3222,7 +3405,9 @@ export interface operations {
     delete_session: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-workspace-key"?: string | null;
+            };
             path: {
                 session_id: string;
             };
@@ -3231,13 +3416,11 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": Record<string, unknown>;
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -3250,10 +3433,12 @@ export interface operations {
             };
         };
     };
-    save_exploration_to_session: {
+    save_exploration: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "x-workspace-key"?: string | null;
+            };
             path: {
                 session_id: string;
             };
@@ -3271,8 +3456,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, unknown>;
+                    "application/json": components["schemas"]["Exploration"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_exploration: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-workspace-key"?: string | null;
+            };
+            path: {
+                session_id: string;
+                exploration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

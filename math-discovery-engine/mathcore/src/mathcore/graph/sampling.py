@@ -28,8 +28,8 @@ Sample = dict[str, float | int]
 
 
 def new_seed() -> int:
-    """A fresh 63-bit seed from the operating system's entropy source."""
-    return secrets.randbits(63)
+    """A fresh seed from the operating system's entropy source: 53 bits, so that JSON numbers carry it exactly."""
+    return secrets.randbits(53)
 
 
 def stream_seed(seed: int, index: int) -> int:
@@ -60,7 +60,8 @@ def _sample(sample_id: int, rng: random.Random) -> Sample:
     }
 
 
-def _provenance(seed: int) -> Provenance:
+def ensemble_provenance(seed: int) -> Provenance:
+    """How an ensemble with this seed is made, for callers that draw its samples one by one."""
     return Provenance(
         f"Erdős–Rényi G(n, p) with n uniform on {{{MIN_VERTICES}..{MAX_VERTICES}}} and p uniform on "
         f"[{MIN_EDGE_PROBABILITY}, {MAX_EDGE_PROBABILITY}] (networkx.erdos_renyi_graph, Python's Mersenne "
@@ -78,15 +79,15 @@ def _provenance(seed: int) -> Provenance:
 def generate_single_sample(sample_id: int, seed: int | None = None) -> Result[Sample]:
     """The invariants of one random graph. ``seed=None`` draws a fresh seed; either way it is recorded."""
     seed = new_seed() if seed is None else seed
-    return Result(_sample(sample_id, random.Random(seed)), _provenance(seed))
+    return Result(_sample(sample_id, random.Random(seed)), ensemble_provenance(seed))
 
 
 @timed
 def generate_batch_data(num_samples: int = 100, seed: int | None = None) -> Result[list[Sample]]:
     """
-    The invariants of ``num_samples`` random graphs, all drawn from one generator
-    seeded with ``seed`` (``None`` draws a fresh seed; either way it is recorded).
+    The invariants of ``num_samples`` random graphs. Sample ``i`` is drawn with
+    ``stream_seed(seed, i)``, so a longer ensemble extends a shorter one, and a streamed
+    ensemble equals this one. ``seed=None`` draws a fresh seed; either way it is recorded.
     """
     seed = new_seed() if seed is None else seed
-    rng = random.Random(seed)
-    return Result([_sample(i, rng) for i in range(num_samples)], _provenance(seed))
+    return Result([_sample(i, random.Random(stream_seed(seed, i))) for i in range(num_samples)], ensemble_provenance(seed))

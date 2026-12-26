@@ -20,11 +20,15 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("useCompute", () => {
   it("dispatches start and success, with the transformed result", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json(200, { data: [1, 2] })));
+    vi.stubGlobal("fetch", vi.fn(async () => json(200, { data: [1, 2], provenance: { algorithm: "a", exactness: "exact", seed: 9 } })));
     const dispatch = vi.fn<(action: Action) => void>();
     const { result } = renderHook(() => useCompute(dispatch), { wrapper });
     act(() => result.current.run({ domain: PLACEHOLDER_DOMAIN, slot: "dataset", body: {}, ledger: "Batch", transform: (r) => r.data }));
-    await waitFor(() => expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "computeSucceeded", result: [1, 2], ledger: "Batch" })));
+    await waitFor(() => expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "computeSucceeded",
+      result: [1, 2],
+      ledger: "Batch",
+      computation: { domainId: PLACEHOLDER_DOMAIN.id, body: {}, provenance: { algorithm: "a", exactness: "exact", seed: 9 } },
+    })));
     expect(dispatch.mock.calls[0][0]).toEqual({ type: "computeStarted", slot: "dataset", keep: undefined });
   });
 
@@ -54,9 +58,9 @@ describe("useCompute", () => {
     }));
     const dispatch = vi.fn<(action: Action) => void>();
     const { result } = renderHook(() => useCompute(dispatch), { wrapper });
-    act(() => result.current.run({ domain: PLACEHOLDER_DOMAIN, slot: "graph-3d", body: 1 }));
+    act(() => result.current.run({ domain: PLACEHOLDER_DOMAIN, slot: "graph-3d", body: { n: 1 } }));
     await waitFor(() => expect(signals).toHaveLength(1));
-    act(() => result.current.run({ domain: PLACEHOLDER_DOMAIN, slot: "graph-3d", body: 2 }));
+    act(() => result.current.run({ domain: PLACEHOLDER_DOMAIN, slot: "graph-3d", body: { n: 2 } }));
     await waitFor(() => expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "computeSucceeded", result: { second: true } })));
     expect(signals[0].aborted).toBe(true);
     expect(dispatch.mock.calls.some(([action]) => action.type === "computeFailed")).toBe(false);

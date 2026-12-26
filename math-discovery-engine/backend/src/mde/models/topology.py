@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from mde.models.base import InputType
 from mde.models.limits import MAX_GRAPH_INPUT_CHARS
+from mde.models.provenance import DomainResult
 
 
 class MathRequest(BaseModel):
@@ -151,7 +152,7 @@ class TopologyMetadata(BaseModel):
     )
 
 
-class MathResponse(BaseModel):
+class MathResponse(DomainResult):
     """Standardised response returned after parsing and computing graph invariants."""
     nodes: list[int | str] = Field(
         ...,

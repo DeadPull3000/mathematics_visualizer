@@ -5,13 +5,15 @@ from __future__ import annotations
 from mathcore.graph.isomorphism import compute_wl_test, exact_isomorphism
 from mde.domains.contract import DomainPlugin, Workspace
 from mde.domains.graph_input import parse_formula_or_edges
+from mde.models.provenance import ProvenanceInfo
 from mde.models.wl import WLRequest, WLResponse
 
 
 def compute(payload: WLRequest) -> WLResponse:
     g1 = parse_formula_or_edges(payload.formula1)
     g2 = parse_formula_or_edges(payload.formula2)
-    steps1, steps2, indistinguishable = compute_wl_test(g1, g2).unwrap()
+    wl = compute_wl_test(g1, g2)
+    steps1, steps2, indistinguishable = wl.unwrap()
     exact = exact_isomorphism(g1, g2, indistinguishable)
     # A skipped exact check (graphs too large) has no verdict; its note says why.
     verdict = exact.value.isomorphic if exact.value is not None else None
@@ -26,6 +28,10 @@ def compute(payload: WLRequest) -> WLResponse:
         wl_indistinguishable=indistinguishable,
         is_isomorphic=verdict,
         isomorphism_method=method,
+        provenance=ProvenanceInfo.combine(
+            "1-WL colour refinement, then an exact isomorphism check",
+            {"wl_indistinguishable": wl, "is_isomorphic": exact},
+        ),
     )
 
 

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from mathcore.tda.persistence import process_tda
 from mde.domains.contract import DomainPlugin, Workspace
+from mde.models.provenance import ProvenanceInfo
 from mde.models.tda import TDARequest, TDAResponse
 
 
 def compute(payload: TDARequest) -> TDAResponse:
-    return TDAResponse(**process_tda(payload.shape, payload.num_points, payload.noise_level).unwrap())
+    result = process_tda(payload.shape, payload.num_points, payload.noise_level, seed=payload.seed)
+    return TDAResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 PLUGIN = DomainPlugin(

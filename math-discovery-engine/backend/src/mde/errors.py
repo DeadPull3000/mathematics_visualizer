@@ -24,10 +24,11 @@ def new_error_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
-async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
+def internal_error_response(method: str, path: str, exc: Exception) -> JSONResponse:
+    """Log an unexpected error in full, and return the 500 response that names it."""
     error_id = new_error_id()
     log.error(
-        "Unhandled error %s on %s %s", error_id, request.method, request.url.path,
+        "Unhandled error %s on %s %s", error_id, method, path,
         exc_info=(type(exc), exc, exc.__traceback__),
     )
     return JSONResponse(
@@ -37,6 +38,10 @@ async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse
             "error_id": error_id,
         },
     )
+
+
+async def _unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
+    return internal_error_response(request.method, request.url.path, exc)
 
 
 def install_error_handlers(app: FastAPI) -> None:

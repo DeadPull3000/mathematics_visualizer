@@ -142,11 +142,13 @@ describe("streamBatch", () => {
   it("reconnects after a dropped connection and resumes after the last sample", async () => {
     const fetch = mockFetch(
       stream(['retry: 1\nevent: meta\ndata: {"seed":5}\n\n', sample(0)], true),
-      stream([": keep-alive\n\n", sample(1), sample(2), 'event: complete\ndata: {"status":"complete"}\n\n'])
+      stream([": keep-alive\n\n", sample(1), sample(2), 'event: complete\ndata: {"status":"complete","provenance":{"algorithm":"G(n,p)","exactness":"numeric","seed":5}}\n\n'])
     );
     const seen: number[] = [];
-    const rows = await streamBatch(3, (event) => seen.push(event.current));
-    expect(rows).toEqual([{ id: 0 }, { id: 1 }, { id: 2 }]);
+    const { data, provenance } = await streamBatch(3, (event) => seen.push(event.current), undefined, 5);
+    expect(data).toEqual([{ id: 0 }, { id: 1 }, { id: 2 }]);
+    expect(provenance?.seed).toBe(5);
+    expect(fetch.mock.calls[0][0]).toMatch(/num_samples=3&seed=5$/);
     expect(seen).toEqual([1, 2, 3]);
     expect((fetch.mock.calls[1][1].headers as Record<string, string>)["Last-Event-ID"]).toBe("5:0");
   });

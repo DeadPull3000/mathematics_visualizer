@@ -5,15 +5,18 @@ from __future__ import annotations
 from mathcore.oracle.laws import discover_all_laws
 from mde.domains.contract import DomainPlugin
 from mde.models.oracle import OracleRequest, OracleResponse
+from mde.models.provenance import ProvenanceInfo
 
 
 def compute(payload: OracleRequest) -> OracleResponse:
-    discovery = discover_all_laws(payload.batch_data).unwrap()
+    result = discover_all_laws(payload.batch_data)
+    discovery = result.unwrap()
     return OracleResponse(
         conjectures=discovery["conjectures"],
         linear_conjectures=discovery["linear_conjectures"],
         polynomial_conjectures=discovery["polynomial_conjectures"],
         anomalies=discovery["anomalies"],
+        provenance=ProvenanceInfo.of(result),
     )
 
 

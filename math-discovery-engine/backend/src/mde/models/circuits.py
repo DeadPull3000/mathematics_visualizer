@@ -5,6 +5,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from mde.models.limits import MAX_CIRCUIT_CHARS
+from mde.models.provenance import DomainResult
 
 
 class CircuitRequest(BaseModel):
@@ -12,7 +13,7 @@ class CircuitRequest(BaseModel):
     formula: str = Field(..., min_length=1, max_length=MAX_CIRCUIT_CHARS, description="Boolean logic formula string")
 
 
-class CircuitResponse(BaseModel):
+class CircuitResponse(DomainResult):
     """Response containing a DAG boolean circuit representation and complexity metrics."""
     nodes: list[dict] = Field(..., description="List of nodes with id and gate_type")
     edges: list[list[str]] = Field(..., description="List of [source, target] directed edges")

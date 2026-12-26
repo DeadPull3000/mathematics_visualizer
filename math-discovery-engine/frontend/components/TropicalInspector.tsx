@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { TropicalResponse, analyzeTropicalCurve } from "@/lib/api";
+import { ExactnessBadge } from "@/components/ProvenancePanel";
 
 interface TropicalInspectorProps {
   initialFormula?: string;
@@ -167,7 +168,8 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
                 Pick&apos;s / Baker&apos;s Genus Formula: g = Area − B/2 + 1
               </div>
               <div style={{ color: "#D19E4A", fontFamily: "'Courier New', monospace", fontSize: 11 }}>
-                {data.latex_summary}
+                {data.latex_summary}{" "}
+                {data.provenance && <ExactnessBadge exactness={data.provenance.exactness} />}
               </div>
             </div>
 

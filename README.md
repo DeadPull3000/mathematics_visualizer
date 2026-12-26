@@ -31,7 +31,7 @@ You give the engine a mathematical object: a graph, a knot, a surface, a polynom
 | Batches and the oracle | Random graphs, optionally streamed | Invariants for each graph, then an SVD search for linear and polynomial relations between them |
 | GNN playground | Graph | GCN, GAT and GraphSAGE message passing with gradient saliency (untrained, fixed seed) |
 
-Every domain also has written commentary (`/api/v1/narrate`), and explorations can be saved to sessions in SQLite.
+Every domain also has written commentary (`/api/v1/narrate`), and results can be saved to sessions in SQLite or shared as a link. Both keep the input and the random seed, and compute the result again when opened. Under each result, the app says how it was computed: exact, numerical (with an error bound when one is known) or heuristic, by which algorithm and with which library versions.
 
 ---
 
@@ -87,6 +87,10 @@ Computations run in worker processes, not in the web server. The main settings:
 | `MDE_CACHE_MAX_BYTES` | 256 MiB | Memory for cached results; `MDE_CACHE_MAX_ENTRY_BYTES` (8 MiB) caps one result |
 | `MDE_MAX_BODY_BYTES` | 4 MiB | Larger request bodies get HTTP 413 |
 | `MDE_RATE_LIMIT_PER_MINUTE`, `MDE_RATE_LIMIT_BURST` | 240, 60 | Requests per client address; beyond them, HTTP 429 with `Retry-After`. `0` turns the limit off |
+| `MDE_LOG_FORMAT` | text | `json` writes one JSON object per line. Every line carries the request's id, which is also in the `X-Request-ID` response header |
+| `MDE_METRICS` | true | Prometheus counters at `GET /metrics`. Turn them off, or block the path at the proxy, if the API is public |
+| `MDE_OTEL_ENDPOINT` | unset | OTLP/HTTP URL for OpenTelemetry traces; needs `uv sync --extra otel` |
+| `MDE_MAX_SESSIONS`, `MDE_MAX_EXPLORATIONS` | 200, 500 | Sessions per workspace and saved results per session; beyond them, HTTP 409 |
 
 Each worker imports every domain's libraries (torch included) before it takes work, which takes a few
 seconds, or up to half a minute on a busy machine. The server answers at once; computations wait for the
@@ -136,7 +140,8 @@ plugin in `backend/src/mde/domains/`, and its route, manifest and cache policy a
 | `GET /api/v1/stream-batch` | A random batch, streamed sample by sample (Server-Sent Events). Give `seed` to reproduce one; a client that reconnects with `Last-Event-ID` continues where it stopped |
 | `GET /api/v1/runtime` | Worker pool and job counters |
 | `POST /api/v1/narrate`, `POST /api/v1/export-python` | Commentary on a result; a graph as a runnable Python script |
-| `/api/v1/sessions…`, `/api/v1/cache/…`, `GET /health`, `/health/live`, `/health/ready` | Persistence, cache, liveness, readiness (503 until a worker can compute) |
+| `/api/v1/sessions…` | Saved sessions. They belong to the `X-Workspace-Key` header, a random string of 32 to 128 characters that the web app makes once per browser; writing without one gets 401 |
+| `/api/v1/cache/…`, `GET /health`, `/health/live`, `/health/ready`, `/metrics` | Cache, liveness, readiness (503 until a worker can compute), Prometheus counters |
 
 Input the user can fix gets HTTP 400 with the reason; an invalid request body gets 422. A computation that
 runs past `MDE_REQUEST_TIMEOUT_SEC` is stopped and gets 504; submit it as a job to allow

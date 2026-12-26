@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { processGNNInspect, GNNInspectResponse } from "@/lib/api";
+import { ExactnessBadge } from "@/components/ProvenancePanel";
 import { ScrollRegion } from "@/components/ScrollRegion";
 
 interface GNNPlaygroundProps {
@@ -128,7 +129,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
 
       {data?.note && (
         <p role="note" style={{ color: "#989C9E", fontSize: 10, lineHeight: 1.5, margin: 0 }}>
-          {data.note}
+          {data.provenance && <ExactnessBadge exactness={data.provenance.exactness} />} {data.note}
         </p>
       )}
 

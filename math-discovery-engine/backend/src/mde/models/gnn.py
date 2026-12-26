@@ -10,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from mde.models.limits import GNN_MAX_EDGES, GNN_MAX_NODES
+from mde.models.provenance import DomainResult
 
 NodeId = int | str
 
@@ -24,7 +25,7 @@ class GNNInspectRequest(BaseModel):
     model_type: Literal["GCN", "GAT", "GraphSAGE"] = Field("GCN", description="GNN architecture")
 
 
-class GNNInspectResponse(BaseModel):
+class GNNInspectResponse(DomainResult):
     """GNN representations including attention coefficients and projected hidden embeddings."""
     model_config = {"protected_namespaces": ()}
     model_type: str = Field(..., description="Inspected model architecture name")

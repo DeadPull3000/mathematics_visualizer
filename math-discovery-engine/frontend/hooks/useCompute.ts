@@ -4,14 +4,14 @@ import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type Dispatch } from "react";
 
 import { endpointOf } from "@/components/workbench/registry";
-import { ApiError, computeDomain, errorMessage, runAsJob, type JobView } from "@/lib/api";
+import { ApiError, computeDomain, errorMessage, runAsJob, type JobView, type Provenance } from "@/lib/api";
 import type { Action, ResultSlot } from "@/state/workbench";
 import type { Domain } from "@/types/domain";
 
 export interface ComputeJob {
   domain: Domain;
   slot: ResultSlot;
-  body: unknown;
+  body: Record<string, unknown>;
   /** Starts the laboratory ledger on success. Omitted for recomputations after a cut. */
   ledger?: string;
   transform?: (response: Record<string, unknown>) => unknown;
@@ -41,14 +41,24 @@ export function useCompute(dispatch: Dispatch<Action>) {
       const response = request.asJob
         ? await runAsJob(request.domain.id, request.body, { signal: own.signal, onState: setJob })
         : await computeDomain(endpointOf(request.domain), request.body, { signal: own.signal });
-      return request.transform ? request.transform(response) : response;
+      return {
+        result: request.transform ? request.transform(response) : response,
+        provenance: (response.provenance as Provenance | null | undefined) ?? null,
+      };
     },
     onMutate: (request) => {
       lastJob.current = request;
       dispatch({ type: "computeStarted", slot: request.slot, keep: request.keep });
     },
-    onSuccess: (result, request) => {
-      dispatch({ type: "computeSucceeded", slot: request.slot, result, ledger: request.ledger, now: Date.now() });
+    onSuccess: ({ result, provenance }, request) => {
+      dispatch({
+        type: "computeSucceeded",
+        slot: request.slot,
+        result,
+        computation: { domainId: request.domain.id, body: request.body, provenance },
+        ledger: request.ledger,
+        now: Date.now(),
+      });
     },
     onError: (error) => {
       if (isAbort(error)) return; // cancelled by the user or by a newer computation: nothing to report

@@ -1,8 +1,8 @@
 """
 Batch Streaming (Server-Sent Events)
 ====================================
-Streams a random graph ensemble one sample at a time. The whole ensemble at
-once is the batch domain, POST /api/v1/domains/batch.
+Streams a random graph ensemble one sample at a time. The batch domain, POST
+/api/v1/domains/batch, returns the same ensemble for the same seed, all at once.
 
 The stream is reproducible and resumable. Sample ``i`` of the ensemble with
 seed ``s`` depends only on ``(s, i)`` (mathcore.graph.sampling.stream_seed).
@@ -23,16 +23,15 @@ from fastapi import APIRouter, Header, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
-from mathcore.graph.sampling import generate_single_sample, new_seed, stream_seed
+from mathcore.graph.sampling import ensemble_provenance, generate_single_sample, new_seed, stream_seed
 from mde import sse
 from mde.config import settings
 from mde.errors import new_error_id
 from mde.models.limits import BATCH_MAX_SAMPLES
+from mde.models.provenance import MAX_SEED, ProvenanceInfo
 
 log = logging.getLogger("math-engine.routes.batch")
 router = APIRouter(tags=["Batch Dataset Explorer"])
-
-MAX_SEED = 2**63 - 1
 
 
 def parse_resume_point(last_event_id: str | None) -> tuple[int, int] | None:
@@ -89,7 +88,9 @@ async def stream_batch(
                 # Gentle asynchronous pause for progressive render cadence
                 await asyncio.sleep(0.008)
 
-            yield sse.event({"status": "complete", "total": num_samples, "seed": seed}, name="complete")
+            provenance = ProvenanceInfo.describe(ensemble_provenance(seed)).model_dump(mode="json")
+            done = {"status": "complete", "total": num_samples, "seed": seed, "provenance": provenance}
+            yield sse.event(done, name="complete")
         except asyncio.CancelledError:
             log.info("Batch streaming client disconnected at sample %d", idx)
             raise

@@ -14,6 +14,7 @@ import type {
   KnotResponse,
   ManifoldResponse,
   MathResponse,
+  Provenance,
   TDAResponse,
   WLResponse,
 } from "@/lib/api";
@@ -45,9 +46,10 @@ export interface Inputs {
   knot: { formula: string };
   circuit: { formula: string };
   variety: { formula: string };
-  tda: { shape: CloudShape; numPoints: number; noiseLevel: number };
+  /** seed: digits, or empty to let the server draw one. */
+  tda: { shape: CloudShape; numPoints: number; noiseLevel: number; seed: string };
   isomorphism: { formula1: string; formula2: string };
-  batch: { samples: number };
+  batch: { samples: number; seed: string };
   /** The schema-built form of the selected generic domain. */
   generic: Record<string, unknown>;
 }
@@ -67,6 +69,13 @@ export interface Results {
 
 export type ResultSlot = keyof Results;
 
+/** The request behind the result on screen: what saving and sharing keep. */
+export interface Computation {
+  domainId: string;
+  body: Record<string, unknown>;
+  provenance: Provenance | null;
+}
+
 export interface LedgerEntry {
   id: string;
   type: "genesis" | "cut";
@@ -83,6 +92,7 @@ export interface WorkbenchState {
   domainId: string;
   inputs: Inputs;
   results: Results;
+  computation: Computation | null;
   error: Failure | null;
   /** Edges of the graph on screen after the user's cuts, and the cut edges, drawn as ghosts. */
   graph: { currentEdges: Edge[]; deletedEdges: Edge[]; perturbations: number };
@@ -119,12 +129,13 @@ export const initialState: WorkbenchState = {
     knot: { formula: "T_3_2" },
     circuit: { formula: "(x1 & x2) | (~x3 & x4)" },
     variety: { formula: "x**2 + y**2 - z**2" },
-    tda: { shape: "noisy_circle", numPoints: 150, noiseLevel: 0.15 },
+    tda: { shape: "noisy_circle", numPoints: 150, noiseLevel: 0.15, seed: "" },
     isomorphism: { formula1: "C_6", formula2: "0 1\n1 2\n2 3\n3 4\n4 5\n5 0" },
-    batch: { samples: 100 },
+    batch: { samples: 100, seed: "" },
     generic: {},
   },
   results: {},
+  computation: null,
   error: null,
   graph: { currentEdges: [], deletedEdges: [], perturbations: 0 },
   deletedSurfaceNodes: [],
@@ -158,6 +169,20 @@ export function slotFor(renderer: RendererKind): ResultSlot {
   }
 }
 
+/** The request that computes the same result again: a sampled one needs the seed the server drew. */
+export function replayRequest({ body, provenance }: Computation): Record<string, unknown> {
+  const seed = provenance?.seed;
+  return seed === undefined || seed === null ? body : { ...body, seed };
+}
+
+/** What to call the result on screen in a list: its origin, and how many cuts were made since. */
+export function computationLabel(state: WorkbenchState): string {
+  const origin = state.history.find((entry) => entry.type === "genesis")?.detail ?? state.domainId;
+  const cuts = state.history.filter((entry) => entry.type === "cut").length;
+  const suffix = cuts === 0 ? "" : ` · ${cuts} cut${cuts === 1 ? "" : "s"}`;
+  return origin.slice(0, 160) + suffix;
+}
+
 type InputPatch = { [K in keyof Inputs]: { slice: K; patch: Partial<Inputs[K]> } }[keyof Inputs];
 
 export type Action =
@@ -166,16 +191,18 @@ export type Action =
   | { type: "replaceGenericInput"; value: Record<string, unknown> }
   /** keep: leave the current result on screen while recomputing (after a cut), instead of clearing it. */
   | { type: "computeStarted"; slot: ResultSlot; keep?: boolean }
-  | { type: "computeSucceeded"; slot: ResultSlot; result: unknown; ledger?: string; now: number }
+  | { type: "computeSucceeded"; slot: ResultSlot; result: unknown; computation?: Computation; ledger?: string; now: number }
   | { type: "computeFailed"; failure: Failure }
   | { type: "dismissError" }
   | { type: "edgeCut"; source: string; target: string; now: number }
   | { type: "surfaceNodeCut"; nodeId: number; now: number }
   | { type: "streamStarted"; total: number }
   | { type: "streamSample"; sample: BatchDataPoint; current: number; total: number }
-  | { type: "streamFinished"; ledger?: string; now: number }
+  | { type: "streamFinished"; computation?: Computation; ledger?: string; now: number }
   | { type: "conjectures"; conjectures: string[] | null }
   | { type: "launchScenario"; domainId: string; inputType: InputType; rawData: string }
+  /** A saved or shared request: shows its input; the page then computes it. */
+  | { type: "openRequest"; domainId: string; inputs: Partial<Inputs>; deletedSurfaceNodes: number[]; viewMode?: ViewMode }
   | { type: "wlStep"; step: number }
   | { type: "setViewMode"; viewMode: ViewMode }
   | { type: "toggle"; flag: "presentation" | "curriculumOpen" | "paramsOpen" | "dragging"; value?: boolean };
@@ -207,6 +234,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         domainId: action.domainId,
         inputs: action.genericInput ? { ...state.inputs, generic: action.genericInput } : state.inputs,
         results: {},
+        computation: null,
         error: null,
         history: [],
         graph: { currentEdges: [], deletedEdges: [], perturbations: 0 },
@@ -230,6 +258,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
       return {
         ...state,
         results,
+        computation: action.keep ? state.computation : null,
         error: null,
         deletedSurfaceNodes: action.slot === "surface-mesh" && !action.keep ? [] : state.deletedSurfaceNodes,
         oracle: action.slot === "dataset" ? { conjectures: null } : state.oracle,
@@ -240,6 +269,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
       const next: WorkbenchState = {
         ...state,
         results: { ...state.results, [action.slot]: action.result },
+        computation: action.computation ?? null,
         error: null,
         history: action.ledger ? genesis(action.ledger, action.now) : state.history,
       };
@@ -293,6 +323,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         ...state,
         error: null,
         results: { ...state.results, dataset: [] },
+        computation: null,
         oracle: { conjectures: null },
         stream: { current: 0, total: action.total },
       };
@@ -308,6 +339,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
       return {
         ...state,
         stream: null,
+        computation: action.computation ?? state.computation,
         history: action.ledger ? genesis(action.ledger, action.now) : state.history,
       };
 
@@ -324,6 +356,16 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
       return {
         ...workbenchReducer(state, { type: "selectDomain", domainId: action.domainId }),
         inputs,
+      };
+    }
+
+    case "openRequest": {
+      const selected = workbenchReducer(state, { type: "selectDomain", domainId: action.domainId });
+      return {
+        ...selected,
+        inputs: { ...state.inputs, ...action.inputs },
+        deletedSurfaceNodes: action.deletedSurfaceNodes,
+        ui: { ...state.ui, viewMode: action.viewMode ?? state.ui.viewMode, curriculumOpen: false },
       };
     }
 

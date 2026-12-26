@@ -1,7 +1,7 @@
 """
 Routes
 ======
-- ``/health`` at the root.
+- ``/health`` and ``/metrics`` at the root.
 - ``/api/v1/domains/{id}``: one computation route per registered domain (generated).
 - ``/api/v1/...``: manifests, export, streaming, narration, cache and sessions.
 - ``/api/v1/jobs`` and ``/api/v1/runtime``: background jobs and the runtime's counters (v1 only).
@@ -21,6 +21,7 @@ from mde.routes.domains import router as domains_router
 from mde.routes.export import router as export_router
 from mde.routes.health import router as health_router
 from mde.routes.jobs import router as jobs_router
+from mde.routes.metrics import router as metrics_router
 from mde.routes.narrator import router as narrator_router
 from mde.routes.sessions import router as sessions_router
 from mde.routes.stream import router as stream_router
@@ -31,6 +32,7 @@ _SERVICE_ROUTERS = (domains_router, export_router, stream_router, narrator_route
 
 api_router = APIRouter()
 api_router.include_router(health_router)
+api_router.include_router(metrics_router)
 api_router.include_router(build_compute_router(domain_registry))
 for _router in _SERVICE_ROUTERS:
     api_router.include_router(_router, prefix=API_PREFIX)

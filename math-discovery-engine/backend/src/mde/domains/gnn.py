@@ -7,6 +7,7 @@ import networkx as nx
 from mathcore.gnn.playground import compute_gnn_comparison
 from mde.domains.contract import DomainPlugin
 from mde.models.gnn import GNNInspectRequest, GNNInspectResponse
+from mde.models.provenance import ProvenanceInfo
 
 
 def compute(payload: GNNInspectRequest) -> GNNInspectResponse:
@@ -18,7 +19,8 @@ def compute(payload: GNNInspectRequest) -> GNNInspectResponse:
         if edge[0] != edge[1]:
             graph.add_edge(edge[0], edge[1])
     # Edges may name vertices missing from `nodes`, so the vertex budget is checked on the built graph.
-    return GNNInspectResponse(**compute_gnn_comparison(graph, model_type=payload.model_type).unwrap())
+    result = compute_gnn_comparison(graph, model_type=payload.model_type)
+    return GNNInspectResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 PLUGIN = DomainPlugin(

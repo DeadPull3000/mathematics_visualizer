@@ -24,6 +24,7 @@ import type { Action, Inputs, ResultSlot, WorkbenchState } from "@/state/workben
 import { slotFor } from "@/state/workbench";
 import type { Domain, RendererKind } from "@/types/domain";
 import { BatchConfig } from "./BatchConfig";
+import { SeedField } from "./SeedField";
 
 export interface InputPanelProps {
   domain: Domain;
@@ -35,10 +36,8 @@ export interface InputPanelProps {
 
 /** What to send for a computation. `ledger` starts the laboratory ledger when it succeeds. */
 export interface ComputeRequest {
-  body: unknown;
+  body: Record<string, unknown>;
   ledger?: string;
-  /** Shapes the response into what the view shows (default: the response itself). */
-  transform?: (response: Record<string, unknown>) => unknown;
 }
 
 export interface Feature {
@@ -51,6 +50,10 @@ export interface Feature {
   Input: ComponentType<InputPanelProps>;
   /** Builds the request from what the user entered; throws an Error whose message tells them what is missing. */
   request: (state: WorkbenchState, domain: Domain) => ComputeRequest;
+  /** The inverse, for saved and shared requests: the inputs that show this request. Its values are not trusted. */
+  restore: (request: Record<string, unknown>, inputs: Inputs) => Partial<Inputs>;
+  /** Shapes the response into what the view shows (default: the response itself). */
+  transform?: (response: Record<string, unknown>) => unknown;
   /** The input panel has its own compute button. */
   ownComputeButton?: boolean;
   /** Clicking an edge of the drawn graph cuts it and recomputes. */
@@ -59,13 +62,30 @@ export interface Feature {
   nodeCuts?: boolean;
 }
 
-const required = (text: string, message: string): string => {
-  const trimmed = text.trim();
+const required = (value: string, message: string): string => {
+  const trimmed = value.trim();
   if (!trimmed) throw new Error(message);
   return trimmed;
 };
 
-const clip = (text: string, length = 40) => text.slice(0, length).replace(/\n/g, " · ");
+const text = (value: unknown, fallback = "") => (typeof value === "string" ? value : fallback);
+const numeral = (value: unknown, fallback: string) => (typeof value === "number" ? String(value) : fallback);
+const number = (value: unknown, fallback: number) => (typeof value === "number" ? value : fallback);
+const oneOf = <T extends string>(value: unknown, options: readonly T[], fallback: T): T =>
+  options.includes(value as T) ? (value as T) : fallback;
+
+/** The seed field's value: absent when empty, so that the server draws one. */
+export function seedFrom(input: string): { seed?: number } {
+  const digits = input.trim();
+  if (!digits) return {};
+  const seed = Number(digits);
+  if (!/^\d+$/.test(digits) || !Number.isSafeInteger(seed)) {
+    throw new Error(`The seed must be a whole number from 0 to ${Number.MAX_SAFE_INTEGER}, or empty for a new one.`);
+  }
+  return { seed };
+}
+
+const clip = (value: string, length = 40) => value.slice(0, length).replace(/\n/g, " · ");
 
 /** The graph request for what the graph input panel holds. */
 export function graphRequestBody(inputs: Inputs, domain: Domain): { input_type: InputType; raw_data: string } {
@@ -178,17 +198,20 @@ const CloudInput = ({ domain, state, dispatch, onCompute, isComputing }: InputPa
   const tda = state.inputs.tda;
   const set = (patch: Partial<Inputs["tda"]>) => dispatch({ type: "input", slice: "tda", patch });
   return (
-    <TDADropzone
-      domain={domain}
-      shape={tda.shape}
-      setShape={(shape) => set({ shape })}
-      numPoints={tda.numPoints}
-      setNumPoints={(numPoints) => set({ numPoints })}
-      noiseLevel={tda.noiseLevel}
-      setNoiseLevel={(noiseLevel) => set({ noiseLevel })}
-      onCompute={onCompute}
-      isLoading={isComputing}
-    />
+    <>
+      <TDADropzone
+        domain={domain}
+        shape={tda.shape}
+        setShape={(shape) => set({ shape })}
+        numPoints={tda.numPoints}
+        setNumPoints={(numPoints) => set({ numPoints })}
+        noiseLevel={tda.noiseLevel}
+        setNoiseLevel={(noiseLevel) => set({ noiseLevel })}
+        onCompute={onCompute}
+        isLoading={isComputing}
+      />
+      <SeedField value={tda.seed} onChange={(seed) => set({ seed })} />
+    </>
   );
 };
 
@@ -219,7 +242,7 @@ const GenericInput = ({ domain, state, dispatch }: InputPanelProps) =>
     <p role="status" style={{ color: "#989C9E", fontSize: 12 }}>Loading this domain&apos;s form…</p>
   );
 
-const fixed = (text: string) => () => text;
+const fixed = (label: string) => () => label;
 
 export const FEATURES: Partial<Record<RendererKind, Feature>> = {
   "graph-3d": {
@@ -234,6 +257,12 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
       const body = graphRequestBody(state.inputs, domain);
       return { body, ledger: `Origin: ${clip(body.raw_data)}` };
     },
+    restore: ({ input_type, raw_data }, { graph }) => {
+      const raw = text(raw_data);
+      if (input_type === "formula") return { graph: { ...graph, mode: "formula", formula: raw } };
+      if (input_type === "json") return { graph: { ...graph, mode: "upload", file: raw } };
+      return { graph: { ...graph, mode: "paste", pasted: raw } };
+    },
   },
   "surface-mesh": {
     inputTitle: "◎ Manifold Shape",
@@ -244,6 +273,19 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
     Input: SurfaceInput,
     nodeCuts: true,
     request: (state) => ({ body: surfaceRequestBody(state), ledger: `Origin: ${state.inputs.surface.shape}` }),
+    restore: (r, { surface }) => ({
+      surface: {
+        shape: oneOf(r.shape, ["Sphere", "Torus", "Custom"], surface.shape),
+        deformation: oneOf(r.deformation, ["none", "stretch", "ripple"], "none"),
+        exprX: text(r.expr_x, surface.exprX),
+        exprY: text(r.expr_y, surface.exprY),
+        exprZ: text(r.expr_z, surface.exprZ),
+        uMin: numeral(r.u_min, surface.uMin),
+        uMax: numeral(r.u_max, surface.uMax),
+        vMin: numeral(r.v_min, surface.vMin),
+        vMax: numeral(r.v_max, surface.vMax),
+      },
+    }),
   },
   "knot-3d": {
     inputTitle: "∞ Knot Formula",
@@ -256,6 +298,7 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
       const formula = required(state.inputs.knot.formula, "Knot formula is empty. Try T_3_2 for a Trefoil.");
       return { body: { formula }, ledger: `Knot: ${formula}` };
     },
+    restore: ({ formula }) => ({ knot: { formula: text(formula) } }),
   },
   "circuit-dag": {
     inputTitle: "⊕ Boolean Circuit",
@@ -268,6 +311,7 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
       const formula = required(state.inputs.circuit.formula, "Formula is empty. Try: (x1 & x2) | (~x3 & x4)");
       return { body: { formula }, ledger: `Circuit: ${clip(formula)}` };
     },
+    restore: ({ formula }) => ({ circuit: { formula: text(formula) } }),
   },
   isosurface: {
     inputTitle: "∿ Implicit Polynomial",
@@ -280,6 +324,7 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
       const formula = required(state.inputs.variety.formula, "Formula is empty. Try: x**2 + y**2 - z**2");
       return { body: { formula }, ledger: `Variety: F(x,y,z) = ${clip(formula)}` };
     },
+    restore: ({ formula }) => ({ variety: { formula: text(formula) } }),
   },
   dataset: {
     inputTitle: "⋯ Batch Configuration",
@@ -289,10 +334,11 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
     busy: (inputs) => `Sampling ${inputs.batch.samples} Graphs…`,
     Input: BatchConfig,
     request: (state) => ({
-      body: { num_samples: state.inputs.batch.samples },
+      body: { num_samples: state.inputs.batch.samples, ...seedFrom(state.inputs.batch.seed) },
       ledger: `Batch: ${state.inputs.batch.samples} random graphs`,
-      transform: (response) => (response as unknown as BatchResponse).data,
     }),
+    restore: (r, { batch }) => ({ batch: { samples: number(r.num_samples, batch.samples), seed: numeral(r.seed, "") } }),
+    transform: (response) => (response as unknown as BatchResponse).data,
   },
   "point-cloud": {
     inputTitle: "⧖ Point Cloud & Filtration",
@@ -303,12 +349,20 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
     Input: CloudInput,
     ownComputeButton: true,
     request: (state) => {
-      const { shape, numPoints, noiseLevel } = state.inputs.tda;
+      const { shape, numPoints, noiseLevel, seed } = state.inputs.tda;
       return {
-        body: { shape, num_points: numPoints, noise_level: noiseLevel },
+        body: { shape, num_points: numPoints, noise_level: noiseLevel, ...seedFrom(seed) },
         ledger: `TDA: ${shape} (${numPoints} pts, σ=${noiseLevel})`,
       };
     },
+    restore: (r, { tda }) => ({
+      tda: {
+        shape: oneOf(r.shape, ["noisy_circle", "noisy_sphere", "random_noise"], tda.shape),
+        numPoints: number(r.num_points, tda.numPoints),
+        noiseLevel: number(r.noise_level, tda.noiseLevel),
+        seed: numeral(r.seed, ""),
+      },
+    }),
   },
   "graph-pair": {
     inputTitle: "⋍ Graph Twins",
@@ -321,6 +375,7 @@ export const FEATURES: Partial<Record<RendererKind, Feature>> = {
       body: { formula1: state.inputs.isomorphism.formula1, formula2: state.inputs.isomorphism.formula2 },
       ledger: "Twin Test: Graph A vs Graph B",
     }),
+    restore: ({ formula1, formula2 }) => ({ isomorphism: { formula1: text(formula1), formula2: text(formula2) } }),
   },
 };
 
@@ -335,6 +390,7 @@ export const GENERIC_FEATURE: Feature = {
     if (!domain.manifest) throw new Error("This domain's manifest has not loaded yet.");
     return { body: state.inputs.generic, ledger: domain.label };
   },
+  restore: (request) => ({ generic: request }),
 };
 
 export function featureFor(renderer: RendererKind): Feature {

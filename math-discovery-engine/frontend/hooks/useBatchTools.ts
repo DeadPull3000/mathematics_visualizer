@@ -13,18 +13,25 @@ export function useBatchTools(dispatch: Dispatch<Action>, data: BatchDataPoint[]
   const stream = useRef<AbortController | null>(null);
 
   const startStream = useCallback(
-    async (samples: number) => {
+    async (samples: number, seed?: number) => {
       stream.current?.abort();
       const own = new AbortController();
       stream.current = own;
       dispatch({ type: "streamStarted", total: samples });
       try {
-        await streamBatch(
+        const { provenance } = await streamBatch(
           samples,
           (event) => dispatch({ type: "streamSample", sample: event.sample, current: event.current, total: event.total }),
-          own.signal
+          own.signal,
+          seed
         );
-        dispatch({ type: "streamFinished", ledger: `Streamed ${samples} graphs (SSE)`, now: Date.now() });
+        dispatch({
+          type: "streamFinished",
+          // The batch domain returns the same ensemble for the same seed, so that is the request to keep.
+          computation: { domainId: "batch", body: { num_samples: samples }, provenance: provenance ?? null },
+          ledger: `Streamed ${samples} graphs (SSE)`,
+          now: Date.now(),
+        });
       } catch (error) {
         dispatch({ type: "streamFinished", now: Date.now() });
         if (!own.signal.aborted && !isAbort(error)) {

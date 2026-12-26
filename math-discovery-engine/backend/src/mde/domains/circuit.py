@@ -5,10 +5,12 @@ from __future__ import annotations
 from mathcore.circuit.boolean import parse_boolean_circuit
 from mde.domains.contract import DomainPlugin, Workspace
 from mde.models.circuits import CircuitRequest, CircuitResponse
+from mde.models.provenance import ProvenanceInfo
 
 
 def compute(payload: CircuitRequest) -> CircuitResponse:
-    return CircuitResponse(**parse_boolean_circuit(payload.formula).unwrap())
+    result = parse_boolean_circuit(payload.formula)
+    return CircuitResponse(**result.unwrap(), provenance=ProvenanceInfo.of(result))
 
 
 PLUGIN = DomainPlugin(

@@ -13,6 +13,7 @@ from mde.models.limits import (
     MAX_FORMULA_CHARS,
     PARAMETER_ABS_MAX,
 )
+from mde.models.provenance import DomainResult
 
 
 class AlgebraicRequest(BaseModel):
@@ -27,7 +28,7 @@ class AlgebraicRequest(BaseModel):
     )
 
 
-class AlgebraicResponse(BaseModel):
+class AlgebraicResponse(DomainResult):
     """Response containing extracted isosurface of an algebraic variety."""
     nodes: list[dict] = Field(..., description="List of nodes with id, fx, fy, fz")
     faces: list[list[int]] = Field(..., description="List of [node_i, node_j, node_k] triangular faces")

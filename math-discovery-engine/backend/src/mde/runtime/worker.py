@@ -5,8 +5,9 @@ Runs one computation at a time for the pool in mde.runtime.pool. A worker
 first imports everything the domains use (torch alone can take seconds), then
 sends ``("ready", pid)``: the pool hands it no work before that, so import
 time never counts against a request's time limit. Then it repeatedly
-receives ``(function, argument)`` over a pipe (the function is pickled by
-reference, so it must be a module-level function) and answers with one of:
+receives ``(function, argument, request_id)`` over a pipe (the function is
+pickled by reference, so it must be a module-level function; the id goes on
+the log lines written meanwhile) and answers with one of:
 
 - ``("ok", value)``
 - ``("value_error", message)``: input the user can fix (HTTP 400)
@@ -19,7 +20,6 @@ so nothing here needs to be interruptible.
 
 from __future__ import annotations
 
-import logging
 import os
 import traceback
 from multiprocessing.connection import Connection
@@ -31,8 +31,11 @@ _WARM_MODULES = ("numpy", "scipy.linalg", "networkx", "sympy", "mde.domains.regi
 
 
 def main(conn: Connection, blas_threads: int, log_level: str) -> None:
-    logging.basicConfig(level=log_level, format="%(asctime)s  %(levelname)-8s  worker %(process)d -- %(message)s")
     from mathcore.threads import limit_threads
+    from mde.config import settings
+    from mde.observability import configure_logging, request_id_var
+
+    configure_logging(log_level, settings.log_format)
 
     limit_threads(blas_threads)
     for name in _WARM_MODULES:
@@ -47,7 +50,8 @@ def main(conn: Connection, blas_threads: int, log_level: str) -> None:
             return  # the parent closed the pipe: shut down
         if message is None:
             return
-        function, argument = message
+        function, argument, request_id = message
+        request_id_var.set(request_id)
         reply: tuple[str, Any]
         try:
             reply = ("ok", function(argument))

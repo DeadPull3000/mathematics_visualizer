@@ -13,6 +13,7 @@ from mde.models.limits import (
     MAX_FORMULA_CHARS,
     PARAMETER_ABS_MAX,
 )
+from mde.models.provenance import DomainResult
 
 
 class ManifoldRequest(BaseModel):
@@ -43,7 +44,7 @@ class ManifoldRequest(BaseModel):
         return self
 
 
-class ManifoldResponse(BaseModel):
+class ManifoldResponse(DomainResult):
     """Response containing 3D coordinates and invariants of a manifold mesh."""
     nodes: list[dict] = Field(..., description="List of nodes with id, fx, fy, fz")
     edges: list[list[int | str]] = Field(..., description="List of [source, target] edge pairs")
