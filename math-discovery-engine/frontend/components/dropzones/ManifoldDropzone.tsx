@@ -199,6 +199,7 @@ export function ManifoldDropzone({
               </span>
               <input
                 id={`expr-${label.replace("(u,v)", "").toLowerCase()}`}
+                aria-label={label}
                 value={value}
                 onChange={(e) => set(e.target.value)}
                 style={inputStyle}
@@ -233,6 +234,7 @@ export function ManifoldDropzone({
                 </span>
                 <input
                   id={`range-${label.replace(" ", "-")}`}
+                  aria-label={label}
                   value={value}
                   onChange={(e) => set(e.target.value)}
                   style={{ ...inputStyle, fontSize: 11, padding: "6px 8px" }}

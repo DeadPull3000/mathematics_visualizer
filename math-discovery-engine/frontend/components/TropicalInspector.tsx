@@ -114,6 +114,7 @@ export function TropicalInspector({ initialFormula = "y**2 - x**3 - x - 1" }: Tr
       <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
         <input
           type="text"
+          aria-label="Tropical polynomial P(x, y)"
           value={formula}
           onChange={(e) => setFormula(e.target.value)}
           placeholder="Polynomial P(x, y) = 0"

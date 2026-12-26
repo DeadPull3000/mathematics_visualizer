@@ -136,7 +136,7 @@ plugin in `backend/src/mde/domains/`, and its route, manifest and cache policy a
 | `GET /api/v1/stream-batch` | A random batch, streamed sample by sample (Server-Sent Events). Give `seed` to reproduce one; a client that reconnects with `Last-Event-ID` continues where it stopped |
 | `GET /api/v1/runtime` | Worker pool and job counters |
 | `POST /api/v1/narrate`, `POST /api/v1/export-python` | Commentary on a result; a graph as a runnable Python script |
-| `/api/v1/sessions…`, `/api/v1/cache/…`, `GET /health` | Persistence, cache, liveness |
+| `/api/v1/sessions…`, `/api/v1/cache/…`, `GET /health`, `/health/live`, `/health/ready` | Persistence, cache, liveness, readiness (503 until a worker can compute) |
 
 Input the user can fix gets HTTP 400 with the reason; an invalid request body gets 422. A computation that
 runs past `MDE_REQUEST_TIMEOUT_SEC` is stopped and gets 504; submit it as a job to allow

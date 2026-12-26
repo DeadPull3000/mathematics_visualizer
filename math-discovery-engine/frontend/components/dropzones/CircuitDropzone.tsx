@@ -22,6 +22,7 @@ export function CircuitDropzone({
       <div style={{ position: "relative" }}>
         <input
           id="circuit-formula-input"
+        aria-label="Boolean formula"
           value={circuitFormula}
           onChange={(e) => setCircuitFormula(e.target.value)}
           placeholder="(x1 & x2) | (~x3 & x4)"

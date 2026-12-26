@@ -98,7 +98,6 @@ export interface WorkbenchState {
     paramsOpen: boolean;
     dragging: boolean;
     viewMode: ViewMode;
-    params: Record<string, number>;
   };
 }
 
@@ -139,7 +138,6 @@ export const initialState: WorkbenchState = {
     paramsOpen: false,
     dragging: false,
     viewMode: "spectral",
-    params: { max_filtration_radius: 1.5, gnn_layers: 3, persistence_threshold: 0.1, homology_degree: 1 },
   },
 };
 
@@ -180,7 +178,6 @@ export type Action =
   | { type: "launchScenario"; domainId: string; inputType: InputType; rawData: string }
   | { type: "wlStep"; step: number }
   | { type: "setViewMode"; viewMode: ViewMode }
-  | { type: "setParams"; params: Record<string, number> }
   | { type: "toggle"; flag: "presentation" | "curriculumOpen" | "paramsOpen" | "dragging"; value?: boolean };
 
 const sameEdge = (edge: Edge, a: string, b: string) => {
@@ -335,9 +332,6 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
 
     case "setViewMode":
       return { ...state, ui: { ...state.ui, viewMode: action.viewMode } };
-
-    case "setParams":
-      return { ...state, ui: { ...state.ui, params: action.params } };
 
     case "toggle":
       return { ...state, ui: { ...state.ui, [action.flag]: action.value ?? !state.ui[action.flag] } };

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { IharaResponse, RicciResponse, computeIharaZeta, computeOllivierRicci } from "@/lib/api";
+import { ScrollRegion } from "@/components/ScrollRegion";
 
 interface FrontiersInspectorProps {
   initialIhara?: IharaResponse | null;
@@ -445,7 +446,7 @@ export function FrontiersInspector({
                   <span>Ollivier-Ricci Curvature κ</span>
                   <span>Geometric Classification</span>
                 </div>
-                <div style={{ maxHeight: 180, overflowY: "auto" }}>
+                <ScrollRegion label="Curvature of each edge" style={{ maxHeight: 180 }}>
                   {ricci.edges.map((e, idx) => {
                     const isBottleneck = e.type === "bottleneck";
                     const isCluster = e.type === "cluster";
@@ -482,7 +483,7 @@ export function FrontiersInspector({
                       </div>
                     );
                   })}
-                </div>
+                </ScrollRegion>
               </div>
             </div>
           )}

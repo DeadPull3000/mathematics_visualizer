@@ -192,6 +192,8 @@ export function KnotResultView({
           </div>
           {/* View Mode Toggle */}
           <div
+            role="group"
+            aria-label="View mode"
             style={{
               display: "flex",
               background: "#1C1F21",
@@ -210,6 +212,8 @@ export function KnotResultView({
               return (
                 <button
                   key={mode}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setViewMode(mode)}
                   style={{
                     background: isActive
@@ -219,7 +223,7 @@ export function KnotResultView({
                       : "transparent",
                     border: "none",
                     borderRadius: 6,
-                    color: isActive ? "#E6E4DF" : "#989C9E",
+                    color: isActive ? "#141617" : "#989C9E",
                     cursor: "pointer",
                     fontSize: 10,
                     fontWeight: isActive ? 700 : 400,

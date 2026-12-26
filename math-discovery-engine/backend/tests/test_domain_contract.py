@@ -291,7 +291,7 @@ def test_sampled_domains_are_not_cached(client):
 def test_openapi_lists_v1_routes_only_with_stable_operation_ids():
     spec = app.openapi()
     paths = spec["paths"]
-    assert all(path.startswith(f"{API_PREFIX}/") or path == "/health" for path in paths)
+    assert all(path.startswith(f"{API_PREFIX}/") or path.startswith("/health") for path in paths)
     operation_ids = [op["operationId"] for item in paths.values() for op in item.values()]
     assert len(operation_ids) == len(set(operation_ids))
     for plugin in BUILTIN_PLUGINS:

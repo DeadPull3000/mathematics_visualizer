@@ -28,6 +28,7 @@ export function AlgebraicDropzone({
       </div>
       <input
         id="algebraic-formula-input"
+        aria-label="Polynomial F(x, y, z)"
         value={algebraicFormula}
         onChange={(e) => setAlgebraicFormula(e.target.value)}
         placeholder="x**2 + y**2 - z**2"

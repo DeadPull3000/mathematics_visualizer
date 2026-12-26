@@ -401,6 +401,8 @@ export function ResultView({
           </div>
           {/* View Mode Toggle — premium segmented control */}
           <div
+            role="group"
+            aria-label="View mode"
             id="view-mode-toggle"
             style={{
               display: "flex",
@@ -421,6 +423,8 @@ export function ResultView({
                 <button
                   key={mode}
                   id={`view-toggle-${mode}`}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setViewMode(mode)}
                   style={{
                     background: isActive
@@ -430,7 +434,7 @@ export function ResultView({
                       : "transparent",
                     border: "none",
                     borderRadius: 6,
-                    color: isActive ? "#E6E4DF" : "#989C9E",
+                    color: isActive ? "#141617" : "#989C9E",
                     cursor: "pointer",
                     fontSize: 10,
                     fontWeight: isActive ? 700 : 400,

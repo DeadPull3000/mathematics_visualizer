@@ -21,6 +21,7 @@ export function KnotDropzone({
       </div>
       <input
         id="knot-formula-input"
+        aria-label="Torus knot, T_p_q"
         type="text"
         value={knotFormula}
         onChange={(e) => setKnotFormula(e.target.value)}

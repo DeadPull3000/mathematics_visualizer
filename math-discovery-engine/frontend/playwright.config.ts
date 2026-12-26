@@ -1,3 +1,7 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -12,13 +16,15 @@ import { defineConfig, devices } from "@playwright/test";
 const API_PORT = 8000;
 const WEB_PORT = 3000;
 const CI = !!process.env.CI;
+/** The tests' own session database, so that they never touch the developer's. */
+const DATA_DIR = (process.env.E2E_DATA_DIR ??= mkdtempSync(join(tmpdir(), "mde-e2e-")));
 
 export default defineConfig({
   testDir: "e2e",
   timeout: 120_000,
   expect: { timeout: 60_000 },
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
+  workers: CI ? 2 : 4,
   forbidOnly: CI,
   retries: CI ? 1 : 0,
   reporter: CI ? [["list"], ["html", { open: "never" }]] : "list",
@@ -36,11 +42,11 @@ export default defineConfig({
   webServer: [
     {
       command: `uv run --no-sync --directory ../backend uvicorn mde.app:app --host 127.0.0.1 --port ${API_PORT}`,
-      url: `http://127.0.0.1:${API_PORT}/health`,
+      url: `http://127.0.0.1:${API_PORT}/health/ready`,
       reuseExistingServer: !CI,
-      timeout: 120_000,
+      timeout: 300_000, // includes the cold start of the worker processes
       // Every domain is computed in a row; the rate limit is for the open internet, not this test.
-      env: { MDE_RATE_LIMIT_PER_MINUTE: "0" },
+      env: { MDE_RATE_LIMIT_PER_MINUTE: "0", MDE_DATA_DIR: DATA_DIR },
       stdout: "ignore",
       stderr: "pipe",
     },

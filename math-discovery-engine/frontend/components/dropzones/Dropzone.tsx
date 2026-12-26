@@ -110,7 +110,6 @@ export function Dropzone({
           onDrop={handleDrop}
           role="button"
           tabIndex={0}
-          aria-label="Choose a JSON file to upload, or drop one here"
           onClick={() => fileRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {

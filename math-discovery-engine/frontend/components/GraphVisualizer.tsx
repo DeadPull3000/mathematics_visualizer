@@ -597,6 +597,8 @@ function GraphVisualizerInner({
 
         {/* Auto-Rotation Toggle */}
         <button
+            type="button"
+            aria-pressed={autoRotate}
           onClick={() => setAutoRotate(!autoRotate)}
           style={{
             background: autoRotate ? "#D19E4A" : "#2C313380",
@@ -617,12 +619,14 @@ function GraphVisualizerInner({
         {/* Surface Shading Toggle (if mesh) */}
         {faces && faces.length > 0 && (
           <button
+            type="button"
+            aria-pressed={surfaceShading}
             onClick={() => setSurfaceShading(!surfaceShading)}
             style={{
               background: surfaceShading ? "#8FA698" : "#2C313380",
               border: "1px solid #2C3133",
               borderRadius: 4,
-              color: "#E6E4DF",
+              color: surfaceShading ? "#141617" : "#E6E4DF",
               fontSize: 9,
               fontWeight: 600,
               padding: "3px 7px",

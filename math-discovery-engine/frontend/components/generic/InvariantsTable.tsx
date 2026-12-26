@@ -4,6 +4,7 @@ import React from "react";
 
 import type { DomainManifest } from "@/lib/api";
 import { describeProperty, latexToText, type JsonSchema } from "./schema";
+import { ScrollRegion } from "@/components/ScrollRegion";
 
 export interface InvariantsTableProps {
   manifest: DomainManifest;
@@ -95,9 +96,11 @@ function Value({ value }: { value: unknown }) {
   if (typeof value === "object") {
     const text = JSON.stringify(value, null, 2);
     return (
-      <pre style={{ fontFamily: "'Courier New', monospace", fontSize: 11, margin: 0, maxHeight: 240, overflow: "auto", whiteSpace: "pre-wrap" }}>
-        {text.length > 4000 ? `${text.slice(0, 4000)}…` : text}
-      </pre>
+      <ScrollRegion label="Value as JSON" style={{ maxHeight: 240 }}>
+        <pre style={{ fontFamily: "'Courier New', monospace", fontSize: 11, margin: 0, whiteSpace: "pre-wrap" }}>
+          {text.length > 4000 ? `${text.slice(0, 4000)}…` : text}
+        </pre>
+      </ScrollRegion>
     );
   }
   return <span style={{ fontFamily: "'Courier New', monospace", wordBreak: "break-all" }}>{String(value)}</span>;

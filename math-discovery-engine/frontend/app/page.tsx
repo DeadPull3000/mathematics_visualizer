@@ -264,8 +264,6 @@ export default function HomePage() {
             <PanelBoundary title="The side panel">
               <RightPanel
                 domain={domain}
-                params={ui.params}
-                setParams={(params) => dispatch({ type: "setParams", params })}
                 isOpen={ui.paramsOpen}
                 setIsOpen={(value) => dispatch({ type: "toggle", flag: "paramsOpen", value })}
                 history={state.history}

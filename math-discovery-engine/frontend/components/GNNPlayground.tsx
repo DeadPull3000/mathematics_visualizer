@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { processGNNInspect, GNNInspectResponse } from "@/lib/api";
+import { ScrollRegion } from "@/components/ScrollRegion";
 
 interface GNNPlaygroundProps {
   nodes: (number | string)[];
@@ -137,7 +138,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
           <div style={{ fontSize: 10, color: "#989C9E", textTransform: "uppercase", letterSpacing: "0.08em" }}>
             Extracted Edge Attention Coefficients (Top α_ij):
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 90, overflowY: "auto" }}>
+          <ScrollRegion label="Attention coefficients" style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 90 }}>
             {data.attention_weights.slice(0, 12).map((aw, idx) => (
               <div
                 key={idx}
@@ -157,7 +158,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
                 </span>
               </div>
             ))}
-          </div>
+          </ScrollRegion>
         </div>
       )}
 
@@ -167,7 +168,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
           <div style={{ fontSize: 10, color: "#989C9E", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
             Layer 1 Hidden State PCA Projection (2D Coordinate Space):
           </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 75, overflowY: "auto" }}>
+          <ScrollRegion label="Hidden-state projection" style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 75 }}>
             {Object.entries(data.embeddings_2d).slice(0, 10).map(([node, coords]) => (
               <div
                 key={node}
@@ -187,7 +188,7 @@ export function GNNPlayground({ nodes, edges, onSaliencyUpdate }: GNNPlaygroundP
                 </span>
               </div>
             ))}
-          </div>
+          </ScrollRegion>
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { ScrollRegion } from "@/components/ScrollRegion";
 
 // ---------------------------------------------------------------------------
 // "Chalk, Slate, and Terracotta" Palette Constants
@@ -233,12 +234,9 @@ export default function BarcodeVisualizer({ barcodes }: BarcodeVisualizerProps) 
         </span>
       </div>
 
-      {/* Main Barcode Display Container (overflow-y-auto). It scrolls, so keyboard users must be able to focus it. */}
-      <div
-        role="region"
-        aria-label="Persistence barcodes"
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable region needs a tab stop (WCAG 2.1.1)
-        tabIndex={0}
+      {/* Main Barcode Display Container (overflow-y-auto) */}
+      <ScrollRegion
+        label="Persistence barcodes"
         style={{
           position: "relative",
           background: BG_DARK,
@@ -505,7 +503,7 @@ export default function BarcodeVisualizer({ barcodes }: BarcodeVisualizerProps) 
             </div>
           )}
         </div>
-      </div>
+      </ScrollRegion>
 
       {/* ── X-Axis Scale & Calibration ────────────────────────────────────── */}
       <div

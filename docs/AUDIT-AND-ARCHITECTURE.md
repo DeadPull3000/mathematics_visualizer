@@ -815,7 +815,7 @@ Done on `feat/phase-5-frontend`.
 - **5.4 Accessibility:**
   - Landmarks: a `banner` with the page's `h1`, a `nav` for the domains, `main`, `h2`/`h3` headings, a labelled input section and a `Results` region (`aria-busy` while computing).
   - A polite live region announces work in progress and "Result ready"; errors use `role="alert"`.
-  - Every control has a name. Toggles use `aria-pressed`. The upload area is a keyboard button (Enter or Space). The guided-labs dialog is a modal dialog that traps focus, closes on Escape and gives focus back.
+  - Controls have names. Toggles use `aria-pressed`. The upload area is a keyboard button (Enter or Space). The guided-labs dialog is a modal dialog that traps focus, closes on Escape and gives focus back.
   - The WebGL view is a labelled figure with a text summary (what it shows, how many vertices and edges, what clicking does). The numbers are in the tables next to every view.
   - Contrast: axe found grey text at 2.2–4.49:1 and accent text at 3.1–3.9:1. The muted greys are now one grey (`#989C9E`) that passes on every panel. The sage, rust and purple accents are lighter versions of the same hues (`#8FA698`, `#E2806A`, `#B08FDB`), in the backend's sidebar manifests too. The theme's button backgrounds keep the darker rust, because light text sits on them.
   - ESLint runs the full `jsx-a11y` recommended set, not just the few rules `eslint-config-next` turns on.
@@ -825,11 +825,22 @@ Done on `feat/phase-5-frontend`.
 
   | Suite | What it covers |
   |---|---|
-  | Vitest + Testing Library (`npm test`) | 11 files, 55 tests: reducer, registry, schema forms, query retry policy, API client (timeouts, aborts, jobs, stream reconnection), action bar, panel boundary, sidebar, generic form, `useCompute`, dialog focus trap |
-  | Playwright (`npm run test:e2e`) | 12 tests against the real backend and the standalone build: the start page; each of the 9 sidebar domains computing its default input; the dialog's focus handling; a bad input reported and then cleared. Every page state is checked with axe-core (WCAG 2.1 A and AA) |
+  | Vitest + Testing Library (`npm test`) | 12 files, 57 tests: reducer, registry, schema forms, query retry policy, API client (timeouts, aborts, jobs, stream reconnection), action bar, panel boundary, sidebar, generic form, `useCompute`, dialog focus trap, the 3D view's memoisation |
+  | Playwright (`npm run test:e2e`) | 12 tests against the real backend and the standalone build: the start page; each of the 9 sidebar domains computing its default input; the dialog's focus handling; a bad input reported and then cleared. The start page, the dialog and each computed result are checked with axe-core (WCAG 2.1 A and AA). The audit below adds the other states |
 
   CI runs Vitest in the frontend job, and Playwright in a new `e2e` job that installs the backend with uv and Chromium with Playwright, and uploads the report when it fails.
 - **Dependencies:** `@tanstack/react-query`; for development, Vitest 4, jsdom, Testing Library, Playwright and axe-core. Vitest 3 pulled in critical advisories (tinypool, the mocker), so Vitest 4 it is. `npm audit --omit=dev` finds nothing; the full audit still reports the moderate `semver` advisory that was there before.
+
+**Audit of Phase 5 (2026-12-26).** Every suite was run again and the claims above were tested. What that found, and fixed:
+
+- **The axe claim was too broad.** This section used to say that every page state was checked. The other input modes, the view modes, the curvature tab, the side panel, lecture mode and error messages were not, and most of them failed: the active view-mode button had a contrast of 1.9–2.0:1 (made worse by the lighter accents), 11 fields had no label, two names did not match their visible text, and a table could not be scrolled from the keyboard. All fixed, and covered by `e2e/states.spec.ts`.
+- **Four controls did nothing.** The "Advanced parameters" sliders (filtration radius, GNN layers, persistence threshold, homology degree) were never sent anywhere, and the backend has no such parameters. They are gone.
+- **The memoisation claim had no test.** `GraphVisualizer.test.tsx` now checks that a hover keeps the same graph data and that an unchanged parent render does not reach the scene. Both tests fail on the version before the fix.
+- **Vitest failed when the project was opened through a link** (a Windows junction). Its root is now the real path.
+- **A new advisory** (`es-toolkit`, high, through Recharts) would have failed CI's audit step. Updated to 1.54.
+- **The browser tests wrote to the developer's session database**, and did not wait for the workers. They now use a temporary `MDE_DATA_DIR` and wait for the new `/health/ready` (task 6.5), which answers 503 until a worker can compute. `/health/live` is the liveness check.
+- **Known and moved to 6.3:** *Save Exploration* stores the wrong input (always the graph formula, labelled as an edge list), ignores five of the nine domains' results, and sends the first save to a session called "default". The bug predates the rebuild, which carried it over.
+- **Still unverified:** the Docker images since Phase 4 (Docker was not running here), and the CI workflow itself, since nothing has been pushed. The e2e job's install step was tried in a clean environment and works.
 
 ---
 
