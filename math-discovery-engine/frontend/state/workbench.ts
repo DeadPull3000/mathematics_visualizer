@@ -14,6 +14,7 @@ import type {
   KnotResponse,
   ManifoldResponse,
   MathResponse,
+  OracleResponse,
   Provenance,
   TDAResponse,
   WLResponse,
@@ -99,7 +100,8 @@ export interface WorkbenchState {
   /** Vertices cut out of the current surface mesh. */
   deletedSurfaceNodes: number[];
   history: LedgerEntry[];
-  oracle: { conjectures: string[] | null };
+  /** What the conjecture oracle found in the current batch. */
+  oracle: OracleResponse | null;
   stream: { current: number; total: number } | null;
   wlStep: number;
   ui: {
@@ -140,7 +142,7 @@ export const initialState: WorkbenchState = {
   graph: { currentEdges: [], deletedEdges: [], perturbations: 0 },
   deletedSurfaceNodes: [],
   history: [],
-  oracle: { conjectures: null },
+  oracle: null,
   stream: null,
   wlStep: 0,
   ui: {
@@ -199,7 +201,7 @@ export type Action =
   | { type: "streamStarted"; total: number }
   | { type: "streamSample"; sample: BatchDataPoint; current: number; total: number }
   | { type: "streamFinished"; computation?: Computation; ledger?: string; now: number }
-  | { type: "conjectures"; conjectures: string[] | null }
+  | { type: "oracle"; oracle: OracleResponse | null }
   | { type: "launchScenario"; domainId: string; inputType: InputType; rawData: string }
   /** A saved or shared request: shows its input; the page then computes it. */
   | { type: "openRequest"; domainId: string; inputs: Partial<Inputs>; deletedSurfaceNodes: number[]; viewMode?: ViewMode }
@@ -216,10 +218,6 @@ const sameEdge = (edge: Edge, a: string, b: string) => {
 export function edgesAfterCut(edges: Edge[], source: string, target: string): Edge[] | null {
   const next = edges.filter((edge) => !sameEdge(edge, source, target));
   return next.length === 0 ? null : next;
-}
-
-export function edgeListText(edges: Edge[]): string {
-  return edges.map(([u, v]) => `${u} ${v}`).join("\n");
 }
 
 function genesis(detail: string, now: number): LedgerEntry[] {
@@ -239,7 +237,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         history: [],
         graph: { currentEdges: [], deletedEdges: [], perturbations: 0 },
         deletedSurfaceNodes: [],
-        oracle: { conjectures: null },
+        oracle: null,
         stream: null,
       };
 
@@ -261,7 +259,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         computation: action.keep ? state.computation : null,
         error: null,
         deletedSurfaceNodes: action.slot === "surface-mesh" && !action.keep ? [] : state.deletedSurfaceNodes,
-        oracle: action.slot === "dataset" ? { conjectures: null } : state.oracle,
+        oracle: action.slot === "dataset" ? null : state.oracle,
       };
     }
 
@@ -324,7 +322,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         error: null,
         results: { ...state.results, dataset: [] },
         computation: null,
-        oracle: { conjectures: null },
+        oracle: null,
         stream: { current: 0, total: action.total },
       };
 
@@ -343,8 +341,8 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         history: action.ledger ? genesis(action.ledger, action.now) : state.history,
       };
 
-    case "conjectures":
-      return { ...state, oracle: { conjectures: action.conjectures } };
+    case "oracle":
+      return { ...state, oracle: action.oracle };
 
     case "launchScenario": {
       const isFormula = action.inputType === "formula";

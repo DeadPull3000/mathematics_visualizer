@@ -1,44 +1,120 @@
 """
 Conjecture oracle
 =================
-Proposes linear and polynomial laws connecting graph invariants, from the
-near-null space of a sample matrix (SVD), and flags anomalous samples with an
-isolation forest.
+Proposes linear and quadratic laws connecting graph invariants, and flags
+anomalous samples with an isolation forest.
 
-Everything here is heuristic: a "law" holds on the samples given, which is
-evidence, not proof.
+A law is an exact rational relation. It is found as a null vector of the
+sample matrix, on part of the samples; it must then hold on *every* sample,
+those held out included, to within the rounding of the data. Last, it is
+tried on all 1,252 graphs with 1 to 7 vertices, which often refutes it as a
+statement about graphs in general: a sample of connected graphs satisfies
+b0 = 1, but two isolated vertices do not.
+
+Everything here is heuristic: surviving is evidence, not proof.
 """
 
 from __future__ import annotations
 
-from typing import Any
+import functools
+import math
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from fractions import Fraction
+from typing import Any, Literal, NamedTuple
 
+import networkx as nx
 import numpy as np
-import scipy.linalg as la
 from sklearn.ensemble import IsolationForest
 
 from mathcore.provenance import Exactness, Provenance, Result, libraries, skipped, timed
 
 # Budget: the regressions and the isolation forest grow with the number of samples.
 MAX_ROWS = 5_000
+#: Half a unit in the last place of the rounded invariants (mathcore.graph.sampling rounds to 4 decimals).
+ROUNDING = 5e-5
+HOLDOUT_FRACTION = 0.3
+SPLIT_SEED = 0
+#: Coefficients are rationals with denominators up to this.
+MAX_DENOMINATOR = 60
+#: Samples beyond the number of columns that a search needs. Fewer, and chance relations are likely.
+SPARE_ROWS = 2
+ATLAS_MAX_VERTICES = 7
 
-LINEAR_ALGORITHM = (
-    "Right singular vectors of the sample matrix [V, E, b0, lambda_2, 1] whose singular values fall below "
-    "max(tolerance, 1e-7 sigma_max) (scipy.linalg.svd), normalised and rounded into equations"
+_SEARCH = (
+    "each column scaled by its largest entry; null space by SVD (numpy.linalg.svd) of 70% of the samples (split with "
+    f"seed {SPLIT_SEED}); reduced to one law per leading term, with coefficients rounded to fractions with denominators "
+    f"up to {MAX_DENOMINATOR}; kept only if every sample, the held-out 30% included, satisfies it to within the "
+    f"rounding of the data; then tested on all graphs with 1 to {ATLAS_MAX_VERTICES} vertices"
 )
+LINEAR_ALGORITHM = f"Laws among V, E, b0, lambda_2 and 1: {_SEARCH}"
 POLYNOMIAL_ALGORITHM = (
-    "Right singular vectors of the sample matrix [V, E, b0, V^2, E^2, V E, rho binom(V, 2), 1] whose singular "
-    "values fall below max(tolerance, 1e-6 sigma_max) (scipy.linalg.svd), normalised and rounded into equations"
+    f"Laws among V, E, b0, V^2, E^2, V E, rho binom(V, 2) and 1: {_SEARCH}. Consequences of the linear laws are left out"
 )
 ANOMALY_ALGORITHM = (
     "Isolation forest (scikit-learn, contamination 0.08, random_state 42) on [V, E, rho, b0, lambda_2]; the "
     "lowest decision scores are reported with rule-based reasons"
 )
 
+Columns = Mapping[str, np.ndarray]
+
+
+class Feature(NamedTuple):
+    """One column of the sample matrix."""
+
+    name: str
+    needs: tuple[str, ...]
+    """Invariants it is computed from; without them in the data, the column is left out."""
+    value: Callable[[Columns], np.ndarray]
+    uncertainty: Callable[[Columns], np.ndarray | float]
+    """Largest error of the value caused by rounding in the data."""
+
+
+def _binomial(c: Columns) -> np.ndarray:
+    return c["vertices"] * (c["vertices"] - 1) / 2
+
+
+_V = Feature("V", ("vertices",), lambda c: c["vertices"], lambda c: 0.0)
+_E = Feature("E", ("edges",), lambda c: c["edges"], lambda c: 0.0)
+_B0 = Feature("β₀", ("betti_0",), lambda c: c["betti_0"], lambda c: 0.0)
+_LAMBDA = Feature("λ₂", ("algebraic_connectivity",), lambda c: c["algebraic_connectivity"], lambda c: ROUNDING)
+_V2 = Feature("V²", ("vertices",), lambda c: c["vertices"] ** 2, lambda c: 0.0)
+_E2 = Feature("E²", ("edges",), lambda c: c["edges"] ** 2, lambda c: 0.0)
+_VE = Feature("V·E", ("vertices", "edges"), lambda c: c["vertices"] * c["edges"], lambda c: 0.0)
+_RHO = Feature(
+    "ρ·binom(V,2)", ("density", "vertices"), lambda c: c["density"] * _binomial(c), lambda c: ROUNDING * _binomial(c)
+)
+_ONE = Feature("1", (), lambda c: np.ones_like(next(iter(c.values()))), lambda c: 0.0)
+
+LINEAR_FEATURES = (_V, _E, _B0, _LAMBDA, _ONE)
+POLYNOMIAL_FEATURES = (_V, _E, _B0, _V2, _E2, _VE, _RHO, _ONE)
+#: Which term a law is solved for, most complicated first, so that laws read "E = V - 1", not "1 = V - E".
+_LEADING = ("ρ·binom(V,2)", "E²", "V·E", "V²", "λ₂", "E", "β₀", "V", "1")
+
+Law = dict[str, Fraction]
+"""Nonzero coefficients by feature name; the law says that the combination is zero."""
+
+
+@dataclass(frozen=True, slots=True)
+class Conjecture:
+    """A law that every sample satisfies, and what happened when it was tried on small graphs."""
+
+    kind: Literal["linear", "polynomial"]
+    equation: str
+    coefficients: dict[str, str]
+    """Feature name -> integer coefficient, as text."""
+    max_residual: float
+    """Largest absolute value of the left-hand side over the samples; nonzero only through rounding."""
+    training_samples: int
+    held_out_samples: int
+    graphs_tested: int
+    counterexample: dict[str, Any] | None
+    """The first small graph that violates the law: its vertices, edges and invariants. None: none does."""
+
 
 def _provenance(algorithm: str, complexity: str) -> Provenance:
     return Provenance(
-        algorithm, Exactness.HEURISTIC, complexity, libraries=libraries("numpy", "scipy", "scikit-learn")
+        algorithm, Exactness.HEURISTIC, complexity, libraries=libraries("numpy", "networkx", "scikit-learn")
     )
 
 
@@ -48,163 +124,244 @@ def _too_many_rows(batch_data: list[dict]) -> str | None:
     return f"Law discovery is limited to {MAX_ROWS:,} samples (this batch has {len(batch_data):,})."
 
 
-def _format_null_vector(v_vec: np.ndarray, names: list[str]) -> str | None:
-    """Formats a single null-space vector into a clean mathematical equation string."""
-    max_val = np.max(np.abs(v_vec))
-    if max_val < 1e-12:
-        return None
+def _columns(batch_data: list[dict]) -> dict[str, np.ndarray]:
+    """The invariants that every sample has, as columns."""
+    columns = {}
+    for name in ("vertices", "edges", "density", "algebraic_connectivity", "betti_0"):
+        if all(name in row for row in batch_data):
+            try:
+                column = np.array([float(row[name]) for row in batch_data])
+            except (TypeError, ValueError):
+                raise ValueError(f"Every sample's {name!r} must be a number.") from None
+            if not np.isfinite(column).all():
+                raise ValueError(f"Every sample's {name!r} must be finite.")
+            columns[name] = column
+    return columns
 
-    # Normalize by largest coefficient
-    v_norm = v_vec / max_val
 
-    # Ensure first significant non-zero coefficient is positive
-    for val in v_norm:
-        if abs(val) > 1e-3:
-            if val < 0:
-                v_norm = -v_norm
+def _matrices(features: Sequence[Feature], columns: Columns) -> tuple[np.ndarray, np.ndarray]:
+    """The sample matrix, and the uncertainty of each of its entries."""
+    values = [f.value(columns) for f in features]
+    errors = [np.broadcast_to(f.uncertainty(columns), v.shape) for f, v in zip(features, values, strict=True)]
+    return np.column_stack(values), np.column_stack(errors)
+
+
+def _violations(law: Law, features: Sequence[Feature], X: np.ndarray, D: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The law's left-hand side on every row, and whether it is too large to be rounding."""
+    a = np.array([float(law.get(f.name, 0)) for f in features])
+    residual = X @ a
+    allowed = D @ np.abs(a) + 1e-9 * (1 + np.abs(X) @ np.abs(a))
+    return residual, np.abs(residual) > allowed
+
+
+def _reduce(N: np.ndarray, order: Sequence[int], tolerance: float) -> list[tuple[int, np.ndarray]]:
+    """Gauss-Jordan elimination of the rows of N, taking pivots in the given order of columns: (pivot, row) pairs."""
+    N = N.copy()
+    pivots: list[int] = []
+    for j in order:
+        r = len(pivots)
+        if r == len(N):
             break
+        best = r + int(np.argmax(np.abs(N[r:, j])))
+        if abs(N[best, j]) <= tolerance:
+            continue
+        N[[r, best]] = N[[best, r]]
+        N[r] /= N[r, j]
+        others = np.arange(len(N)) != r
+        N[others] -= np.outer(N[others, j], N[r])
+        pivots.append(j)
+    return list(zip(pivots, N, strict=False))
 
-    terms = []
-    for coef, name in zip(v_norm, names, strict=True):
-        if abs(coef) > 5e-3:
-            # Round near-integers
-            nearest_int = round(float(coef))
-            if abs(coef - nearest_int) < 0.02:
-                if nearest_int == 0:
-                    continue
-                r_coef = f"{nearest_int}.0" if nearest_int != 1 or name == "1" else ""
-                if nearest_int == -1 and name != "1":
-                    r_coef = "-"
-            else:
-                rounded_val = round(float(coef), 4)
-                if abs(rounded_val) < 1e-4:
-                    continue
-                r_coef = f"{rounded_val}"
 
-            if name == "1":
-                terms.append(f"{r_coef}")
-            elif r_coef == "" or r_coef == "1.0":
-                terms.append(f"{name}")
-            elif r_coef == "-" or r_coef == "-1.0":
-                terms.append(f"-{name}")
-            else:
-                terms.append(f"{r_coef} {name}")
+def _search(features: Sequence[Feature], columns: Columns) -> tuple[list[tuple[Law, float]], int, int]:
+    """Laws with their largest residual, and the sizes of the training and held-out sets. No laws if there are too few."""
+    X, D = _matrices(features, columns)
+    n, k = X.shape
+    rows = np.random.default_rng(SPLIT_SEED).permutation(n)
+    held_out = int(n * HOLDOUT_FRACTION)
+    train = rows[held_out:]
+    if len(train) < k + SPARE_ROWS:
+        return [], len(train), held_out
+    scale = np.abs(X[train]).max(axis=0)
+    scale[scale == 0] = 1.0
+    noise = max(1e-9, 3 * float(np.sqrt((D[train] / scale) ** 2).mean(axis=0).max()))
+    _, s, Vt = np.linalg.svd(X[train] / scale, full_matrices=False)
+    null = Vt[s <= noise * math.sqrt(len(train))]
+    order = sorted(range(k), key=lambda j: _LEADING.index(features[j].name))
+    laws = []
+    for _pivot, row in _reduce(null, order, tolerance=max(1e-6, 10 * noise)):
+        law = {
+            f.name: Fraction(float(a)).limit_denominator(MAX_DENOMINATOR)
+            for f, a in zip(features, row / scale * scale[_pivot], strict=True)
+        }
+        law = {name: a for name, a in law.items() if a}
+        residual, violated = _violations(law, features, X, D)  # on every sample, held out or not
+        if law and not violated.any():
+            laws.append((law, float(np.abs(residual).max())))
+    return laws, len(train), held_out
 
-    if not terms:
-        return None
 
-    # Construct equation
-    expr = " + ".join(terms)
-    expr = expr.replace("+ -", "- ")
-    expr = expr.replace("+ -1.0 ", "- ")
-    expr = expr.replace("- -", "+ ")
-    return f"{expr} = 0"
+def _integral(law: Law) -> dict[str, int]:
+    """The same law with coprime integer coefficients, the first one positive."""
+    multiple = math.lcm(*(a.denominator for a in law.values()))
+    integers = {name: int(a * multiple) for name, a in law.items()}
+    divisor = math.gcd(*integers.values())
+    if next(iter(integers.values())) < 0:
+        divisor = -divisor
+    return {name: a // divisor for name, a in integers.items()}
+
+
+def _equation(integers: Mapping[str, int]) -> str:
+    text = ""
+    for name, a in integers.items():
+        size = str(abs(a)) if name == "1" else name if abs(a) == 1 else f"{abs(a)} {name}"
+        sign = ("-" if a < 0 else "") if not text else (" - " if a < 0 else " + ")
+        text += sign + size
+    return f"{text} = 0"
+
+
+class _Atlas(NamedTuple):
+    graphs: list[nx.Graph]
+    columns: dict[str, np.ndarray]
+
+
+@functools.cache
+def _atlas() -> _Atlas:
+    """Every graph with 1 to 7 vertices up to isomorphism, smallest first (Read and Wilson's atlas), with invariants."""
+    graphs = nx.graph_atlas_g()[1:]
+    connectivity = []
+    for G in graphs:
+        spectrum = np.linalg.eigvalsh(nx.laplacian_matrix(G).toarray().astype(float))
+        connectivity.append(float(spectrum[1]) if len(spectrum) > 1 else 0.0)
+    columns = {
+        "vertices": np.array([G.number_of_nodes() for G in graphs], dtype=float),
+        "edges": np.array([G.number_of_edges() for G in graphs], dtype=float),
+        "density": np.array([nx.density(G) for G in graphs]),
+        "algebraic_connectivity": np.array(connectivity),
+        "betti_0": np.array([nx.number_connected_components(G) for G in graphs], dtype=float),
+    }
+    return _Atlas(graphs, columns)
+
+
+def _counterexample(law: Law, features: Sequence[Feature]) -> tuple[int, dict[str, Any] | None]:
+    """How many small graphs were tried, and the first that violates the law."""
+    atlas = _atlas()
+    X, _ = _matrices(features, atlas.columns)
+    # The atlas is not rounded; 1e-6 is far above eigenvalue error and far below any real difference at this size.
+    _, violated = _violations(law, features, X, np.full_like(X, 1e-6))
+    if not violated.any():
+        return len(atlas.graphs), None
+    i = int(np.argmax(violated))
+    G = atlas.graphs[i]
+    return len(atlas.graphs), {
+        "vertices": sorted(G.nodes()),
+        "edges": [list(e) for e in G.edges()],
+        "invariants": {name: round(float(column[i]), 4) for name, column in atlas.columns.items()},
+    }
+
+
+def _in_span(vector: Law, basis: list[Law]) -> bool:
+    """Whether the vector is a rational combination of the basis. ``basis`` is left in echelon form."""
+    rest = dict(vector)
+    for row in basis:
+        lead = next(iter(row))
+        if factor := rest.get(lead, Fraction(0)):
+            for name, a in row.items():
+                rest[name] = rest.get(name, Fraction(0)) - factor * a / row[lead]
+    rest = {name: a for name, a in rest.items() if a}
+    if not rest:
+        return True
+    basis.append(rest)
+    return False
+
+
+#: Density is |E| / binom(|V|, 2). Tried first, so that the other laws are reduced by it and not the other way round.
+_DENSITY_LAW: Law = {"E": Fraction(1), "ρ·binom(V,2)": Fraction(-1)}
+
+_PRODUCTS = {
+    "V": {"V": "V²", "E": "V·E", "1": "V"},
+    "E": {"V": "V·E", "E": "E²", "1": "E"},
+}
+
+
+def _consequences(linear: Sequence[Law]) -> list[Law]:
+    """An echelon basis of the quadratic laws that the linear ones imply: themselves, and their products with V and E."""
+    basis: list[Law] = []
+    for law in linear:
+        if "λ₂" not in law:
+            _in_span(law, basis)
+        for product in _PRODUCTS.values():
+            if set(law) <= set(product):
+                _in_span({product[name]: a for name, a in law.items()}, basis)
+    return basis
+
+
+def _discover(batch_data: list[dict]) -> tuple[list[Conjecture], list[Conjecture], str]:
+    """Linear laws, the polynomial laws they do not imply, and a note when there were too few samples."""
+    if not batch_data:
+        return [], [], "There are no samples."
+    columns = _columns(batch_data)
+    if not columns:
+        return [], [], "The samples have none of the invariants that the oracle knows."
+    found: dict[str, list[Conjecture]] = {"linear": [], "polynomial": []}
+    notes = []
+    known: list[Law] = []
+    for kind, candidates in (("linear", LINEAR_FEATURES), ("polynomial", POLYNOMIAL_FEATURES)):
+        features = [f for f in candidates if set(f.needs) <= set(columns)]
+        laws, train, held_out = _search(features, columns)
+        if train < len(features) + SPARE_ROWS:
+            notes.append(
+                f"Too few samples for {kind} laws: {len(features)} terms need {len(features) + SPARE_ROWS} training "
+                f"samples, and there are {train}."
+            )
+            continue
+        if kind == "polynomial" and set(_DENSITY_LAW) <= {f.name for f in features}:
+            residuals, violated = _violations(_DENSITY_LAW, features, *_matrices(features, columns))
+            if not violated.any():
+                laws.insert(0, (_DENSITY_LAW, float(np.abs(residuals).max())))
+        for law, residual in laws:
+            if kind == "polynomial" and _in_span(law, known):
+                continue
+            integers = _integral(law)
+            tested, counterexample = _counterexample(law, features)
+            found[kind].append(
+                Conjecture(
+                    kind,  # type: ignore[arg-type]
+                    _equation(integers),
+                    {name: str(a) for name, a in integers.items()},
+                    round(residual, 6),
+                    train,
+                    held_out,
+                    tested,
+                    counterexample,
+                )
+            )
+        if kind == "linear":
+            known = _consequences([law for law, _ in laws])
+    return found["linear"], found["polynomial"], " ".join(notes)
 
 
 @timed
-def discover_linear_laws(batch_data: list[dict], tolerance: float = 1e-6) -> Result[list[str]]:
-    """
-    Linear relationships between invariants that hold on every sample.
-    Columns: [V, E, β₀, λ₁, 1]
-    """
+def discover_linear_laws(batch_data: list[dict]) -> Result[list[Conjecture]]:
+    """Linear relations among V, E, β₀ and λ₂ that hold on every sample."""
     provenance = _provenance(LINEAR_ALGORITHM, "O(s) for s samples")
     if note := _too_many_rows(batch_data):
         return skipped(provenance, note)
-    return Result(_linear_laws(batch_data, tolerance), provenance)
-
-
-def _linear_laws(batch_data: list[dict], tolerance: float) -> list[str]:
-    if not batch_data or len(batch_data) < 2:
-        return []
-
-    m_rows = []
-    for d in batch_data:
-        v = float(d.get("vertices", 0))
-        e = float(d.get("edges", 0))
-        b0 = float(d.get("betti_0", 0))
-        alg_conn = float(d.get("algebraic_connectivity", 0.0))
-        m_rows.append([v, e, b0, alg_conn, 1.0])
-
-    M = np.array(m_rows, dtype=float)
-    if M.shape[0] < M.shape[1]:
-        return ["Insufficient batch samples for null-space convergence."]
-
-    U, s, Vh = la.svd(M, full_matrices=False)
-    names = ["V", "E", "β₀", "λ₁", "1"]
-    conjectures = []
-
-    # Dynamic tolerance based on top singular value
-    threshold = max(tolerance, s[0] * 1e-7)
-
-    for i in range(len(s)):
-        if s[i] < threshold:
-            eq = _format_null_vector(Vh[i, :], names)
-            if eq and eq not in conjectures:
-                conjectures.append(eq)
-
-    if not conjectures:
-        return ["No exact linear invariant laws satisfied across all batch samples."]
-
-    return conjectures
+    linear, _, note = _discover(batch_data)
+    return Result(linear, provenance, note=note)
 
 
 @timed
-def discover_polynomial_laws(batch_data: list[dict], tolerance: float = 1e-5) -> Result[list[str]]:
+def discover_polynomial_laws(batch_data: list[dict]) -> Result[list[Conjecture]]:
     """
-    Quadratic and cross-term polynomial relationships that hold on every sample.
-    Columns: [V, E, β₀, V², E², V·E, ρ·binom(V,2), 1]
+    Quadratic relations among V, E, β₀ and the density that hold on every
+    sample, without those that the linear laws already imply.
     """
     provenance = _provenance(POLYNOMIAL_ALGORITHM, "O(s) for s samples")
     if note := _too_many_rows(batch_data):
         return skipped(provenance, note)
-    return Result(_polynomial_laws(batch_data, tolerance), provenance)
-
-
-def _polynomial_laws(batch_data: list[dict], tolerance: float) -> list[str]:
-    if not batch_data or len(batch_data) < 4:
-        return []
-
-    m_rows = []
-    for d in batch_data:
-        v = float(d.get("vertices", 0))
-        e = float(d.get("edges", 0))
-        b0 = float(d.get("betti_0", 0))
-        rho = float(d.get("density", 0.0))
-        binom_v2 = (v * (v - 1.0)) / 2.0 if v >= 2 else 0.0
-        rho_binom = rho * binom_v2
-
-        m_rows.append([
-            v,
-            e,
-            b0,
-            v * v,
-            e * e,
-            v * e,
-            rho_binom,
-            1.0,
-        ])
-
-    M = np.array(m_rows, dtype=float)
-    if M.shape[0] < M.shape[1]:
-        return ["Insufficient samples for polynomial manifold resolution."]
-
-    # SVD null space
-    U, s, Vh = la.svd(M, full_matrices=False)
-    names = ["V", "E", "β₀", "V²", "E²", "V·E", "ρ·binom(V,2)", "1"]
-    conjectures = []
-
-    threshold = max(tolerance, s[0] * 1e-6)
-
-    for i in range(len(s)):
-        if s[i] < threshold:
-            eq = _format_null_vector(Vh[i, :], names)
-            if eq and eq not in conjectures:
-                conjectures.append(eq)
-
-    if not conjectures:
-        return ["No non-linear polynomial laws found with zero empirical residual."]
-
-    return conjectures
+    _, polynomial, note = _discover(batch_data)
+    return Result(polynomial, provenance, note=note)
 
 
 @timed
@@ -254,7 +411,7 @@ def _anomalies(batch_data: list[dict], top_k: int) -> list[dict[str, Any]]:
         if b0 > 2:
             reasons.append(f"Highly disconnected ({b0} components)")
         elif b0 == 1 and ac == 0.0:
-            reasons.append("Articulation bottleneck (connected but λ₁=0)")
+            reasons.append("Articulation bottleneck (connected but λ₂=0)")
         if rho > 0.85:
             reasons.append(f"Extreme dense clique cluster (ρ={rho:.2f})")
         elif rho < 0.08 and v > 15:
@@ -279,48 +436,23 @@ def _anomalies(batch_data: list[dict], top_k: int) -> list[dict[str, Any]]:
 @timed
 def discover_all_laws(batch_data: list[dict]) -> Result[dict[str, Any]]:
     """
-    Full automated discovery pipeline: linear laws, polynomial cross-term laws,
-    and statistical anomaly detection. Returns a SKIPPED result for batches
-    above MAX_ROWS samples.
+    Everything the oracle does: linear laws, the polynomial laws they do not
+    imply, and anomalous samples. Returns a SKIPPED result for batches above
+    MAX_ROWS samples.
     """
-    if note := _too_many_rows(batch_data):
-        return skipped(
-            _provenance(f"{LINEAR_ALGORITHM}; {POLYNOMIAL_ALGORITHM}; {ANOMALY_ALGORITHM}", "O(t s log s)"), note
-        )
-    linear_result = discover_linear_laws(batch_data)
-    polynomial_result = discover_polynomial_laws(batch_data)
-    anomaly_result = detect_anomalies(batch_data)
-    linear = linear_result.unwrap()
-    polynomial = polynomial_result.unwrap()
-    anomalies = anomaly_result.unwrap()
-
-    # Combined master list of conjectures
-    all_conjectures = []
-    for c in linear:
-        if "No exact" not in c and "Insufficient" not in c:
-            all_conjectures.append(f"[Linear] {c}")
-    for c in polynomial:
-        if "No non-linear" not in c and "Insufficient" not in c:
-            all_conjectures.append(f"[Polynomial] {c}")
-
-    if not all_conjectures:
-        all_conjectures = ["No unified linear or polynomial laws spanned the entire batch."]
-
     provenance = Provenance(
-        f"{LINEAR_ALGORITHM}; {POLYNOMIAL_ALGORITHM}; {ANOMALY_ALGORITHM}",
+        f"{LINEAR_ALGORITHM}. {POLYNOMIAL_ALGORITHM}. {ANOMALY_ALGORITHM}",
         Exactness.HEURISTIC,
         "O(t s log s) for s samples",
-        libraries=libraries("numpy", "scipy", "scikit-learn"),
+        libraries=libraries("numpy", "networkx", "scikit-learn"),
         parts={
-            "linear_conjectures": linear_result.provenance,
-            "polynomial_conjectures": polynomial_result.provenance,
-            "anomalies": anomaly_result.provenance,
+            "linear_laws": _provenance(LINEAR_ALGORITHM, "O(s) for s samples"),
+            "polynomial_laws": _provenance(POLYNOMIAL_ALGORITHM, "O(s) for s samples"),
+            "anomalies": _provenance(ANOMALY_ALGORITHM, "O(t s log s) for t = 100 trees and s samples"),
         },
     )
-    value = {
-        "conjectures": all_conjectures,
-        "linear_conjectures": linear,
-        "polynomial_conjectures": polynomial,
-        "anomalies": anomalies,
-    }
-    return Result(value, provenance)
+    if note := _too_many_rows(batch_data):
+        return skipped(provenance, note)
+    linear, polynomial, note = _discover(batch_data)
+    value = {"linear_laws": linear, "polynomial_laws": polynomial, "anomalies": _anomalies(batch_data, top_k=4)}
+    return Result(value, provenance, note=note)

@@ -52,7 +52,7 @@ def _plugin(**overrides) -> DomainPlugin:
 
 
 def test_builtin_domains():
-    assert len(domain_registry) == len(BUILTIN_PLUGINS) == 14
+    assert len(domain_registry) == len(BUILTIN_PLUGINS) == 15
     assert [p.id for p in domain_registry] == [p.id for p in BUILTIN_PLUGINS]
     # Nine sidebar workspaces, in a strict order; the rest are used inside other views.
     workspaces = sorted((p.workspace.order, p.id) for p in BUILTIN_PLUGINS if p.workspace is not None)

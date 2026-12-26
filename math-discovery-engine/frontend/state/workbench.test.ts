@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { MathResponse } from "@/lib/api";
 import {
   computationLabel,
-  edgeListText,
   edgesAfterCut,
   initialState,
   replayRequest,
@@ -113,7 +112,6 @@ describe("helpers", () => {
   it("cuts edges in either orientation", () => {
     expect(edgesAfterCut([[0, 1], ["a", "b"]], "b", "a")).toEqual([[0, 1]]);
     expect(edgesAfterCut([[0, 1]], "1", "0")).toBeNull();
-    expect(edgeListText([[0, 1], [1, 2]])).toBe("0 1\n1 2");
   });
 
   it("maps renderer kinds to result slots, generic ones to one shared slot", () => {

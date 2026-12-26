@@ -86,6 +86,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/domains/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Graph Certificates
+         * @description A short, checkable proof of every yes/no invariant: connected, acyclic, bipartite, Eulerian, regular, chordal, planar.
+         *
+         *     Each answer comes with a witness that settles it: a spanning tree or a set of vertices that no edge leaves, a two-colouring or an odd cycle, a drawing (the order of the edges around each vertex) or a subdivision of K5 or K3,3, and so on. Every witness is checked from the definition, by code that shares nothing with the search, before it is returned.
+         */
+        post: operations["compute_certificates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/domains/circuit": {
         parameters: {
             query?: never;
@@ -229,9 +251,9 @@ export interface paths {
         put?: never;
         /**
          * Conjecture Oracle
-         * @description Finds exact linear and quadratic relations among invariants by SVD null space, and flags outliers.
+         * @description Finds linear and quadratic laws among invariants, tests them on held-out samples and small graphs, and flags outliers.
          *
-         *     Accepts rows of numeric invariants (as produced by the batch domain). Relations that hold on every row are reported as conjectures: they are observations about the sample, not theorems. Isolation Forest flags anomalous rows.
+         *     Accepts rows of numeric invariants (as produced by the batch domain). A law is reported when it holds on every row, those held out of the search included. It is then tried on all 1,252 graphs with 1 to 7 vertices, and the smallest counterexample is given if there is one. Laws are observations about the sample, not theorems. An isolation forest flags anomalous rows.
          */
         post: operations["compute_oracle"];
         delete?: never;
@@ -789,6 +811,76 @@ export interface components {
             provenance?: components["schemas"]["ProvenanceInfo"] | null;
         };
         /**
+         * CertificateInfo
+         * @description A short proof of the answer to one yes/no question about the graph.
+         */
+        CertificateInfo: {
+            /**
+             * Claim
+             * @enum {string}
+             */
+            claim: "connected" | "acyclic" | "bipartite" | "eulerian" | "regular" | "chordal" | "planar";
+            /**
+             * Explanation
+             * @description Why the witness proves the answer
+             */
+            explanation: string;
+            /**
+             * Holds
+             * @description Whether the graph has the property; the witness proves this answer, yes or no
+             */
+            holds: boolean;
+            /**
+             * Kind
+             * @description What the witness is, e.g. odd_cycle or kuratowski_subdivision
+             */
+            kind: string;
+            /**
+             * Witness
+             * @description The vertices, edges or numbers that prove it
+             */
+            witness: Record<string, unknown>;
+        };
+        /**
+         * CertificatesRequest
+         * @description A graph whose yes/no invariants are to be proved.
+         */
+        CertificatesRequest: {
+            /**
+             * Input Type
+             * @description Parsing strategy: 'edge_list' | 'formula' | 'json'
+             * @example edge_list
+             * @enum {string}
+             */
+            input_type: "edge_list" | "formula" | "json";
+            /**
+             * Raw Data
+             * @description Raw string representation of the mathematical object
+             * @example 0 1
+             *     1 2
+             *     2 3
+             *     3 0
+             */
+            raw_data: string;
+        };
+        /** CertificatesResponse */
+        CertificatesResponse: {
+            /** Certificates */
+            certificates: components["schemas"]["CertificateInfo"][];
+            /** Edges */
+            edges: (number | string)[][];
+            /** Nodes */
+            nodes: (number | string)[];
+            /**
+             * Note
+             * @description What has no certificate, and why
+             * @default
+             */
+            note?: string;
+            /** @description How this result was computed */
+            provenance?: components["schemas"]["ProvenanceInfo"] | null;
+        };
+        /**
          * CircuitRequest
          * @description Payload for Complexity Theory boolean circuit computations.
          */
@@ -830,6 +922,48 @@ export interface components {
             };
         };
         /**
+         * ConjecturedLaw
+         * @description A relation that holds on every row, and what happened when it was tried on small graphs.
+         */
+        ConjecturedLaw: {
+            /**
+             * Coefficients
+             * @description Term -> integer coefficient; the combination is zero
+             */
+            coefficients: {
+                [key: string]: string;
+            };
+            /** @description The smallest of them that violates it, if any */
+            counterexample: components["schemas"]["Counterexample"] | null;
+            /** Equation */
+            equation: string;
+            /**
+             * Graphs Tested
+             * @description Small graphs it was tried on: every graph with 1 to 7 vertices
+             */
+            graphs_tested: number;
+            /**
+             * Held Out Samples
+             * @description Rows it was only tested on
+             */
+            held_out_samples: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "linear" | "polynomial";
+            /**
+             * Max Residual
+             * @description Largest deviation from zero over the rows, caused by rounding
+             */
+            max_residual: number;
+            /**
+             * Training Samples
+             * @description Rows the law was found on
+             */
+            training_samples: number;
+        };
+        /**
          * CostInfo
          * @description The measured cost of the domain's dominant algorithm (see mathcore.limits).
          */
@@ -863,6 +997,20 @@ export interface components {
              * @description What the input size n counts
              */
             size: string;
+        };
+        /**
+         * Counterexample
+         * @description A graph that violates a law.
+         */
+        Counterexample: {
+            /** Edges */
+            edges: number[][];
+            /** Invariants */
+            invariants: {
+                [key: string]: number;
+            };
+            /** Vertices */
+            vertices: number[];
         };
         /** CreateSessionRequest */
         CreateSessionRequest: {
@@ -1528,6 +1676,11 @@ export interface components {
              */
             conjectures?: string[];
             /**
+             * Laws
+             * @description The same laws, with their evidence
+             */
+            laws?: components["schemas"]["ConjecturedLaw"][];
+            /**
              * Linear Conjectures
              * @description Discovered linear null-space laws
              */
@@ -2043,6 +2196,11 @@ export interface components {
              */
             spectral_gap?: number;
             /**
+             * Torsion
+             * @description Torsion of H0, H1 and H2 with integer coefficients: the orders of their finite cyclic summands. [[], [2], []] means that H1 contains Z/2. None when betti_numbers is.
+             */
+            torsion?: number[][] | null;
+            /**
              * Triangles
              * @description 2-simplices (triangles) forming the 2-skeleton of the clique complex.
              */
@@ -2272,6 +2430,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchResponse"];
+                };
+            };
+            /** @description The input cannot be computed with; `detail` says why */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Every worker is busy and the waiting line is full; retry after `Retry-After` seconds */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The computation ran past the request time limit and was stopped; submit it as a job */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    compute_certificates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificatesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificatesResponse"];
                 };
             };
             /** @description The input cannot be computed with; `detail` says why */

@@ -36,8 +36,3 @@ Graphs are built from `formula:<text>` (mathcore's formula parser),
 - **Klein bottle**: mathcore's surfaces are the sphere, the torus and open
   parametric patches; none is non-orientable. It needs a mesh with the
   Klein bottle's edge identification.
-- **Integral homology**: Betti numbers are computed over the reals, so
-  torsion is invisible. The RP² entry in `graphs.toml` records both answers:
-  the real Betti numbers mathcore reports now, and the ℤ/2 torsion an exact
-  Smith normal form must find (plan, Phase 7.5). Its check in the test is a
-  strict expected failure until then.

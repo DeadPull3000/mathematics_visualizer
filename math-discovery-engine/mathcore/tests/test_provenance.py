@@ -173,6 +173,7 @@ ENTRY_POINTS = {
     "mathcore.frontiers.tropical.analyze_tropical_curve": lambda f: f("x**2 + y**2 + 1"),
     "mathcore.gnn.playground.compute_gnn_comparison": lambda f: f(PATH, "GCN"),
     "mathcore.graph.families.classify_graph": lambda f: f(PATH),
+    "mathcore.graph.certificates.graph_certificates": lambda f: f(TRIANGLE),
     "mathcore.graph.homology.compute_simplicial_homology": lambda f: f(TRIANGLE),
     "mathcore.graph.homology.compute_betti_numbers": lambda f: f(TRIANGLE),
     "mathcore.graph.isomorphism.exact_isomorphism": lambda f: f(PATH, nx.path_graph(4), True),

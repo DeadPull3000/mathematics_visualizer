@@ -108,10 +108,10 @@ _MODELS = (
         "100: 3.5 ms, 200: 14.0 ms, 400: 75.6 ms, 700: 285.8 ms, 1000: 881.9 ms",
     ),
     _model(
-        "graph.homology", "Ranks of the boundary matrices of the clique complex", "triangles + tetrahedra", 5000,
-        "120: 1.0 ms, 330: 4.9 ms, 715: 13.7 ms, 1365: 47.9 ms, 2380: 166.1 ms",
-        "Measured on complete graphs, the densest complexes per vertex. The boundary-matrix budget "
-        "(1.5 million entries) can skip smaller complexes.",
+        "graph.homology", "Smith normal forms of the boundary matrices of the clique complex", "triangles + tetrahedra", 5000,
+        "120: 1.4 ms, 330: 6.5 ms, 715: 10.4 ms, 1365: 24.7 ms, 2380: 56.9 ms",
+        "Measured on complete graphs, the densest complexes per vertex. Complexes with holes take longer: finding "
+        "H1 generators needs a dense SVD of up to 1.5 million entries.",
     ),
     _model(
         "graph.families", "Family classification: chordality, diameter, radius, girth, clustering", "vertices", 1000,
@@ -165,9 +165,10 @@ _MODELS = (
         "50: 2.8 ms, 100: 4.7 ms, 200: 8.8 ms, 350: 11.3 ms, 500: 25.0 ms",
     ),
     _model(
-        "oracle.laws", "Null-space, polynomial-feature and isolation-forest law discovery", "samples", 5000,
-        "100: 183.0 ms, 500: 204.3 ms, 1000: 200.1 ms, 2500: 224.1 ms, 5000: 293.2 ms",
-        "Dominated by a fixed cost of about 0.2 s (fitting the isolation forest).",
+        "oracle.laws", "Null-space law discovery with small-graph counterexamples, and an isolation forest", "samples", 5000,
+        "100: 289.1 ms, 500: 346.4 ms, 1000: 343.3 ms, 2500: 388.8 ms, 5000: 573.7 ms",
+        "Dominated by the fixed cost of fitting the isolation forest. The first call in a process also tabulates the "
+        "1,252 small graphs used as counterexamples, about 1 s.",
     ),
 )
 

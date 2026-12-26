@@ -146,9 +146,10 @@ def test_alexander_polynomial_known_values():
 def test_homology_failure_raises_instead_of_guessing(monkeypatch):
     def boom(*_args, **_kwargs):
         raise np.linalg.LinAlgError("forced")
-    monkeypatch.setattr(np.linalg, "matrix_rank", boom)
+    monkeypatch.setattr(np.linalg, "svd", boom)
+    prism = nx.Graph([(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3), (0, 3), (1, 4), (2, 5)])  # b1 = 2, two triangles
     with pytest.raises(np.linalg.LinAlgError):
-        compute_simplicial_homology(nx.complete_graph(5))
+        compute_simplicial_homology(prism)
 
 
 def test_homology_handles_mixed_node_labels():

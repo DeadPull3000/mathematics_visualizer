@@ -42,9 +42,8 @@ def test_oracle_polynomial_and_anomalies():
     assert result.provenance.exactness is Exactness.HEURISTIC
     res = result.unwrap()
 
-    assert "conjectures" in res
-    assert "linear_conjectures" in res
-    assert "polynomial_conjectures" in res
+    assert "linear_laws" in res
+    assert "polynomial_laws" in res
     assert "anomalies" in res
     assert len(res["anomalies"]) > 0
     # Every anomaly has reason and score

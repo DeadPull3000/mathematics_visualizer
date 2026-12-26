@@ -216,6 +216,153 @@
         "title": "BatchResponse",
         "type": "object"
       },
+      "CertificateInfo": {
+        "description": "A short proof of the answer to one yes/no question about the graph.",
+        "properties": {
+          "claim": {
+            "enum": [
+              "connected",
+              "acyclic",
+              "bipartite",
+              "eulerian",
+              "regular",
+              "chordal",
+              "planar"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "explanation": {
+            "description": "Why the witness proves the answer",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "holds": {
+            "description": "Whether the graph has the property; the witness proves this answer, yes or no",
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "What the witness is, e.g. odd_cycle or kuratowski_subdivision",
+            "title": "Kind",
+            "type": "string"
+          },
+          "witness": {
+            "description": "The vertices, edges or numbers that prove it",
+            "title": "Witness",
+            "type": "object"
+          }
+        },
+        "required": [
+          "claim",
+          "holds",
+          "kind",
+          "witness",
+          "explanation"
+        ],
+        "title": "CertificateInfo",
+        "type": "object"
+      },
+      "CertificatesRequest": {
+        "description": "A graph whose yes/no invariants are to be proved.",
+        "properties": {
+          "input_type": {
+            "description": "Parsing strategy: 'edge_list' | 'formula' | 'json'",
+            "enum": [
+              "edge_list",
+              "formula",
+              "json"
+            ],
+            "examples": [
+              "edge_list"
+            ],
+            "title": "Input Type",
+            "type": "string"
+          },
+          "raw_data": {
+            "description": "Raw string representation of the mathematical object",
+            "examples": [
+              "0 1\n1 2\n2 3\n3 0"
+            ],
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Raw Data",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_type",
+          "raw_data"
+        ],
+        "title": "CertificatesRequest",
+        "type": "object"
+      },
+      "CertificatesResponse": {
+        "properties": {
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/CertificateInfo"
+            },
+            "title": "Certificates",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "description": "What has no certificate, and why",
+            "title": "Note",
+            "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "certificates"
+        ],
+        "title": "CertificatesResponse",
+        "type": "object"
+      },
       "CircuitRequest": {
         "description": "Payload for Complexity Theory boolean circuit computations.",
         "properties": {
@@ -289,6 +436,74 @@
         "title": "CircuitResponse",
         "type": "object"
       },
+      "ConjecturedLaw": {
+        "description": "A relation that holds on every row, and what happened when it was tried on small graphs.",
+        "properties": {
+          "coefficients": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Term -> integer coefficient; the combination is zero",
+            "title": "Coefficients",
+            "type": "object"
+          },
+          "counterexample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Counterexample"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The smallest of them that violates it, if any"
+          },
+          "equation": {
+            "title": "Equation",
+            "type": "string"
+          },
+          "graphs_tested": {
+            "description": "Small graphs it was tried on: every graph with 1 to 7 vertices",
+            "title": "Graphs Tested",
+            "type": "integer"
+          },
+          "held_out_samples": {
+            "description": "Rows it was only tested on",
+            "title": "Held Out Samples",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "linear",
+              "polynomial"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_residual": {
+            "description": "Largest deviation from zero over the rows, caused by rounding",
+            "title": "Max Residual",
+            "type": "number"
+          },
+          "training_samples": {
+            "description": "Rows the law was found on",
+            "title": "Training Samples",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "equation",
+          "coefficients",
+          "max_residual",
+          "training_samples",
+          "held_out_samples",
+          "graphs_tested",
+          "counterexample"
+        ],
+        "title": "ConjecturedLaw",
+        "type": "object"
+      },
       "CostInfo": {
         "description": "The measured cost of the domain's dominant algorithm (see mathcore.limits).",
         "properties": {
@@ -338,6 +553,42 @@
           "seconds_at_limit"
         ],
         "title": "CostInfo",
+        "type": "object"
+      },
+      "Counterexample": {
+        "description": "A graph that violates a law.",
+        "properties": {
+          "edges": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "invariants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Invariants",
+            "type": "object"
+          },
+          "vertices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Vertices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "vertices",
+          "edges",
+          "invariants"
+        ],
+        "title": "Counterexample",
         "type": "object"
       },
       "CreateSessionRequest": {
@@ -1586,6 +1837,14 @@
             "title": "Conjectures",
             "type": "array"
           },
+          "laws": {
+            "description": "The same laws, with their evidence",
+            "items": {
+              "$ref": "#/components/schemas/ConjecturedLaw"
+            },
+            "title": "Laws",
+            "type": "array"
+          },
           "linear_conjectures": {
             "description": "Discovered linear null-space laws",
             "items": {
@@ -2555,6 +2814,24 @@
             "title": "Spectral Gap",
             "type": "number"
           },
+          "torsion": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Torsion of H0, H1 and H2 with integer coefficients: the orders of their finite cyclic summands. [[], [2], []] means that H1 contains Z/2. None when betti_numbers is.",
+            "title": "Torsion"
+          },
           "triangles": {
             "description": "2-simplices (triangles) forming the 2-skeleton of the clique complex.",
             "items": {
@@ -3036,6 +3313,57 @@
         ]
       }
     },
+    "/api/v1/domains/certificates": {
+      "post": {
+        "description": "A short, checkable proof of every yes/no invariant: connected, acyclic, bipartite, Eulerian, regular, chordal, planar.\n\nEach answer comes with a witness that settles it: a spanning tree or a set of vertices that no edge leaves, a two-colouring or an odd cycle, a drawing (the order of the edges around each vertex) or a subdivision of K5 or K3,3, and so on. Every witness is checked from the definition, by code that shares nothing with the search, before it is returned.",
+        "operationId": "compute_certificates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CertificatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificatesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Graph Certificates",
+        "tags": [
+          "Combinatorics"
+        ]
+      }
+    },
     "/api/v1/domains/circuit": {
       "post": {
         "description": "Parses a Boolean formula into a gate DAG and reports its depth, size and critical path.\n\nOperators, by precedence: NOT (`not`, `~`, `!`, `¬`) > AND (`and`, `&`, `&&`, `∧`) > XOR (`xor`, `^`, `⊕`) > OR (`or`, `|`, `||`, `∨`); parentheses group. Variables are identifiers such as `a` or `x1`.",
@@ -3344,7 +3672,7 @@
     },
     "/api/v1/domains/oracle": {
       "post": {
-        "description": "Finds exact linear and quadratic relations among invariants by SVD null space, and flags outliers.\n\nAccepts rows of numeric invariants (as produced by the batch domain). Relations that hold on every row are reported as conjectures: they are observations about the sample, not theorems. Isolation Forest flags anomalous rows.",
+        "description": "Finds linear and quadratic laws among invariants, tests them on held-out samples and small graphs, and flags outliers.\n\nAccepts rows of numeric invariants (as produced by the batch domain). A law is reported when it holds on every row, those held out of the search included. It is then tried on all 1,252 graphs with 1 to 7 vertices, and the smallest counterexample is given if there is one. Laws are observations about the sample, not theorems. An isolation forest flags anomalous rows.",
         "operationId": "compute_oracle",
         "requestBody": {
           "content": {

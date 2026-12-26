@@ -5,6 +5,8 @@ import { Domain } from "@/types/domain";
 import { MathResponse } from "@/lib/api";
 import GraphVisualizer, { ViewMode } from "@/components/GraphVisualizer";
 import { generateLaTeXTable } from "@/lib/exportUtils";
+import { CertificatesPanel } from "@/components/CertificatesPanel";
+import { groupText } from "@/lib/graph-text";
 import { ProfessorNotes } from "@/components/ProfessorNotes";
 import { GNNPlayground } from "@/components/GNNPlayground";
 import { FrontiersInspector } from "@/components/FrontiersInspector";
@@ -44,6 +46,7 @@ export function ResultView({
   const bettiText = (i: number): string => (homologyKnown ? String(betti[i] ?? 0) : "—");
   const beta1 = betti[1] ?? 0;
   const beta2 = betti[2] ?? 0;
+  const group = (i: number): string => groupText(betti[i] ?? 0, result.topology?.torsion?.[i]);
   const unknownColor = "#989C9E";
   const homologyNote = result.topology?.homology_note ?? "";
 
@@ -66,13 +69,13 @@ export function ResultView({
       name: "β₁ Cycles (Holes)",
       value: bettiText(1),
       color: !homologyKnown || beta1 === 0 ? unknownColor : "#E2806A",
-      desc: homologyKnown ? "1st Betti number — 1D loops / tunnels" : "Not computed — see the homology note",
+      desc: homologyKnown ? `1st Betti number — 1D loops / tunnels; H₁ ≅ ${group(1)}` : "Not computed — see the homology note",
     },
     {
       name: "β₂ Voids (Bubbles)",
       value: bettiText(2),
       color: !homologyKnown || beta2 === 0 ? unknownColor : "#D19E4A",
-      desc: homologyKnown ? "2nd Betti number — 2D enclosed voids" : "Not computed — see the homology note",
+      desc: homologyKnown ? `2nd Betti number — 2D enclosed voids; H₂ ≅ ${group(2)}` : "Not computed — see the homology note",
     },
     { name: "Density", value: `${densityPct}%`, color: densityColor, desc: "2|E| / (|V|(|V|−1))  ∈ [0, 1]" },
     { name: "Planar", value: planarLabel, color: planarColor, desc: "Boyer–Myrvold planarity test" },
@@ -826,9 +829,9 @@ export function ResultView({
               </span>
             </div>
             <div style={{ fontSize: 12, color: "#989C9E" }}>
-              H₁ Homology Rank (Holes):{" "}
-              <span style={{ color: "#E2806A", fontWeight: 700 }}>
-                {bettiText(1)}
+              H₁ over the integers:{" "}
+              <span data-testid="h1-group" style={{ color: "#E2806A", fontWeight: 700 }}>
+                {homologyKnown ? group(1) : "—"}
               </span>
             </div>
           </div>
@@ -861,11 +864,17 @@ export function ResultView({
             </div>
           ) : (
             <div style={{ fontSize: 11, color: "#989C9E", fontStyle: "italic" }}>
-              All 1-cycles boundary-fill completely into 2-simplices (no non-bounding 1-holes).
+              {!homologyKnown || beta1 > 0
+                ? "The cycle generators were not computed."
+                : result.topology.torsion?.[1]?.length
+                  ? "Every cycle is filled by triangles, but some only after going round more than once: that is the torsion."
+                  : "Every 1-cycle is filled by triangles: there is no hole."}
             </div>
           )}
         </div>
       )}
+
+      <CertificatesPanel key={JSON.stringify(result.edges)} nodes={result.nodes} edges={result.edges} />
 
       {/* ── GNN Message Passing & Architecture Playground ── */}
       <GNNPlayground

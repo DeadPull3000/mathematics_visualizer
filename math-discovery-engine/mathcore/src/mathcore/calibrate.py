@@ -154,6 +154,7 @@ def _oracle(samples: int) -> Callable[[], object]:
     from mathcore.oracle.laws import discover_all_laws
 
     batch = generate_batch_data(samples, seed=0).unwrap()
+    discover_all_laws(batch)  # the first call also tabulates the 1,252 small graphs, once per process
     return lambda: discover_all_laws(batch)
 
 

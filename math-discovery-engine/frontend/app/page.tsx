@@ -23,9 +23,9 @@ import { useCompute } from "@/hooks/useCompute";
 import { useDomains } from "@/hooks/useDomains";
 import { useSharedLink } from "@/hooks/useSharedLink";
 import type { InputType } from "@/lib/api";
+import { graphBody } from "@/lib/graph-text";
 import {
   computationLabel,
-  edgeListText,
   edgesAfterCut,
   initialState,
   replayRequest,
@@ -129,11 +129,11 @@ export default function HomePage() {
       run({
         domain,
         slot: "graph-3d",
-        body: { input_type: "edge_list", raw_data: edgeListText(remaining) },
+        body: graphBody(state.results["graph-3d"]?.nodes ?? [], remaining),
         keep: true,
       });
     },
-    [state.graph.currentEdges, domain, run, clearLink]
+    [state.graph.currentEdges, state.results, domain, run, clearLink]
   );
 
   const handleSurfaceCut = useCallback(
@@ -309,7 +309,7 @@ export default function HomePage() {
                   genericResult={results.generic ?? null}
                   wlStep={state.wlStep}
                   setWlStep={(step) => dispatch({ type: "wlStep", step })}
-                  conjectures={state.oracle.conjectures}
+                  oracleResult={state.oracle}
                   domain={domain}
                   error={state.error?.message ?? null}
                   viewMode={ui.viewMode}

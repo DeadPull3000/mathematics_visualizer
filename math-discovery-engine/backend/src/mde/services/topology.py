@@ -29,7 +29,7 @@ log = logging.getLogger("math-engine.services.topology")
 IHARA_MAX_NODES = 60
 RICCI_MAX_EDGES = 200
 # Homology status as reported by the API
-_HOMOLOGY_STATUS = {"ok": "computed", "skipped": "skipped"}
+_HOMOLOGY_STATUS = {"ok": "computed", "partial": "computed", "skipped": "skipped"}
 
 
 def compute_metadata(
@@ -52,13 +52,14 @@ def _homology(graph: nx.Graph, results: dict[str, Result[Any]]) -> dict:
         log.exception("Simplicial homology computation failed")
         return {
             "betti_numbers": None,
+            "torsion": None,
             "triangles": [],
             "h1_generators": [],
             "homology_status": "failed",
             "homology_note": "Exact homology computation failed for this graph.",
         }
     results["homology"] = result
-    value = result.value or {"betti_numbers": None, "triangles": [], "h1_generators": []}
+    value = result.value or {"betti_numbers": None, "torsion": None, "triangles": [], "h1_generators": []}
     return {**value, "homology_status": _HOMOLOGY_STATUS[result.status], "homology_note": result.note}
 
 
@@ -99,6 +100,7 @@ def compute_full_topology(graph: nx.Graph, results: dict[str, Result[Any]] | Non
         fiedler_vector=spec["fiedler_vector"],
         algebraic_connectivity=spec["algebraic_connectivity"],
         betti_numbers=homology["betti_numbers"],
+        torsion=homology["torsion"],
         homology_status=homology["homology_status"],
         homology_note=homology["homology_note"],
         saliency_scores=saliency.unwrap(),

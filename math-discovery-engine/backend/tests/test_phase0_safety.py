@@ -112,7 +112,7 @@ def test_topology_endpoint_reports_saliency_method(client):
 def test_homology_failure_is_reported_not_guessed(monkeypatch, client):
     def boom(*_args, **_kwargs):
         raise np.linalg.LinAlgError("forced")
-    monkeypatch.setattr(np.linalg, "matrix_rank", boom)
+    monkeypatch.setattr("mathcore.graph.homology.invariant_factors", boom)
     # The response cache must neither answer this request nor keep the degraded result for later tests.
     math_cache.clear()
     try:

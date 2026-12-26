@@ -78,6 +78,8 @@ export interface TopologyMetadata {
    *   β₂ — enclosed 2D voids / bubbles
    */
   betti_numbers: number[] | null;
+  /** Invariant factors of the torsion of H₀, H₁, H₂: [[], [2], []] means H₁ has a ℤ/2 summand. Null if not computed. */
+  torsion?: (number | string)[][] | null;
   /** "skipped" (complex too large) or "failed" means betti_numbers is null — never a guessed value. */
   homology_status?: "computed" | "skipped" | "failed";
   homology_note?: string;
@@ -823,7 +825,18 @@ export interface OracleResponse {
   linear_conjectures?: string[];
   polynomial_conjectures?: string[];
   anomalies?: BatchAnomaly[];
+  /** The same laws with the evidence for and against each. */
+  laws?: ConjecturedLaw[];
 }
+
+export type ConjecturedLaw = Schemas["ConjecturedLaw"];
+
+// ---------------------------------------------------------------------------
+// Certificates: proofs of a graph's yes/no invariants
+// ---------------------------------------------------------------------------
+
+export type CertificateInfo = Schemas["CertificateInfo"];
+export type CertificatesResponse = Schemas["CertificatesResponse"];
 
 // ---------------------------------------------------------------------------
 // Mathematical Narrator ("Professor's Notes")

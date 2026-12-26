@@ -13,6 +13,7 @@ from collections.abc import Iterable, Iterator
 
 from mde.domains import (
     batch,
+    certificates,
     circuit,
     frontiers,
     gnn,
@@ -37,6 +38,7 @@ BUILTIN_PLUGINS: tuple[DomainPlugin, ...] = (
     tda.PLUGIN,
     isomorphism.PLUGIN,
     polynomials.PLUGIN,
+    certificates.PLUGIN,
     oracle.PLUGIN,
     gnn.PLUGIN,
     *frontiers.PLUGINS,

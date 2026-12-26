@@ -115,8 +115,8 @@ from mathcore.graph.homology import compute_simplicial_homology
 
 result = compute_simplicial_homology(nx.petersen_graph())
 result.value["betti_numbers"]     # [1, 6, 0]
-result.provenance.exactness       # Exactness.NUMERIC
-result.note                       # "Ranks of real boundary matrices: torsion ... is not detected."
+result.value["torsion"]           # [[], [], []]: none. The projective plane would have [[], [2], []]
+result.provenance.parts["betti_numbers"].exactness   # Exactness.EXACT
 ```
 
 Every computation returns a `Result`. Besides the value, it holds the algorithm, whether the value is exact, numerical (with an error bound when one is known) or heuristic, the library versions, the random seed and the running time. An input over a computation's budget gives a `SKIPPED` result with a note, not an error and not a guess. `mathcore.limits` has measured cost models: `estimate_seconds("graph.spectral", 500)` and `max_input_for("frontiers.ricci", 1.0)` both answer from timings on a reference machine.

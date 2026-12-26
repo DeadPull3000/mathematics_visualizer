@@ -1,8 +1,8 @@
 """
 Simplicial homology of the clique complex
 =========================================
-Betti numbers b0, b1, b2 of the clique (flag) complex of a graph, its
-triangles, and explicit H1 generators.
+Integral homology H0, H1, H2 of the clique (flag) complex of a graph: Betti
+numbers and torsion, its triangles, and explicit H1 generators.
 """
 
 from __future__ import annotations
@@ -12,7 +12,8 @@ from typing import Any
 import networkx as nx
 import numpy as np
 
-from mathcore.provenance import Exactness, Provenance, Result, libraries, skipped, timed
+from mathcore.provenance import Exactness, Provenance, Result, Status, libraries, skipped, timed
+from mathcore.smith import invariant_factors
 
 # --- Simplicial homology of the clique complex ----------------------------------
 #
@@ -24,7 +25,7 @@ from mathcore.provenance import Exactness, Provenance, Result, libraries, skippe
 # stop as soon as a budget is exceeded, and say so instead of guessing.
 
 MAX_HOMOLOGY_SIMPLICES = 5_000        # triangles + tetrahedra
-MAX_BOUNDARY_MATRIX_ENTRIES = 1_500_000  # dense rank: ~0.3 s at 600 x 2500
+MAX_BOUNDARY_MATRIX_ENTRIES = 1_500_000  # dense SVD for the H1 generators: ~0.3 s at 600 x 2500
 MAX_H1_GENERATORS = 50
 
 
@@ -49,6 +50,15 @@ def _small_cliques(n: int, adjacency: list[set[int]], budget: int):
     return sorted(triangles), sorted(tetrahedra)
 
 
+def _boundary_columns(simplices: list[tuple]) -> list[dict[int, int]]:
+    """The oriented boundary map, exactly: one sparse column per simplex, with faces numbered as they appear."""
+    row: dict[tuple, int] = {}
+    return [
+        {row.setdefault(s[:i] + s[i + 1:], len(row)): (-1) ** i for i in range(len(s))}
+        for s in simplices
+    ]
+
+
 def _boundary_matrix(faces: list[tuple], simplices: list[tuple]) -> np.ndarray:
     """Oriented boundary matrix d_k restricted to the given rows (faces) and columns (simplices)."""
     row = {face: i for i, face in enumerate(faces)}
@@ -62,34 +72,45 @@ def _boundary_matrix(faces: list[tuple], simplices: list[tuple]) -> np.ndarray:
 
 
 HOMOLOGY_ALGORITHM = (
-    "Clique complex up to dimension 3; b_k = dim C_k - rank d_k - rank d_(k+1), with rank d_1 = |V| - c exactly "
-    "and the ranks of d_2, d_3 by SVD (numpy.linalg.matrix_rank) over the reals; H1 generators are cycle-basis "
-    "cycles whose components orthogonal to im d_2 are linearly independent"
+    "Clique complex up to dimension 3; b_k = dim C_k - rank d_k - rank d_(k+1), with rank d_1 = |V| - c, and the "
+    "torsion of H_k is the invariant factors above 1 of d_(k+1): both from the Smith normal forms of d_2 and d_3 over "
+    "the integers (sparse elimination with exact integers)"
+)
+GENERATORS_ALGORITHM = (
+    "Cycle-basis cycles whose components orthogonal to im d_2 (numpy.linalg.svd) are linearly independent"
 )
 
 
 @timed
 def compute_simplicial_homology(G: nx.Graph) -> Result[dict[str, Any]]:
     """
-    Betti numbers [b0, b1, b2] of the clique (flag) complex of G, its triangles,
-    and explicit H1 generators (as vertex cycles).
+    Integral homology of the clique (flag) complex of G. ``betti_numbers`` is
+    [b0, b1, b2] and ``torsion`` lists, for H0, H1 and H2, the orders d1 | d2 | ...
+    of the finite cyclic summands, so H_k = Z^(b_k) + Z/d1 + Z/d2 + ... The value
+    also has the triangles and explicit generators of H1 modulo torsion, as
+    vertex cycles.
 
-    The Betti numbers are ranks over the reals, so they are the rational Betti
-    numbers: torsion in integral homology is not detected. Returns a SKIPPED
-    result (no value) when the complex exceeds MAX_HOMOLOGY_SIMPLICES triangles
-    and tetrahedra, or its boundary matrices exceed MAX_BOUNDARY_MATRIX_ENTRIES.
+    Returns a SKIPPED result (no value) when the complex exceeds
+    MAX_HOMOLOGY_SIMPLICES triangles and tetrahedra, and a PARTIAL one without
+    generators when d_2 exceeds MAX_BOUNDARY_MATRIX_ENTRIES.
     Errors propagate: a failed computation is never reported as Betti numbers.
     """
-    provenance = Provenance(
+    exact = Provenance(
         HOMOLOGY_ALGORITHM,
-        # Integers, but decided by a floating-point rank threshold.
-        Exactness.NUMERIC,
-        complexity="O(s^3) for s triangles and tetrahedra (dense SVD of the boundary matrices)",
+        Exactness.EXACT,
+        complexity="O(s^3) for s triangles and tetrahedra; close to linear on sparse complexes",
+        libraries=libraries("networkx"),
+    )
+    provenance = Provenance(
+        f"{HOMOLOGY_ALGORITHM}. H1 generators: {GENERATORS_ALGORITHM}",
+        Exactness.NUMERIC,  # only the choice of generators is decided by a floating-point threshold
+        complexity="O(s^3) for s triangles and tetrahedra",
         libraries=libraries("numpy", "networkx"),
+        parts={"betti_numbers": exact, "torsion": exact, "triangles": exact},
     )
     n = G.number_of_nodes()
     if n == 0:
-        return Result({"betti_numbers": [0, 0, 0], "triangles": [], "h1_generators": []}, provenance)
+        return Result({"betti_numbers": [0, 0, 0], "torsion": [[], [], []], "triangles": [], "h1_generators": []}, provenance)
 
     nodes = list(G.nodes())
     index = {node: i for i, node in enumerate(nodes)}  # integer vertices: labels may mix int and str
@@ -115,18 +136,11 @@ def compute_simplicial_homology(G: nx.Graph) -> Result[dict[str, Any]]:
 
     # Only edges that bound a triangle can appear in im(d2); restrict rows to keep matrices small.
     tri_edges = sorted({face for t in triangles for face in ((t[0], t[1]), (t[0], t[2]), (t[1], t[2]))})
-    tet_faces = sorted({t[:i] + t[i + 1:] for t in tetrahedra for i in range(4)})
-    if len(tri_edges) * len(triangles) > MAX_BOUNDARY_MATRIX_ENTRIES or \
-            len(tet_faces) * len(tetrahedra) > MAX_BOUNDARY_MATRIX_ENTRIES:
-        return skipped(
-            provenance,
-            "The boundary matrices exceed the exact rank budget; exact homology was not attempted.",
-        )
-
-    D2 = _boundary_matrix(tri_edges, triangles)
-    D3 = _boundary_matrix(tet_faces, tetrahedra)
-    r2 = int(np.linalg.matrix_rank(D2)) if D2.size else 0
-    r3 = int(np.linalg.matrix_rank(D3)) if D3.size else 0
+    factors2 = invariant_factors(_boundary_columns(triangles))
+    factors3 = invariant_factors(_boundary_columns(tetrahedra))
+    r2, r3 = len(factors2), len(factors3)
+    # H0 is free, and the torsion of H_k = ker d_k / im d_(k+1) is that of C_k / im d_(k+1), as ker d_k is a summand.
+    torsion = [[], [d for d in factors2 if d > 1], [d for d in factors3 if d > 1]]
 
     b0 = n - r1
     b1 = m - r1 - r2
@@ -134,7 +148,9 @@ def compute_simplicial_homology(G: nx.Graph) -> Result[dict[str, Any]]:
 
     # Explicit H1 generators: graph cycles whose component orthogonal to im(d2) is independent.
     generators: list[list] = []
-    if b1 > 0:
+    affordable = len(tri_edges) * len(triangles) <= MAX_BOUNDARY_MATRIX_ENTRIES
+    if b1 > 0 and affordable:
+        D2 = _boundary_matrix(tri_edges, triangles)
         edge_pos = {e: i for i, e in enumerate(edges)}
         tri_rows = np.array([edge_pos[e] for e in tri_edges], dtype=int)
         if r2 > 0:
@@ -162,12 +178,19 @@ def compute_simplicial_homology(G: nx.Graph) -> Result[dict[str, Any]]:
                 if len(generators) >= target:
                     break
 
-    note = "Ranks of real boundary matrices: torsion in integral homology is not detected."
-    if b1 > MAX_H1_GENERATORS:
-        note += f" Showing {MAX_H1_GENERATORS} of {b1} H1 generators."
+    note, status = "", Status.OK
+    if b1 > 0 and not affordable:
+        note, status = "H1 generators were not computed: the complex is too large for their budget.", Status.PARTIAL
+    elif b1 > MAX_H1_GENERATORS:
+        note = f"Showing {MAX_H1_GENERATORS} of {b1} H1 generators."
     triangle_labels = [[nodes[a], nodes[b], nodes[c]] for a, b, c in triangles]
-    value = {"betti_numbers": [int(b0), int(b1), int(b2)], "triangles": triangle_labels, "h1_generators": generators}
-    return Result(value, provenance, note=note)
+    value = {
+        "betti_numbers": [int(b0), int(b1), int(b2)],
+        "torsion": torsion,
+        "triangles": triangle_labels,
+        "h1_generators": generators,
+    }
+    return Result(value, provenance, status, note)
 
 
 def compute_betti_numbers(G: nx.Graph) -> Result[list[int]]:

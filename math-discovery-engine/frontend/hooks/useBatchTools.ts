@@ -51,8 +51,8 @@ export function useBatchTools(dispatch: Dispatch<Action>, data: BatchDataPoint[]
   const oracle = useMutation({
     mutationFn: (rows: BatchDataPoint[]) =>
       processOracle({ batch_data: rows as unknown as Record<string, number>[] }),
-    onMutate: () => dispatch({ type: "conjectures", conjectures: null }),
-    onSuccess: (response) => dispatch({ type: "conjectures", conjectures: response.conjectures }),
+    onMutate: () => dispatch({ type: "oracle", oracle: null }),
+    onSuccess: (response) => dispatch({ type: "oracle", oracle: response }),
     onError: (error) =>
       dispatch({
         type: "computeFailed",

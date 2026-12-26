@@ -379,14 +379,12 @@ def test_clique_complex_homology(entry, key):
         assert len(set(triangles)) == len(triangles) == entry[key]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="integral homology is not implemented (plan 7.5)")
 @pytest.mark.parametrize(("entry", "key"), _cases(GRAPHS, "integral_torsion_h1"))
 def test_integral_homology_torsion(entry, key):
-    # Expected field once plan 7.5 lands: value["torsion"][k], the invariant factors greater than 1 of the torsion
-    # subgroup of H_k(K; Z), alongside the rational betti_numbers. Until then the field is missing and this fails.
+    # value["torsion"][k]: the invariant factors greater than 1 of the torsion subgroup of H_k(K; Z).
     result = compute_simplicial_homology(build_graph(entry["build"]))
     assert result.status is Status.OK
-    assert "torsion" in result.value, "compute_simplicial_homology reports no integral torsion"
+    assert result.value["torsion"][0] == [], "H0 is free"
     assert result.value["torsion"][1] == entry[key]
 
 

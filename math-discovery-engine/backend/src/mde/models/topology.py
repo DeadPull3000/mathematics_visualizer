@@ -103,6 +103,13 @@ class TopologyMetadata(BaseModel):
             "None when homology_status is 'skipped' or 'failed' - never a guess."
         ),
     )
+    torsion: list[list[int]] | None = Field(
+        None,
+        description=(
+            "Torsion of H0, H1 and H2 with integer coefficients: the orders of their finite cyclic summands. "
+            "[[], [2], []] means that H1 contains Z/2. None when betti_numbers is."
+        ),
+    )
     homology_status: Literal["computed", "skipped", "failed"] = Field(
         "computed",
         description="Whether betti_numbers were computed, skipped for size, or failed.",

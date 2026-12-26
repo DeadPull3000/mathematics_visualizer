@@ -400,7 +400,7 @@ def test_an_exact_linear_law_is_discovered():
          "algebraic_connectivity": round(0.05 * ((i * 7) % 11), 4), "betti_0": 1 + i % 3}
         for i in range(20)
     ]
-    assert discover_linear_laws(rows).unwrap() == ["V - E - β₀ = 0"]
+    assert [law.equation for law in discover_linear_laws(rows).unwrap()] == ["V - E - β₀ = 0"]
 
 
 def test_an_outlier_is_flagged_first():
@@ -416,7 +416,9 @@ def test_an_outlier_is_flagged_first():
 
 
 def test_too_few_rows_give_no_laws():
-    assert discover_linear_laws([]).unwrap() == [] or "Insufficient" in discover_linear_laws([]).unwrap()[0]
+    assert discover_linear_laws([]).unwrap() == []
+    few = discover_linear_laws([{"vertices": 3, "edges": 2}] * 4)
+    assert few.unwrap() == [] and "Too few samples" in few.note
     assert detect_anomalies([{"id": 0}]).unwrap() == []
 
 
