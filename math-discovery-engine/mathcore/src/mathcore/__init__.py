@@ -11,7 +11,7 @@ tested on its own, for example from a notebook::
 
     result = compute_simplicial_homology(parse_formula("C_6"))
     result.value["betti_numbers"]      # [1, 1, 0]
-    result.provenance.exactness        # Exactness.NUMERIC (floating-point ranks)
+    result.provenance.exactness        # Exactness.EXACT
 
 Every computation returns a :class:`mathcore.provenance.Result`, which says
 how the value was obtained, whether it is exact, and what it cost.

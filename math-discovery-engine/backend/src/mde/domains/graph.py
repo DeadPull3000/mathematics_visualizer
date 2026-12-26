@@ -8,6 +8,7 @@ from typing import Any
 from mathcore.provenance import Result
 from mde.config import settings
 from mde.domains.contract import DomainPlugin, Workspace
+from mde.domains.graph_exports import GRAPH_EXPORTS
 from mde.domains.graph_input import parse_graph, sorted_nodes
 from mde.models.provenance import ProvenanceInfo
 from mde.models.topology import MathRequest, MathResponse
@@ -53,5 +54,6 @@ PLUGIN = DomainPlugin(
         {"input_type": "formula", "raw_data": "K_5"},
     ),
     legacy_path="/api/process-object",
+    exports=GRAPH_EXPORTS,
     workspace=Workspace(label="Combinatorics", subtitle="Graphs & Networks", icon="⬡", color="#D19E4A", order=20),
 )

@@ -17,7 +17,7 @@ const pill = {
 export interface TopBarProps {
   domain: Domain;
   presentation: boolean;
-  onOpenCurriculum: () => void;
+  onOpenLabs: () => void;
   onTogglePresentation: () => void;
   /** Copies a link to the result on screen; undefined when there is none. */
   onShare?: () => void;
@@ -25,7 +25,7 @@ export interface TopBarProps {
   shareNotice: string;
 }
 
-export function TopBar({ domain, presentation, onOpenCurriculum, onTogglePresentation, onShare, shareNotice }: TopBarProps) {
+export function TopBar({ domain, presentation, onOpenLabs, onTogglePresentation, onShare, shareNotice }: TopBarProps) {
   return (
     <header
       style={{
@@ -67,12 +67,12 @@ export function TopBar({ domain, presentation, onOpenCurriculum, onTogglePresent
           <span>SHARE</span>
         </button>
         <button
-          id="curriculum-btn"
+          id="labs-btn"
           type="button"
-          onClick={onOpenCurriculum}
+          onClick={onOpenLabs}
           aria-haspopup="dialog"
           style={{ ...pill, background: "linear-gradient(135deg, #D19E4A25, #D19E4A10)", border: "1px solid #D19E4A", color: "#D19E4A" }}
-          title="Open interactive guided curriculum laboratories and scenarios"
+          title="Worked examples with questions the engine checks"
         >
           <span aria-hidden="true">🎓</span>
           <span>GUIDED LABS</span>

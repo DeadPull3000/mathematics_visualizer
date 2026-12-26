@@ -1,0 +1,63 @@
+{
+  "id": "triangles",
+  "order": 3,
+  "title": "Triangles fill holes",
+  "category": "Algebraic topology",
+  "description": "A cycle is a hole only if no triangles fill it.",
+  "steps": [
+    {
+      "id": "diamond",
+      "title": "The diamond",
+      "theory": "The clique complex fills in every triangle of the graph.",
+      "task": "A square with one diagonal has three cycles: the outer square and two triangles.",
+      "domain": "graph",
+      "request": {
+        "input_type": "edge_list",
+        "raw_data": "0 1\n1 2\n2 3\n3 0\n0 2"
+      },
+      "question": "What is β₁?",
+      "answer": {
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0,
+        "computed_by": {
+          "domain": "graph",
+          "request": {
+            "input_type": "edge_list",
+            "raw_data": "0 1\n1 2\n2 3\n3 0\n0 2"
+          },
+          "path": "topology.betti_numbers.1"
+        }
+      },
+      "hint": "Both triangles are filled. Does the square still go round a hole?",
+      "explanation": "The two filled triangles cover the square, so no loop is left and β₁ = 0."
+    },
+    {
+      "id": "remove-the-diagonal",
+      "title": "Remove the diagonal",
+      "theory": "Removing an edge also removes every triangle that uses it.",
+      "task": "Click the diagonal 0 – 2 in the picture to cut it, or delete the line “0 2” and compute again.",
+      "domain": "graph",
+      "request": {
+        "input_type": "edge_list",
+        "raw_data": "0 1\n1 2\n2 3\n3 0\n0 2"
+      },
+      "question": "What is β₁ now?",
+      "answer": {
+        "kind": "number",
+        "value": 1,
+        "tolerance": 0,
+        "computed_by": {
+          "domain": "graph",
+          "request": {
+            "input_type": "edge_list",
+            "raw_data": "0 1\n1 2\n2 3\n3 0"
+          },
+          "path": "topology.betti_numbers.1"
+        }
+      },
+      "hint": "With the diagonal both triangles are gone. What is left?",
+      "explanation": "Only the empty square is left, and it goes round one hole."
+    }
+  ]
+}

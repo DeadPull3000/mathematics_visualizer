@@ -1,42 +1,22 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { Download } from "lucide-react";
-import { MathRequest, exportToPython } from "@/lib/api";
+import { ExportMenu } from "@/components/ExportMenu";
 import { SessionVault, type SessionVaultProps } from "@/components/SessionVault";
 
 export interface RightPanelProps extends SessionVaultProps {
   isOpen: boolean;
   setIsOpen: (v: boolean) => void;
   history: { id: string; type: "genesis" | "cut"; detail: string }[];
-  currentEdges: (string | number)[][];
 }
 
 export function RightPanel({
   isOpen,
   setIsOpen,
   history,
-  currentEdges,
   current,
   domains,
   onOpen,
 }: RightPanelProps) {
-  const [isExporting, setIsExporting] = useState(false);
-
-  const handleExport = useCallback(async () => {
-    if (currentEdges.length === 0) return;
-    setIsExporting(true);
-    try {
-      const rawData = currentEdges.map(([u, v]) => `${u} ${v}`).join("\n");
-      const request: MathRequest = { input_type: "edge_list", raw_data: rawData };
-      await exportToPython(request);
-    } catch (err) {
-      console.error("[Export] Failed:", err);
-    } finally {
-      setIsExporting(false);
-    }
-  }, [currentEdges]);
-
   return (
     <div
       style={{
@@ -138,46 +118,6 @@ export function RightPanel({
                 >
                   ⊕ Perturbation Ledger
                 </span>
-                <button
-                  id="export-python-btn"
-                  onClick={handleExport}
-                  disabled={isExporting || currentEdges.length === 0}
-                  title="Export current graph state to a Python script"
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 5,
-                    background: "transparent",
-                    border: "1px solid #2C3133",
-                    borderRadius: 6,
-                    color: isExporting ? "#444" : "#989C9E",
-                    cursor:
-                      isExporting || currentEdges.length === 0
-                        ? "not-allowed"
-                        : "pointer",
-                    fontSize: 9,
-                    fontWeight: 600,
-                    letterSpacing: "0.08em",
-                    padding: "4px 8px",
-                    textTransform: "uppercase",
-                    transition: "color 0.15s, border-color 0.15s",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!isExporting && currentEdges.length > 0) {
-                      (e.currentTarget as HTMLButtonElement).style.color = "#E6E4DF";
-                      (e.currentTarget as HTMLButtonElement).style.borderColor =
-                        "#8FA698";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.color = "#989C9E";
-                    (e.currentTarget as HTMLButtonElement).style.borderColor =
-                      "#2C3133";
-                  }}
-                >
-                  <Download size={9} strokeWidth={2.5} />
-                  {isExporting ? "Exporting…" : ".py"}
-                </button>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
                 {history.map((entry, i) => {
@@ -255,6 +195,7 @@ export function RightPanel({
             </div>
           )}
 
+          <ExportMenu current={current} domains={domains} />
           <SessionVault current={current} domains={domains} onOpen={onOpen} />
         </div>
       )}

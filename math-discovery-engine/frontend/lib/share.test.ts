@@ -15,6 +15,12 @@ describe("share links", () => {
     expect(await decodeShare(hash)).toEqual(view);
   });
 
+  it("open links made by the notebook client", async () => {
+    // client/src/mde_client; backend/tests/test_client.py holds a link made by this module.
+    const link = "#s=1.q1ZKUbJSSi9KLMhQ0lEqUrKqVsrMKygtiS-pLEgFyqSmpKfG52QWl4BkE8vjUxJLEoHC5zYqnNukVFsLAA";
+    expect(await decodeShare(link)).toEqual({ domainId: "graph", request: { input_type: "edge_list", raw_data: "α β" }, viewMode: undefined });
+  });
+
   it("refuse inputs too large for a link", async () => {
     let raw = "";
     for (let i = 0; raw.length < 60_000; i++) raw += `${(i * 7919) % 100_003} ${(i * 104_729) % 99_991}\n`;

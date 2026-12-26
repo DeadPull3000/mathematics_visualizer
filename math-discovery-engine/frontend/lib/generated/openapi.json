@@ -158,6 +158,49 @@
         "title": "AlgebraicResponse",
         "type": "object"
       },
+      "AnswerCheck": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "feedback": {
+            "description": "Why the answer is right, or a hint",
+            "title": "Feedback",
+            "type": "string"
+          }
+        },
+        "required": [
+          "correct",
+          "feedback"
+        ],
+        "title": "AnswerCheck",
+        "type": "object"
+      },
+      "AnswerRequest": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "A number, or true or false for a yes/no question",
+            "title": "Answer"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AnswerRequest",
+        "type": "object"
+      },
       "BatchRequest": {
         "description": "Payload for generating a batch of random graphs.",
         "properties": {
@@ -642,6 +685,20 @@
             "title": "Examples",
             "type": "array"
           },
+          "exports": {
+            "description": "Formats accepted by POST /api/v1/export",
+            "items": {
+              "enum": [
+                "python",
+                "sage",
+                "macaulay2",
+                "tikz"
+              ],
+              "type": "string"
+            },
+            "title": "Exports",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -799,6 +856,58 @@
           "created_at"
         ],
         "title": "Exploration",
+        "type": "object"
+      },
+      "ExportRequest": {
+        "properties": {
+          "domain": {
+            "description": "Domain id",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Domain",
+            "type": "string"
+          },
+          "format": {
+            "description": "One of the domain's `exports`",
+            "enum": [
+              "python",
+              "sage",
+              "macaulay2",
+              "tikz"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "input": {
+            "description": "The domain's input, as sent to compute it",
+            "title": "Input",
+            "type": "object"
+          }
+        },
+        "required": [
+          "domain",
+          "format",
+          "input"
+        ],
+        "title": "ExportRequest",
+        "type": "object"
+      },
+      "ExportedFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content"
+        ],
+        "title": "ExportedFile",
         "type": "object"
       },
       "GNNInspectRequest": {
@@ -1424,6 +1533,96 @@
           "saliency_scores"
         ],
         "title": "KnotResponse",
+        "type": "object"
+      },
+      "LabInfo": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LabStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "category",
+          "description",
+          "steps"
+        ],
+        "title": "LabInfo",
+        "type": "object"
+      },
+      "LabStep": {
+        "properties": {
+          "answer_kind": {
+            "enum": [
+              "number",
+              "boolean"
+            ],
+            "title": "Answer Kind",
+            "type": "string"
+          },
+          "domain": {
+            "description": "Domain to open",
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "request": {
+            "description": "The input to open it with",
+            "title": "Request",
+            "type": "object"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "theory": {
+            "title": "Theory",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "theory",
+          "task",
+          "domain",
+          "request",
+          "question",
+          "answer_kind"
+        ],
+        "title": "LabStep",
         "type": "object"
       },
       "ManifoldRequest": {
@@ -4072,9 +4271,57 @@
         ]
       }
     },
+    "/api/v1/export": {
+      "post": {
+        "description": "A program that rebuilds the object and recomputes its invariants there, or a drawing of it.",
+        "operationId": "export_object",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportedFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "This input cannot be written in this format"
+          },
+          "404": {
+            "description": "No such domain, or it has no such export"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export an object to another system",
+        "tags": [
+          "Export"
+        ]
+      }
+    },
     "/api/v1/export-python": {
       "post": {
-        "description": "Export the parsed graph to a runnable Python script.",
+        "description": "The same script as `export` with domain `graph` and format `python`, as plain text.",
         "operationId": "export_python",
         "requestBody": {
           "content": {
@@ -4311,6 +4558,96 @@
         "summary": "Follow a job with Server-Sent Events",
         "tags": [
           "Jobs"
+        ]
+      }
+    },
+    "/api/v1/labs": {
+      "get": {
+        "description": "Every lab with its steps. The answers are left out: check one with POST.",
+        "operationId": "list_labs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabInfo"
+                  },
+                  "title": "Response List Labs",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the guided labs",
+        "tags": [
+          "Labs"
+        ]
+      }
+    },
+    "/api/v1/labs/{lab_id}/steps/{step_id}/answer": {
+      "post": {
+        "operationId": "check_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lab_id",
+            "required": true,
+            "schema": {
+              "title": "Lab Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such lab or step"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check the answer to a lab step",
+        "tags": [
+          "Labs"
         ]
       }
     },

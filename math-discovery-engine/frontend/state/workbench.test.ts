@@ -90,14 +90,13 @@ describe("workbench reducer", () => {
     expect(state.history[0].detail).toBe("Streamed 2 graphs");
   });
 
-  it("a curriculum scenario selects the domain and fills its input", () => {
-    const graph = run({ type: "launchScenario", domainId: "graph", inputType: "formula", rawData: "K_4" });
-    expect(graph.domainId).toBe("graph");
-    expect(graph.inputs.graph).toMatchObject({ mode: "formula", formula: "K_4" });
-    const variety = run({ type: "launchScenario", domainId: "variety", inputType: "formula", rawData: "x*y*z" });
-    expect(variety.inputs.variety.formula).toBe("x*y*z");
-    const pasted = run({ type: "launchScenario", domainId: "graph", inputType: "edge_list", rawData: "0 1" });
-    expect(pasted.inputs.graph).toMatchObject({ mode: "paste", pasted: "0 1" });
+  it("a lab step survives opening its example, and leaving forgets it", () => {
+    const lab = { labId: "holes", stepId: "torsion" };
+    const started = run({ type: "toggle", flag: "labsOpen", value: true }, { type: "labStep", lab },
+      { type: "openRequest", domainId: "graph", inputs: {}, deletedSurfaceNodes: [] });
+    expect(started.lab).toEqual(lab);
+    expect(started.ui.labsOpen).toBe(false);
+    expect(workbenchReducer(started, { type: "labStep", lab: null }).lab).toBeNull();
   });
 
   it("toggles flags, or sets them", () => {

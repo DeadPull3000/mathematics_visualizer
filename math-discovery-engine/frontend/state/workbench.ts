@@ -10,7 +10,6 @@ import type {
   AlgebraicResponse,
   BatchDataPoint,
   CircuitResponse,
-  InputType,
   KnotResponse,
   ManifoldResponse,
   MathResponse,
@@ -104,9 +103,10 @@ export interface WorkbenchState {
   oracle: OracleResponse | null;
   stream: { current: number; total: number } | null;
   wlStep: number;
+  lab: { labId: string; stepId: string } | null;
   ui: {
     presentation: boolean;
-    curriculumOpen: boolean;
+    labsOpen: boolean;
     paramsOpen: boolean;
     dragging: boolean;
     viewMode: ViewMode;
@@ -145,9 +145,10 @@ export const initialState: WorkbenchState = {
   oracle: null,
   stream: null,
   wlStep: 0,
+  lab: null,
   ui: {
     presentation: false,
-    curriculumOpen: false,
+    labsOpen: false,
     paramsOpen: false,
     dragging: false,
     viewMode: "spectral",
@@ -202,12 +203,13 @@ export type Action =
   | { type: "streamSample"; sample: BatchDataPoint; current: number; total: number }
   | { type: "streamFinished"; computation?: Computation; ledger?: string; now: number }
   | { type: "oracle"; oracle: OracleResponse | null }
-  | { type: "launchScenario"; domainId: string; inputType: InputType; rawData: string }
+  /** The guided lab step being worked on, or null to leave the lab. */
+  | { type: "labStep"; lab: { labId: string; stepId: string } | null }
   /** A saved or shared request: shows its input; the page then computes it. */
   | { type: "openRequest"; domainId: string; inputs: Partial<Inputs>; deletedSurfaceNodes: number[]; viewMode?: ViewMode }
   | { type: "wlStep"; step: number }
   | { type: "setViewMode"; viewMode: ViewMode }
-  | { type: "toggle"; flag: "presentation" | "curriculumOpen" | "paramsOpen" | "dragging"; value?: boolean };
+  | { type: "toggle"; flag: "presentation" | "labsOpen" | "paramsOpen" | "dragging"; value?: boolean };
 
 const sameEdge = (edge: Edge, a: string, b: string) => {
   const [u, v] = edge.map(String);
@@ -344,18 +346,8 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
     case "oracle":
       return { ...state, oracle: action.oracle };
 
-    case "launchScenario": {
-      const isFormula = action.inputType === "formula";
-      const graph = isFormula
-        ? { ...state.inputs.graph, mode: "formula" as const, formula: action.rawData }
-        : { ...state.inputs.graph, mode: "paste" as const, pasted: action.rawData };
-      const inputs: Inputs = { ...state.inputs, graph };
-      if (action.domainId === "variety") inputs.variety = { formula: action.rawData };
-      return {
-        ...workbenchReducer(state, { type: "selectDomain", domainId: action.domainId }),
-        inputs,
-      };
-    }
+    case "labStep":
+      return { ...state, lab: action.lab };
 
     case "openRequest": {
       const selected = workbenchReducer(state, { type: "selectDomain", domainId: action.domainId });
@@ -363,7 +355,7 @@ export function workbenchReducer(state: WorkbenchState, action: Action): Workben
         ...selected,
         inputs: { ...state.inputs, ...action.inputs },
         deletedSurfaceNodes: action.deletedSurfaceNodes,
-        ui: { ...state.ui, viewMode: action.viewMode ?? state.ui.viewMode, curriculumOpen: false },
+        ui: { ...state.ui, viewMode: action.viewMode ?? state.ui.viewMode, labsOpen: false },
       };
     }
 

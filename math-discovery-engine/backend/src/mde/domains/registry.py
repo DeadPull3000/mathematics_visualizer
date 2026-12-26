@@ -5,12 +5,17 @@ The set of domains the engine serves. Built-in domains are registered here,
 explicitly; the routes, the cache policy and GET /api/v1/domains are all
 derived from this registry, so adding a domain means writing one plugin
 module and adding it to ``BUILTIN_PLUGINS``.
+
+Other installed packages can add domains too, through entry points in the
+group ``mde.domains`` (see mde.domains.external). They are registered after
+the built-in ones and can neither replace them nor stop the server starting.
 """
 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 
+from mde.config import settings
 from mde.domains import (
     batch,
     certificates,
@@ -27,6 +32,7 @@ from mde.domains import (
     variety,
 )
 from mde.domains.contract import DomainManifest, DomainPlugin
+from mde.domains.external import register_external
 
 BUILTIN_PLUGINS: tuple[DomainPlugin, ...] = (
     graph.PLUGIN,
@@ -59,9 +65,9 @@ class DomainRegistry:
             raise ValueError(f"Domain {plugin.id!r} is already registered.")
         if plugin.legacy_path is not None and plugin.legacy_path in self.legacy_successors():
             raise ValueError(f"Legacy path {plugin.legacy_path!r} is already served by another domain.")
-        self._plugins[plugin.id] = plugin
-        # Schemas are generated once: they cannot change while the process runs.
+        # Schemas are generated once: they cannot change while the process runs. First, because it can fail.
         self._manifests[plugin.id] = plugin.manifest()
+        self._plugins[plugin.id] = plugin
 
     def get(self, domain_id: str) -> DomainPlugin | None:
         return self._plugins.get(domain_id)
@@ -84,3 +90,5 @@ class DomainRegistry:
 
 
 domain_registry = DomainRegistry(BUILTIN_PLUGINS)
+if settings.plugins:
+    register_external(domain_registry.register)

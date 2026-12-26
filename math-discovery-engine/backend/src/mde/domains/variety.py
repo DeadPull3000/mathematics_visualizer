@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from mathcore.export import variety_to_macaulay2, variety_to_python, variety_to_sage
 from mathcore.variety.implicit import generate_algebraic_variety
 from mde.config import settings
 from mde.domains.contract import DomainPlugin, Workspace
@@ -38,5 +39,10 @@ PLUGIN = DomainPlugin(
     cost_model="variety.isosurface",
     examples=({"formula": "x**2 + y**2 - z**2"}, {"formula": "x**2 + y**2 + z**2 - 1", "bounds": 2}),
     legacy_path="/api/process-algebraic",
+    exports={
+        "python": lambda p: variety_to_python(p.formula, p.parameter_t),
+        "sage": lambda p: variety_to_sage(p.formula, p.parameter_t, p.bounds),
+        "macaulay2": lambda p: variety_to_macaulay2(p.formula, p.parameter_t),
+    },
     workspace=Workspace(label="Algebraic Geometry", subtitle="Varieties & Schemes", icon="∿", color="#D19E4A", order=50),
 )

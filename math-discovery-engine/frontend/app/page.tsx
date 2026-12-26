@@ -8,7 +8,8 @@
 
 import { useCallback, useMemo, useReducer } from "react";
 
-import { CurriculumModal } from "@/components/CurriculumModal";
+import { LabsDialog } from "@/components/labs/LabsDialog";
+import { LabStepCard } from "@/components/labs/LabStepCard";
 import { Microscope } from "@/components/Microscope";
 import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { RightPanel } from "@/components/RightPanel";
@@ -16,13 +17,14 @@ import { Sidebar } from "@/components/Sidebar";
 import { initialValues, type JsonSchema } from "@/components/generic/schema";
 import { ActionBar } from "@/components/workbench/ActionBar";
 import { PanelBoundary } from "@/components/workbench/PanelBoundary";
-import { featureFor, graphRequestBody, seedFrom, surfaceRequestBody } from "@/components/workbench/registry";
+import { featureFor, seedFrom, surfaceRequestBody } from "@/components/workbench/registry";
 import { PresentationBar, TopBar } from "@/components/workbench/TopBar";
 import { useBatchTools } from "@/hooks/useBatchTools";
 import { useCompute } from "@/hooks/useCompute";
 import { useDomains } from "@/hooks/useDomains";
+import { useLabs } from "@/hooks/useLabs";
 import { useSharedLink } from "@/hooks/useSharedLink";
-import type { InputType } from "@/lib/api";
+import type { LabInfo, LabStep } from "@/lib/api";
 import { graphBody } from "@/lib/graph-text";
 import {
   computationLabel,
@@ -148,25 +150,17 @@ export default function HomePage() {
     [state, domain, run, clearLink]
   );
 
-  const handleScenario = useCallback(
-    (scenarioDomain: string, inputType: InputType, rawData: string) => {
-      const id = canonicalDomainId(scenarioDomain); // scenarios may use pre-v1 ids
-      cancel();
-      clearLink();
-      dispatch({ type: "launchScenario", domainId: id, inputType, rawData });
-      const target = resolveDomain(domainList.domains, id);
-      if (id === "graph") {
-        const body = graphRequestBody(
-          { ...state.inputs, graph: { ...state.inputs.graph, mode: inputType === "formula" ? "formula" : "paste", formula: rawData, pasted: rawData } },
-          target
-        );
-        run({ domain: target, slot: "graph-3d", body, ledger: `Curriculum Lab: ${rawData.slice(0, 24)}` });
-      } else if (id === "variety") {
-        run({ domain: target, slot: "isosurface", body: { formula: rawData }, ledger: `Curriculum Lab: ${rawData}` });
-      }
+  const labs = useLabs(state.lab !== null);
+  const lab = labs.data?.find((l) => l.id === state.lab?.labId);
+  const labStep = lab?.steps.find((s) => s.id === state.lab?.stepId);
+  const startLabStep = useCallback(
+    (next: LabInfo, step: LabStep) => {
+      dispatch({ type: "labStep", lab: { labId: next.id, stepId: step.id } });
+      handleOpenSaved({ domainId: step.domain, request: step.request, label: `Lab: ${step.title}` });
     },
-    [cancel, clearLink, domainList.domains, state.inputs, run]
+    [handleOpenSaved]
   );
+  const leaveLab = useCallback(() => dispatch({ type: "labStep", lab: null }), []);
 
   const { results, ui } = state;
   const isGraph = domain.renderer === "graph-3d";
@@ -204,7 +198,7 @@ export default function HomePage() {
         <TopBar
           domain={domain}
           presentation={ui.presentation}
-          onOpenCurriculum={() => dispatch({ type: "toggle", flag: "curriculumOpen", value: true })}
+          onOpenLabs={() => dispatch({ type: "toggle", flag: "labsOpen", value: true })}
           onTogglePresentation={() => dispatch({ type: "toggle", flag: "presentation" })}
           onShare={saveable ? () => void link.share({ ...saveable, viewMode: ui.viewMode }) : undefined}
           shareNotice={link.notice}
@@ -250,6 +244,10 @@ export default function HomePage() {
               <span aria-hidden="true" style={{ color: "#989C9E", fontSize: 12 }}>·</span>
               <span style={{ color: "#A3A7A9", fontSize: 11 }}>{domain.subtitle}</span>
             </div>
+
+            {lab && labStep && (
+              <LabStepCard key={`${lab.id}/${labStep.id}`} lab={lab} step={labStep} onStart={startLabStep} onLeave={leaveLab} />
+            )}
 
             <section
               aria-labelledby="input-heading"
@@ -333,7 +331,6 @@ export default function HomePage() {
                 isOpen={ui.paramsOpen}
                 setIsOpen={(value) => dispatch({ type: "toggle", flag: "paramsOpen", value })}
                 history={state.history}
-                currentEdges={state.graph.currentEdges}
                 current={saveable}
                 domains={domainList.domains}
                 onOpen={handleOpenSaved}
@@ -343,11 +340,9 @@ export default function HomePage() {
         </div>
       </div>
 
-      <CurriculumModal
-        isOpen={ui.curriculumOpen}
-        onClose={() => dispatch({ type: "toggle", flag: "curriculumOpen", value: false })}
-        onLaunchScenario={handleScenario}
-      />
+      {ui.labsOpen && (
+        <LabsDialog onClose={() => dispatch({ type: "toggle", flag: "labsOpen", value: false })} onStart={startLabStep} />
+      )}
     </>
   );
 }

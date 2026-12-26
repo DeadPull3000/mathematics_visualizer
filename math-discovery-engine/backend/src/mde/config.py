@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     metrics: bool = True
     otel_endpoint: str | None = Field(default=None, description="OTLP/HTTP traces URL; unset: no tracing")
 
+    # Domains from other installed packages (entry points in the group "mde.domains"). They run with the
+    # server's rights, so install only packages you trust; false ignores them all.
+    plugins: bool = True
+
     # Browser origins allowed to call the API: a comma-separated list or a JSON array
     cors_origins: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: list(DEFAULT_CORS_ORIGINS)

@@ -5,6 +5,7 @@ from __future__ import annotations
 from mathcore.graph.polynomials import graph_polynomials
 from mathcore.provenance import Status
 from mde.domains.contract import DomainPlugin, Workspace
+from mde.domains.graph_exports import GRAPH_EXPORTS
 from mde.domains.graph_input import parse_graph
 from mde.models.polynomials import PolynomialsRequest, PolynomialsResponse
 from mde.models.provenance import ProvenanceInfo
@@ -43,5 +44,6 @@ PLUGIN = DomainPlugin(
         {"input_type": "formula", "raw_data": "C_7"},
         {"input_type": "formula", "raw_data": "G_3_4"},
     ),
+    exports=GRAPH_EXPORTS,
     workspace=Workspace(label="Graph Polynomials", subtitle="Exact Algebraic Invariants", icon="℘", color="#B08FDB", order=90),
 )

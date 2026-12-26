@@ -74,5 +74,7 @@ source_modules = [
     "mathcore.circuit",
     "mathcore.tda",
     "mathcore.oracle",
+    "mathcore.smith",
+    "mathcore.export",
 ]
 forbidden_modules = ["torch"]

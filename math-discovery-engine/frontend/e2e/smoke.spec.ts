@@ -67,7 +67,7 @@ for (const d of DOMAINS) {
 }
 
 test("guided labs: the dialog traps focus, closes on Escape and gives focus back", async ({ page }) => {
-  const opener = page.locator("#curriculum-btn");
+  const opener = page.locator("#labs-btn");
   await opener.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();

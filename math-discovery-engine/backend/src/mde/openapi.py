@@ -3,6 +3,7 @@ Write the API's OpenAPI schema to a file, for the generated TypeScript client.
 
     uv run python -m mde.openapi ../frontend/lib/generated/openapi.json
 
+The document covers the built-in domains only, whatever plugins are installed.
 The output is deterministic (sorted keys, fixed indentation), so CI can
 regenerate it and fail when the committed copy has drifted.
 """
@@ -10,12 +11,14 @@ regenerate it and fail when the committed copy has drifted.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 
 def schema() -> dict[str, Any]:
+    os.environ["MDE_PLUGINS"] = "false"  # read when mde.config is first imported, below
     from mde.app import app
 
     return app.openapi()

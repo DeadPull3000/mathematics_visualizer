@@ -411,6 +411,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export an object to another system
+         * @description A program that rebuilds the object and recomputes its invariants there, or a drawing of it.
+         */
+        post: operations["export_object"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/export-python": {
         parameters: {
             query?: never;
@@ -422,7 +442,7 @@ export interface paths {
         put?: never;
         /**
          * Export a graph to a Python script
-         * @description Export the parsed graph to a runnable Python script.
+         * @description The same script as `export` with domain `graph` and format `python`, as plain text.
          */
         post: operations["export_python"];
         delete?: never;
@@ -490,6 +510,43 @@ export interface paths {
         get: operations["job_events"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the guided labs
+         * @description Every lab with its steps. The answers are left out: check one with POST.
+         */
+        get: operations["list_labs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/labs/{lab_id}/steps/{step_id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check the answer to a lab step */
+        post: operations["check_answer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -780,6 +837,24 @@ export interface components {
              */
             symbolic_status?: "complete" | "partial" | "timeout" | "failed";
         };
+        /** AnswerCheck */
+        AnswerCheck: {
+            /** Correct */
+            correct: boolean;
+            /**
+             * Feedback
+             * @description Why the answer is right, or a hint
+             */
+            feedback: string;
+        };
+        /** AnswerRequest */
+        AnswerRequest: {
+            /**
+             * Answer
+             * @description A number, or true or false for a yes/no question
+             */
+            answer: boolean | number;
+        };
         /**
          * BatchRequest
          * @description Payload for generating a batch of random graphs.
@@ -1043,6 +1118,11 @@ export interface components {
              * @description Valid request bodies
              */
             examples?: Record<string, unknown>[];
+            /**
+             * Exports
+             * @description Formats accepted by POST /api/v1/export
+             */
+            exports?: ("python" | "sage" | "macaulay2" | "tikz")[];
             /** Id */
             id: string;
             /**
@@ -1104,6 +1184,32 @@ export interface components {
             request: Record<string, unknown> | null;
             /** Session Id */
             session_id: string;
+        };
+        /** ExportRequest */
+        ExportRequest: {
+            /**
+             * Domain
+             * @description Domain id
+             */
+            domain: string;
+            /**
+             * Format
+             * @description One of the domain's `exports`
+             * @enum {string}
+             */
+            format: "python" | "sage" | "macaulay2" | "tikz";
+            /**
+             * Input
+             * @description The domain's input, as sent to compute it
+             */
+            input: Record<string, unknown>;
+        };
+        /** ExportedFile */
+        ExportedFile: {
+            /** Content */
+            content: string;
+            /** Filename */
+            filename: string;
         };
         /**
          * GNNInspectRequest
@@ -1429,6 +1535,47 @@ export interface components {
             saliency_scores: {
                 [key: string]: number;
             };
+        };
+        /** LabInfo */
+        LabInfo: {
+            /** Category */
+            category: string;
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /** Steps */
+            steps: components["schemas"]["LabStep"][];
+            /** Title */
+            title: string;
+        };
+        /** LabStep */
+        LabStep: {
+            /**
+             * Answer Kind
+             * @enum {string}
+             */
+            answer_kind: "number" | "boolean";
+            /**
+             * Domain
+             * @description Domain to open
+             */
+            domain: string;
+            /** Id */
+            id: string;
+            /** Question */
+            question: string;
+            /**
+             * Request
+             * @description The input to open it with
+             */
+            request: Record<string, unknown>;
+            /** Task */
+            task: string;
+            /** Theory */
+            theory: string;
+            /** Title */
+            title: string;
         };
         /**
          * ManifoldRequest
@@ -3258,6 +3405,53 @@ export interface operations {
             };
         };
     };
+    export_object: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportedFile"];
+                };
+            };
+            /** @description This input cannot be written in this format */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such domain, or it has no such export */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     export_python: {
         parameters: {
             query?: never;
@@ -3445,6 +3639,69 @@ export interface operations {
                 };
             };
             /** @description Unknown or expired job */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_labs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabInfo"][];
+                };
+            };
+        };
+    };
+    check_answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lab_id: string;
+                step_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnswerCheck"];
+                };
+            };
+            /** @description No such lab or step */
             404: {
                 headers: {
                     [name: string]: unknown;

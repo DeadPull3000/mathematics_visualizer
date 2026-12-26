@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
@@ -50,6 +50,9 @@ RendererKind = Literal[
     "gnn-attention",
     "invariants-table",
 ]
+
+#: Systems a domain can write a program for (mathcore.export).
+ExportFormat = Literal["python", "sage", "macaulay2", "tikz"]
 
 _ID = re.compile(r"^[a-z][a-z0-9-]{1,39}$")
 
@@ -92,6 +95,9 @@ class DomainPlugin:
     #: Whether a result is complete. Incomplete results (skipped, timed out, partial) are never cached,
     #: so a later request, perhaps on a less busy server, computes them again. None: always complete.
     complete: Callable[[Any], bool] | None = None
+    #: Format -> function writing a validated input as a program that rebuilds and recomputes the object there.
+    #: Runs in the server, so it must only write text. Raises ValueError when an input cannot be exported.
+    exports: Mapping[ExportFormat, Callable[[Any], str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not _ID.match(self.id):
@@ -144,6 +150,7 @@ class DomainPlugin:
             examples=[dict(example) for example in self.examples],
             cost=cost,
             workspace=workspace,
+            exports=list(self.exports),
         )
 
 
@@ -185,3 +192,4 @@ class DomainManifest(BaseModel):
     examples: list[dict[str, Any]] = Field(default_factory=list, description="Valid request bodies")
     cost: CostInfo | None = None
     workspace: WorkspaceInfo | None = Field(None, description="Sidebar entry; null for domains used inside other views")
+    exports: list[ExportFormat] = Field(default_factory=list, description="Formats accepted by POST /api/v1/export")

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mde-partitions"
+version = "0.1.0"
+description = "Example plugin for the Visual Mathematical Discovery Engine: integer partitions."
+requires-python = ">=3.13"
+license = "MIT"
+# The engine itself (`math-discovery-engine`) is not on PyPI: install this package into its environment.
+dependencies = ["pydantic>=2.9"]
+
+# This is all the engine needs to find the domain. The name on the left only appears in log messages.
+[project.entry-points."mde.domains"]
+partitions = "mde_partitions:PLUGIN"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mde_partitions.py"]

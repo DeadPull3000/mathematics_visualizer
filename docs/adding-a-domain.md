@@ -134,6 +134,7 @@ The fields of `DomainPlugin`:
 | `cacheable` | `False` for sampled results (the `batch` domain). Deterministic results are cached, keyed by the validated input |
 | `complete` | `result -> bool`: whether a result is complete. Partial, skipped or timed-out results are served but never cached, so a later request computes them again. `None` (the default) means always complete |
 | `version` | Algorithm version, part of the cache key. Bump it when the same input starts giving a different result |
+| `exports` | Format (`python`, `sage`, `macaulay2` or `tikz`) → function writing a validated input as a program that rebuilds the object there. Offered in the web app and at `POST /api/v1/export`. `GRAPH_EXPORTS` in `mde/domains/graph_exports.py` works for any domain whose input is one graph |
 | `workspace` | The sidebar entry; `order` sets its position. `None` for domains used only inside other views, such as `oracle` and `ricci` |
 
 Registration checks that ids and legacy paths are unique, that the cost model exists and that the examples
@@ -176,6 +177,29 @@ A bespoke view takes more work:
    against its background.
 5. Add the domain to `DOMAINS` in `frontend/e2e/smoke.spec.ts`. The smoke test computes its default input in a
    browser and runs axe on the page.
+
+## 6. As a separate package
+
+A domain does not have to live in this repository. Any package installed next to the engine can add one: write the
+same `DomainPlugin`, and name it in an entry point of the group `mde.domains`.
+
+```toml
+[project.entry-points."mde.domains"]
+partitions = "mde_partitions:PLUGIN"
+```
+
+`math-discovery-engine/examples/mde-partitions` is a complete example in one file, with instructions for trying it.
+The entry point may also name a list of plugins. They are registered after the built-in domains, with these rules:
+
+- **A broken plugin does not stop the server.** A package that cannot be imported, an id that is already taken, or a
+  plugin that breaks the contract is logged with its traceback and left out.
+- **`legacy_path` must stay unset.** Those paths belong to the engine's own old routes.
+- **`compute` must be a module-level function**, as for built-in domains. This is checked at registration.
+- **Use the `invariants-table` renderer**, unless the domain's result has exactly the shape of a bespoke view.
+- **There is no sandbox.** A plugin runs with the server's rights, so install only packages you trust. The time limit
+  still applies to its computations. `MDE_PLUGINS=false` ignores every plugin.
+
+The committed OpenAPI document lists the built-in domains only; a running server's `/docs` lists its plugins too.
 
 ## Checklist
 
