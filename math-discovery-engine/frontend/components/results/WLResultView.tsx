@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { WLResponse } from "@/lib/api";
 import GraphVisualizer from "@/components/GraphVisualizer";
 
@@ -16,15 +16,32 @@ export function WLResultView({
   setWlStep,
 }: WLResultViewProps) {
   const maxSteps = wlResult.wl_steps1.length - 1;
-  const isIsomorphic = wlResult.is_isomorphic;
+  const ids1 = useMemo(() => wlResult.graph1_nodes.map((n) => n.id), [wlResult.graph1_nodes]);
+  const ids2 = useMemo(() => wlResult.graph2_nodes.map((n) => n.id), [wlResult.graph2_nodes]);
+
+  // 1-WL is one-sided: differing colour histograms prove non-isomorphism, but equal histograms prove nothing.
+  // The headline therefore comes from the exact verdict, and the WL outcome is reported separately.
+  const verdict = wlResult.is_isomorphic;
+  const wlBlindSpot = wlResult.wl_indistinguishable && verdict === false;
+  const headline =
+    verdict === true
+      ? "Isomorphic"
+      : verdict === false
+        ? "Not isomorphic"
+        : "Undetermined";
+  const wlLine = wlResult.wl_indistinguishable
+    ? "1-WL colour refinement could not distinguish these graphs."
+    : "1-WL colour refinement separated these graphs.";
+  const tone = verdict === true ? "#8FA698" : verdict === false && !wlBlindSpot ? "#E2806A" : "#D19E4A";
 
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 20 }}>
-      {/* Badge */}
+      {/* Verdict */}
       <div
+        role="status"
         style={{
-          background: isIsomorphic ? "#6B807520" : "#C0564020",
-          border: `1px solid ${isIsomorphic ? "#6B8075" : "#C05640"}`,
+          background: `${tone}20`,
+          border: `1px solid ${tone}`,
           borderRadius: 10,
           padding: "16px 20px",
           textAlign: "center",
@@ -32,15 +49,24 @@ export function WLResultView({
       >
         <div
           style={{
-            color: isIsomorphic ? "#6B8075" : "#C05640",
+            color: tone,
             fontSize: 20,
             fontWeight: 700,
             letterSpacing: "0.1em",
             textTransform: "uppercase",
           }}
         >
-          Result: {isIsomorphic ? "ISOMORPHIC (Mathematical Twins)" : "NON-ISOMORPHIC"}
+          Result: {headline}
         </div>
+        <div style={{ color: "#E6E4DF", fontSize: 12, marginTop: 8 }}>{wlLine}</div>
+        {wlBlindSpot && (
+          <div style={{ color: "#D19E4A", fontSize: 12, marginTop: 6 }}>
+            This pair sits in 1-WL&apos;s blind spot: identical colour refinement, yet no isomorphism exists.
+          </div>
+        )}
+        {wlResult.isomorphism_method && (
+          <div style={{ color: "#989C9E", fontSize: 11, marginTop: 6 }}>{wlResult.isomorphism_method}</div>
+        )}
       </div>
 
       {/* Split-screen graphs */}
@@ -55,7 +81,7 @@ export function WLResultView({
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 10,
               marginBottom: 10,
               textAlign: "center",
@@ -66,7 +92,7 @@ export function WLResultView({
             Graph A
           </div>
           <GraphVisualizer
-            nodes={wlResult.graph1_nodes.map((n) => n.id)}
+            nodes={ids1}
             edges={wlResult.graph1_edges as (string | number)[][]}
             wlColors={wlResult.wl_steps1[wlStep]}
             viewMode="spectral"
@@ -83,7 +109,7 @@ export function WLResultView({
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 10,
               marginBottom: 10,
               textAlign: "center",
@@ -94,7 +120,7 @@ export function WLResultView({
             Graph B
           </div>
           <GraphVisualizer
-            nodes={wlResult.graph2_nodes.map((n) => n.id)}
+            nodes={ids2}
             edges={wlResult.graph2_edges as (string | number)[][]}
             wlColors={wlResult.wl_steps2[wlStep]}
             viewMode="spectral"
@@ -126,7 +152,7 @@ export function WLResultView({
               background: "#2C3133",
               border: "none",
               borderRadius: 6,
-              color: wlStep === 0 ? "#555A5D" : "#E6E4DF",
+              color: wlStep === 0 ? "#989C9E" : "#E6E4DF",
               padding: "6px 14px",
               cursor: wlStep === 0 ? "not-allowed" : "pointer",
               transition: "all 0.15s",
@@ -141,7 +167,7 @@ export function WLResultView({
               background: wlStep >= maxSteps ? "#2C3133" : "#D19E4A",
               border: "none",
               borderRadius: 6,
-              color: wlStep >= maxSteps ? "#555A5D" : "#111315",
+              color: wlStep >= maxSteps ? "#989C9E" : "#111315",
               padding: "6px 14px",
               fontWeight: 600,
               cursor: wlStep >= maxSteps ? "not-allowed" : "pointer",

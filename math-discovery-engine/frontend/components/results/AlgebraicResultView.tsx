@@ -3,7 +3,7 @@
 import { ProfessorNotes } from "@/components/ProfessorNotes";
 import { TropicalInspector } from "@/components/TropicalInspector";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Domain } from "@/types/domain";
 import { AlgebraicResponse } from "@/lib/api";
 import GraphVisualizer, { ViewMode } from "@/components/GraphVisualizer";
@@ -23,6 +23,12 @@ export function AlgebraicResultView({
 }: AlgebraicResultViewProps) {
   const inv = algebraicResult.invariants;
   const jacobian = algebraicResult.jacobian;
+  // Built once per result, so the 3D scene is not rebuilt when the page re-renders.
+  const nodeIds = useMemo(() => algebraicResult.nodes.map((n) => n.id), [algebraicResult.nodes]);
+  const fixedNodes = useMemo(
+    () => algebraicResult.nodes.map((n) => ({ id: n.id, fx: n.fx, fy: n.fy, fz: n.fz })),
+    [algebraicResult.nodes]
+  );
 
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 20 }}>
@@ -30,8 +36,8 @@ export function AlgebraicResultView({
       <div style={{ display: "flex", gap: 12 }}>
         {[
           { label: "Vertices", value: inv.num_vertices, color: domain.color },
-          { label: "Faces", value: inv.num_faces, color: "#6B8075" },
-          { label: "Edges", value: algebraicResult.edges.length, color: "#888C8E" },
+          { label: "Faces", value: inv.num_faces, color: "#8FA698" },
+          { label: "Edges", value: algebraicResult.edges.length, color: "#989C9E" },
         ].map((s) => (
           <div
             key={s.label}
@@ -58,7 +64,7 @@ export function AlgebraicResultView({
             </div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
@@ -87,7 +93,7 @@ export function AlgebraicResultView({
                   key={h}
                   style={{
                     padding: "10px 14px",
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontWeight: 600,
                     fontSize: 10,
                     letterSpacing: "0.08em",
@@ -111,13 +117,13 @@ export function AlgebraicResultView({
               {
                 name: "Faces |F|",
                 value: inv.num_faces.toLocaleString(),
-                color: "#6B8075",
+                color: "#8FA698",
                 desc: "Triangular faces of the zero-level set",
               },
               {
                 name: "Edges |E|",
                 value: algebraicResult.edges.length.toLocaleString(),
-                color: "#888C8E",
+                color: "#989C9E",
                 desc: "Wireframe edges (3 per face, deduplicated)",
               },
             ].map((row, i, arr) => (
@@ -157,7 +163,7 @@ export function AlgebraicResultView({
                     {row.value}
                   </span>
                 </td>
-                <td style={{ padding: "11px 14px", color: "#888C8E", fontSize: 11, lineHeight: 1.5 }}>
+                <td style={{ padding: "11px 14px", color: "#989C9E", fontSize: 11, lineHeight: 1.5 }}>
                   {row.desc}
                 </td>
               </tr>
@@ -185,7 +191,7 @@ export function AlgebraicResultView({
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 9,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
@@ -195,6 +201,8 @@ export function AlgebraicResultView({
           </div>
           {/* View mode toggle */}
           <div
+            role="group"
+            aria-label="View mode"
             style={{
               display: "flex",
               background: "#1C1F21",
@@ -214,16 +222,18 @@ export function AlgebraicResultView({
                 <button
                   key={mode}
                   id={`algebraic-view-toggle-${mode}`}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setViewMode(mode)}
                   style={{
                     background: isActive
                       ? mode === "saliency"
-                        ? "#C05640"
+                        ? "#E2806A"
                         : domain.color
                       : "transparent",
                     border: "none",
                     borderRadius: 6,
-                    color: isActive ? "#E6E4DF" : "#888C8E",
+                    color: isActive ? "#141617" : "#989C9E",
                     cursor: "pointer",
                     fontSize: 10,
                     fontWeight: isActive ? 700 : 400,
@@ -247,8 +257,8 @@ export function AlgebraicResultView({
                 { color: "#2C3133", label: "Wireframe edge", border: `1px solid ${domain.color}60` },
               ]
             : [
-                { color: "#C05640", label: "Singular point (‖∇F‖ ≈ 0)" },
-                { color: "#888C8E", label: "Regular point" },
+                { color: "#E2806A", label: "Singular point (‖∇F‖ ≈ 0)" },
+                { color: "#989C9E", label: "Regular point" },
               ]
           ).map(
             ({
@@ -267,7 +277,7 @@ export function AlgebraicResultView({
                   alignItems: "center",
                   gap: 5,
                   fontSize: 9,
-                  color: "#888C8E",
+                  color: "#989C9E",
                 }}
               >
                 <span
@@ -287,18 +297,11 @@ export function AlgebraicResultView({
           )}
         </div>
         <GraphVisualizer
-          nodes={algebraicResult.nodes.map((n) => n.id)}
-          edges={algebraicResult.edges.map((e) => e as (string | number)[])}
-          knotNodes={algebraicResult.nodes.map((n) => ({
-            id: n.id,
-            fx: n.fx,
-            fy: n.fy,
-            fz: n.fz,
-          }))}
+          nodes={nodeIds}
+          edges={algebraicResult.edges as (string | number)[][]}
+          knotNodes={fixedNodes}
           faces={algebraicResult.faces as [number | string, number | string, number | string][]}
-          saliencyScores={Object.fromEntries(
-            Object.entries(algebraicResult.saliency_scores).map(([k, v]) => [k, v])
-          )}
+          saliencyScores={algebraicResult.saliency_scores as Record<string, number>}
           viewMode={viewMode}
           height={420}
         />
@@ -335,7 +338,7 @@ export function AlgebraicResultView({
               }}
             >
               Exact Algebraic Analysis{" "}
-              <span style={{ color: "#555A5D", fontWeight: 400, textTransform: "none" }}>
+              <span style={{ color: "#989C9E", fontWeight: 400, textTransform: "none" }}>
                 (Symbolic)
               </span>
             </span>
@@ -346,7 +349,7 @@ export function AlgebraicResultView({
                 background: "linear-gradient(to right, #2C3133, transparent)",
               }}
             />
-            <span style={{ color: "#3A3F42", fontSize: 9, letterSpacing: "0.08em" }}>
+            <span style={{ color: "#989C9E", fontSize: 9, letterSpacing: "0.08em" }}>
               SymPy · Gröbner Basis
             </span>
           </div>
@@ -356,7 +359,7 @@ export function AlgebraicResultView({
             <div style={{ padding: "18px 20px", borderRight: "1px solid #2C3133" }}>
               <div
                 style={{
-                  color: "#888C8E",
+                  color: "#989C9E",
                   fontSize: 9,
                   letterSpacing: "0.12em",
                   textTransform: "uppercase",
@@ -371,7 +374,7 @@ export function AlgebraicResultView({
                     <div key={axis} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                       <span
                         style={{
-                          color: "#555A5D",
+                          color: "#989C9E",
                           fontFamily: "'Georgia', serif",
                           fontSize: 12,
                           flexShrink: 0,
@@ -400,7 +403,7 @@ export function AlgebraicResultView({
                   ))}
                 </div>
               ) : (
-                <span style={{ color: "#3A3F42", fontSize: 11, fontStyle: "italic" }}>
+                <span style={{ color: "#989C9E", fontSize: 11, fontStyle: "italic" }}>
                   Not available
                 </span>
               )}
@@ -410,7 +413,7 @@ export function AlgebraicResultView({
             <div style={{ padding: "18px 20px" }}>
               <div
                 style={{
-                  color: "#888C8E",
+                  color: "#989C9E",
                   fontSize: 9,
                   letterSpacing: "0.12em",
                   textTransform: "uppercase",
@@ -418,7 +421,7 @@ export function AlgebraicResultView({
                 }}
               >
                 Rigorous Singularities{" "}
-                <span style={{ color: "#3A3F42", textTransform: "none", letterSpacing: 0 }}>
+                <span style={{ color: "#989C9E", textTransform: "none", letterSpacing: 0 }}>
                   (F = ∇F = 0)
                 </span>
               </div>
@@ -427,7 +430,7 @@ export function AlgebraicResultView({
               algebraicResult.exact_singularities.length === 0 ? (
                 <p
                   style={{
-                    color: "#6B8075",
+                    color: "#8FA698",
                     fontFamily: "'Georgia', serif",
                     fontSize: 12,
                     lineHeight: 1.7,
@@ -435,12 +438,14 @@ export function AlgebraicResultView({
                     margin: 0,
                   }}
                 >
-                  Smooth Manifold. The Gröbner basis proves no real singularities exist.
+                  {algebraicResult.grobner_basis?.includes("1")
+                    ? "Smooth: 1 ∈ ⟨F, ∇F⟩, so F = 0 has no singular points, even over ℂ (Nullstellensatz)."
+                    : "The exact solver found no singular points on F = 0."}
                 </p>
               ) : algebraicResult.exact_singularities[0]?.error ? (
                 <div
                   style={{
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontFamily: "'Courier New', monospace",
                     fontSize: 11,
                     lineHeight: 1.5,
@@ -458,8 +463,8 @@ export function AlgebraicResultView({
                     <div
                       key={i}
                       style={{
-                        background: "#C0564008",
-                        border: "1px solid #C0564044",
+                        background: "#E2806A08",
+                        border: "1px solid #E2806A44",
                         borderRadius: 7,
                         padding: "9px 12px",
                         display: "flex",
@@ -469,7 +474,7 @@ export function AlgebraicResultView({
                     >
                       <span
                         style={{
-                          color: "#C0564066",
+                          color: "#E2806A66",
                           fontSize: 9,
                           fontWeight: 700,
                           fontFamily: "'Courier New', monospace",
@@ -480,7 +485,7 @@ export function AlgebraicResultView({
                       </span>
                       <code
                         style={{
-                          color: "#C05640",
+                          color: "#E2806A",
                           fontFamily: "'Courier New', monospace",
                           fontSize: 12,
                           fontWeight: 600,
@@ -526,9 +531,9 @@ export function AlgebraicResultView({
                     <code
                       key={idx}
                       style={{
-                        background: poly === "1" ? "#6B807522" : "#1A1D1F",
-                        border: `1px solid ${poly === "1" ? "#6B8075" : "#2C3133"}`,
-                        color: poly === "1" ? "#6B8075" : "#E6E4DF",
+                        background: poly === "1" ? "#8FA69822" : "#1A1D1F",
+                        border: `1px solid ${poly === "1" ? "#8FA698" : "#2C3133"}`,
+                        color: poly === "1" ? "#8FA698" : "#E6E4DF",
                         borderRadius: 5,
                         padding: "3px 8px",
                         fontFamily: "'Courier New', monospace",
@@ -540,14 +545,14 @@ export function AlgebraicResultView({
                     </code>
                   ))}
                   {algebraicResult.grobner_basis.includes("1") && (
-                    <div style={{ color: "#6B8075", fontSize: 10, marginTop: 4, width: "100%" }}>
+                    <div style={{ color: "#8FA698", fontSize: 10, marginTop: 4, width: "100%" }}>
                       ✓ 1 ∈ ⟨F, ∇F⟩ — Nullstellensatz certificate of global smoothness.
                     </div>
                   )}
                 </div>
               ) : (
-                <div style={{ color: "#555A5D", fontSize: 11, fontStyle: "italic" }}>
-                  Trivial ideal
+                <div style={{ color: "#989C9E", fontSize: 11, fontStyle: "italic" }}>
+                  Not computed{algebraicResult.symbolic_note ? `: ${algebraicResult.symbolic_note}` : "."}
                 </div>
               )}
             </div>
@@ -556,7 +561,7 @@ export function AlgebraicResultView({
             <div>
               <div
                 style={{
-                  color: "#6B8075",
+                  color: "#8FA698",
                   fontSize: 9,
                   letterSpacing: "0.12em",
                   textTransform: "uppercase",
@@ -583,7 +588,7 @@ export function AlgebraicResultView({
                   {algebraicResult.hessian_determinant}
                 </code>
               ) : (
-                <div style={{ color: "#555A5D", fontSize: 11, fontStyle: "italic" }}>
+                <div style={{ color: "#989C9E", fontSize: 11, fontStyle: "italic" }}>
                   Not computed
                 </div>
               )}
@@ -593,7 +598,9 @@ export function AlgebraicResultView({
       )}
 
       {/* Tropical Geometry & Newton Polygons */}
-      <TropicalInspector initialFormula={algebraicResult.formula ?? "y**2 - x**3 - x - 1"} />
+      {/* The inspector studies plane curves f(x, y), so it starts from an elliptic curve rather than the
+          surface F(x, y, z) above. */}
+      <TropicalInspector initialFormula="y**2 - x**3 - x - 1" />
 
       {/* Professor's Notes */}
       <ProfessorNotes domain="algebraic" invariants={algebraicResult as unknown as Record<string, unknown>} />

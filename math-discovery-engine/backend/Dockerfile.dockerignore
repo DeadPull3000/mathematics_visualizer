@@ -1,0 +1,13 @@
+# Allowlist for the backend image. BuildKit uses this file instead of the context's .dockerignore because
+# it is named after backend/Dockerfile. Paths are relative to the build context, math-discovery-engine/:
+# the workspace metadata, the lock file and the sources of the two members.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!backend/pyproject.toml
+!backend/src/
+!mathcore/pyproject.toml
+!mathcore/src/
+**/__pycache__
+**/*.py[cod]

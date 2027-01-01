@@ -1,9 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Domain } from "@/types/domain";
 import { TDAResponse } from "@/lib/api";
-import GraphVisualizer from "@/components/GraphVisualizer";
+import GraphVisualizer, { NO_LINKS } from "@/components/GraphVisualizer";
 import BarcodeVisualizer from "@/components/BarcodeVisualizer";
 
 export interface TDAResultViewProps {
@@ -11,7 +11,8 @@ export interface TDAResultViewProps {
   domain?: Domain;
 }
 
-export function TDAResultView({ tdaResult, domain: _domain }: TDAResultViewProps) {
+export function TDAResultView({ tdaResult }: TDAResultViewProps) {
+  const nodeIds = useMemo(() => tdaResult.nodes.map((n) => n.id), [tdaResult.nodes]);
   const h0Count = tdaResult.barcodes?.H0?.length ?? 0;
   const h1Count = tdaResult.barcodes?.H1?.length ?? 0;
 
@@ -21,8 +22,8 @@ export function TDAResultView({ tdaResult, domain: _domain }: TDAResultViewProps
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         {[
           { label: "Point Cloud |X|", value: tdaResult.nodes.length, color: "#E6E4DF" },
-          { label: "H₀ Components", value: h0Count, color: "#6B8075" },
-          { label: "H₁ Loops", value: h1Count, color: "#C05640" },
+          { label: "H₀ Components", value: h0Count, color: "#8FA698" },
+          { label: "H₁ Loops", value: h1Count, color: "#E2806A" },
           { label: "Metric Space", value: "ℝ³ Euclidean", color: "#D19E4A" },
         ].map((card) => (
           <div
@@ -51,7 +52,7 @@ export function TDAResultView({ tdaResult, domain: _domain }: TDAResultViewProps
             </div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
@@ -82,7 +83,7 @@ export function TDAResultView({ tdaResult, domain: _domain }: TDAResultViewProps
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 9,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
@@ -91,14 +92,14 @@ export function TDAResultView({ tdaResult, domain: _domain }: TDAResultViewProps
           >
             3D Point Cloud Metric Space (WebGL) · {tdaResult.nodes.length} Nodes
           </div>
-          <span style={{ color: "#555A5D", fontSize: 9 }}>
+          <span style={{ color: "#989C9E", fontSize: 9 }}>
             Orbit: Left drag · Pan: Right drag · Zoom: Wheel
           </span>
         </div>
 
         <GraphVisualizer
-          nodes={tdaResult.nodes.map((n) => n.id)}
-          edges={[]}
+          nodes={nodeIds}
+          edges={NO_LINKS}
           knotNodes={tdaResult.nodes}
           viewMode="spectral"
           height={380}

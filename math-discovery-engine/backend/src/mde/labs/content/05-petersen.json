@@ -1,0 +1,89 @@
+{
+  "id": "petersen",
+  "order": 5,
+  "title": "The Petersen graph",
+  "category": "Graph theory",
+  "description": "Ten vertices that refute many reasonable guesses about graphs. Answer three questions, and check the proofs.",
+  "steps": [
+    {
+      "id": "planar",
+      "title": "Can it be drawn flat?",
+      "theory": "A graph is planar if it can be drawn without crossings. Kuratowski’s theorem says that every other graph contains a stretched copy of K₅ or K₃,₃.",
+      "task": "Compute the Petersen graph. Then press “Prove the answers” and open the Kuratowski subdivision.",
+      "domain": "graph",
+      "request": {
+        "input_type": "edge_list",
+        "raw_data": "0 1\n1 2\n2 3\n3 4\n4 0\n0 5\n1 6\n2 7\n3 8\n4 9\n5 7\n7 9\n9 6\n6 8\n8 5"
+      },
+      "question": "Is the Petersen graph planar?",
+      "answer": {
+        "kind": "boolean",
+        "value": false,
+        "computed_by": {
+          "domain": "graph",
+          "request": {
+            "input_type": "edge_list",
+            "raw_data": "0 1\n1 2\n2 3\n3 4\n4 0\n0 5\n1 6\n2 7\n3 8\n4 9\n5 7\n7 9\n9 6\n6 8\n8 5"
+          },
+          "path": "metadata.is_planar"
+        }
+      },
+      "hint": "The invariants table says whether it is planar.",
+      "explanation": "It is not, and the subdivision of K₃,₃ in the proof shows why. You can check it by hand."
+    },
+    {
+      "id": "girth",
+      "title": "Its shortest cycle",
+      "theory": "The girth is the length of the shortest cycle. A cycle of odd length rules out colouring the vertices with two colours.",
+      "task": "Find the girth of the same graph.",
+      "domain": "graph",
+      "request": {
+        "input_type": "edge_list",
+        "raw_data": "0 1\n1 2\n2 3\n3 4\n4 0\n0 5\n1 6\n2 7\n3 8\n4 9\n5 7\n7 9\n9 6\n6 8\n8 5"
+      },
+      "question": "What is its girth?",
+      "answer": {
+        "kind": "number",
+        "value": 5,
+        "tolerance": 0,
+        "computed_by": {
+          "domain": "graph",
+          "request": {
+            "input_type": "edge_list",
+            "raw_data": "0 1\n1 2\n2 3\n3 4\n4 0\n0 5\n1 6\n2 7\n3 8\n4 9\n5 7\n7 9\n9 6\n6 8\n8 5"
+          },
+          "path": "topology.graph_family.girth"
+        }
+      },
+      "hint": "It is shown next to the graph’s family.",
+      "explanation": "5: it has neither triangles nor squares. It is the smallest graph in which every vertex has three neighbours and no cycle is shorter than five."
+    },
+    {
+      "id": "colours",
+      "title": "How many colours?",
+      "theory": "The chromatic polynomial P(k) counts the colourings with k colours. The chromatic number is the smallest k with P(k) > 0.",
+      "task": "This step uses the Graph Polynomials domain on the same graph.",
+      "domain": "polynomials",
+      "request": {
+        "input_type": "edge_list",
+        "raw_data": "0 1\n1 2\n2 3\n3 4\n4 0\n0 5\n1 6\n2 7\n3 8\n4 9\n5 7\n7 9\n9 6\n6 8\n8 5"
+      },
+      "question": "What is its chromatic number?",
+      "answer": {
+        "kind": "number",
+        "value": 3,
+        "tolerance": 0,
+        "computed_by": {
+          "domain": "polynomials",
+          "request": {
+            "input_type": "edge_list",
+            "raw_data": "0 1\n1 2\n2 3\n3 4\n4 0\n0 5\n1 6\n2 7\n3 8\n4 9\n5 7\n7 9\n9 6\n6 8\n8 5"
+          },
+          "path": "chromatic_number"
+        }
+      },
+      "hint": "Two colours are not enough, because of the cycles of length five.",
+      "explanation": "3: two colours fail on any odd cycle, and P(3) = 120 counts the colourings with three."
+    }
+  ]
+}

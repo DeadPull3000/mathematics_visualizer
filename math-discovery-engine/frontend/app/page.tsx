@@ -1,1171 +1,391 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
-import {
-  processObject,
-  processKnot,
-  processManifold,
-  processCircuit,
-  processAlgebraic,
-  processBatch,
-  streamBatch,
-  processTDA,
-  processWL,
-  processOracle,
-  OracleResponse,
-  ApiError,
-  type InputType,
-  type MathResponse,
-  type KnotResponse,
-  type ManifoldResponse,
-  type CircuitResponse,
-  type AlgebraicResponse,
-  type BatchDataPoint,
-  type TDAResponse,
-  type WLResponse,
-  type ManifoldRequest,
-} from "@/lib/api";
-import { Domain, DOMAINS, InputMode } from "@/types/domain";
-import { Sidebar } from "@/components/Sidebar";
+/**
+ * The workbench. State lives in one reducer (state/workbench.ts); what differs between domains (labels, the
+ * input panel, how to build the request) is looked up by renderer kind in components/workbench/registry.tsx;
+ * computations run through TanStack Query (hooks/useCompute.ts), so they can be cancelled and retried as jobs.
+ */
+
+import { useCallback, useMemo, useReducer } from "react";
+
+import { LabsDialog } from "@/components/labs/LabsDialog";
+import { LabStepCard } from "@/components/labs/LabStepCard";
 import { Microscope } from "@/components/Microscope";
+import { ProvenancePanel } from "@/components/ProvenancePanel";
 import { RightPanel } from "@/components/RightPanel";
-import { CurriculumModal } from "@/components/CurriculumModal";
+import { Sidebar } from "@/components/Sidebar";
+import { ComparePanel } from "@/components/explore/ComparePanel";
+import { SweepPanel } from "@/components/explore/SweepPanel";
+import { initialValues, type JsonSchema } from "@/components/generic/schema";
+import { ActionBar } from "@/components/workbench/ActionBar";
+import { PanelBoundary } from "@/components/workbench/PanelBoundary";
+import { featureFor, seedFrom, surfaceRequestBody } from "@/components/workbench/registry";
+import { PresentationBar, TopBar } from "@/components/workbench/TopBar";
+import { useBatchTools } from "@/hooks/useBatchTools";
+import { useCompute } from "@/hooks/useCompute";
+import { useDomains } from "@/hooks/useDomains";
+import { useLabs } from "@/hooks/useLabs";
+import { useSharedLink } from "@/hooks/useSharedLink";
+import type { SweepStep } from "@/hooks/useSweep";
+import type { LabInfo, LabStep } from "@/lib/api";
+import { factsOf } from "@/lib/facts";
+import { graphBody } from "@/lib/graph-text";
+import { SWEEPS } from "@/lib/sweep";
 import {
-  Dropzone,
-  AlgebraicDropzone,
-  CircuitDropzone,
-  KnotDropzone,
-  TDADropzone,
-  WLDropzone,
-  ManifoldDropzone,
-} from "@/components/dropzones";
-import { ViewMode } from "@/components/GraphVisualizer";
+  computationLabel,
+  edgesAfterCut,
+  initialState,
+  replayRequest,
+  slotFor,
+  workbenchReducer,
+  type ViewMode,
+} from "@/state/workbench";
+import { canonicalDomainId, PLACEHOLDER_DOMAIN, type Domain } from "@/types/domain";
+
+/** The selected domain, once the manifests are in; the placeholder graph domain until then. */
+function resolveDomain(domains: Domain[], id: string): Domain {
+  return domains.find((d) => d.id === id) ?? (id === PLACEHOLDER_DOMAIN.id ? PLACEHOLDER_DOMAIN : domains[0] ?? PLACEHOLDER_DOMAIN);
+}
+
+/** A saved or shared request to show. */
+interface OpenTarget {
+  domainId: string;
+  request: Record<string, unknown>;
+  label?: string;
+  viewMode?: ViewMode;
+}
 
 export default function HomePage() {
-  const [selectedDomain, setSelectedDomain] = useState<Domain>(DOMAINS[1]);
-  const [inputMode, setInputMode] = useState<InputMode>("paste");
-  const [pastedText, setPastedText] = useState("");
-  const [formulaText, setFormulaText] = useState("K_5");
-  const [knotFormula, setKnotFormula] = useState("T_3_2");
-  const [manifoldShape, setManifoldShape] = useState<"Sphere" | "Torus" | "Custom">("Sphere");
-  const [deformation, setDeformation] = useState<"none" | "stretch" | "ripple">("none");
-  const [exprX, setExprX] = useState("(2 + v*cos(u/2))*cos(u)");
-  const [exprY, setExprY] = useState("(2 + v*cos(u/2))*sin(u)");
-  const [exprZ, setExprZ] = useState("v*sin(u/2)");
-  const [uMin, setUMin] = useState("0");
-  const [uMax, setUMax] = useState("6.283");
-  const [vMin, setVMin] = useState("-1");
-  const [vMax, setVMax] = useState("1");
-  const [fileContent, setFileContent] = useState<string>("");
-  const [isDragging, setIsDragging] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [result, setResult] = useState<MathResponse | null>(null);
-  const [knotResult, setKnotResult] = useState<KnotResponse | null>(null);
-  const [manifoldResult, setManifoldResult] = useState<ManifoldResponse | null>(null);
-  const [circuitResult, setCircuitResult] = useState<CircuitResponse | null>(null);
-  const [algebraicResult, setAlgebraicResult] = useState<AlgebraicResponse | null>(null);
-  const [circuitFormula, setCircuitFormula] = useState("(x1 & x2) | (~x3 & x4)");
-  const [algebraicFormula, setAlgebraicFormula] = useState("x**2 + y**2 - z**2");
-  const [error, setError] = useState<string | null>(null);
-  const [paramsOpen, setParamsOpen] = useState(false);
-  const [params, setParams] = useState<Record<string, number>>({
-    max_filtration_radius: 1.5,
-    gnn_layers: 3,
-    persistence_threshold: 0.1,
-    homology_degree: 1,
-  });
-  const [viewMode, setViewMode] = useState<ViewMode>("spectral");
-  // currentEdges tracks the live edge list after any user perturbations.
-  const [currentEdges, setCurrentEdges] = useState<(string | number)[][]>([]);
-  const [perturbationCount, setPerturbationCount] = useState(0);
-  // deletedEdges: kept in 3D as ghost strands, removed from maths.
-  const [deletedEdges, setDeletedEdges] = useState<(string | number)[][]>([]);
-  // deletedManifoldNodes: node IDs excised from the current manifold mesh.
-  const [deletedManifoldNodes, setDeletedManifoldNodes] = useState<number[]>([]);
-  // history: the Laboratory Ledger timeline.
-  const [history, setHistory] = useState<{ id: string; type: "genesis" | "cut"; detail: string }[]>([]);
-  // batchData: results from the Batch Dataset Explorer.
-  const [batchData, setBatchData] = useState<BatchDataPoint[] | null>(null);
-  const [batchSamples, setBatchSamples] = useState(100);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [streamProgress, setStreamProgress] = useState<{ current: number; total: number } | null>(null);
-  // Oracle: discovered conjectures from SVD null-space analysis.
-  const [conjectures, setConjectures] = useState<string[] | null>(null);
-  const [oracleResult, setOracleResult] = useState<OracleResponse | null>(null);
-  const [isThinking, setIsThinking] = useState(false);
-  const [isCurriculumOpen, setIsCurriculumOpen] = useState(false);
-  const [isPresentationMode, setIsPresentationMode] = useState(false);
-  // tdaResult: results from the Topological Data Analysis (Persistent Homology) engine.
-  const [tdaResult, setTDAResult] = useState<TDAResponse | null>(null);
-  const [tdaShape, setTdaShape] = useState<"noisy_circle" | "noisy_sphere" | "random_noise">("noisy_circle");
-  const [tdaNumPoints, setTdaNumPoints] = useState(150);
-  const [tdaNoiseLevel, setTdaNoiseLevel] = useState(0.15);
-  // wlResult: results from the Weisfeiler-Lehman Graph Isomorphism test.
-  const [wlResult, setWLResult] = useState<WLResponse | null>(null);
-  const [wlFormula1, setWLFormula1] = useState("C_6");
-  const [wlFormula2, setWLFormula2] = useState("0 1\n1 2\n2 3\n3 4\n4 5\n5 0");
-  const [wlStep, setWlStep] = useState(0);
+  const domainList = useDomains();
+  const [state, dispatch] = useReducer(workbenchReducer, initialState);
+  const domain = resolveDomain(domainList.domains, state.domainId);
+  const feature = featureFor(domain.renderer);
+  const compute = useCompute(dispatch);
+  const batch = useBatchTools(dispatch, state.results.dataset);
+  const { run, cancel } = compute;
 
-  const activeDomain = selectedDomain.id;
-  const isKnotDomain = activeDomain === "knot";
-  const isTopologyDomain = activeDomain === "topology";
-  const isCircuitDomain = activeDomain === "circuit";
-  const isAlgebraicDomain = activeDomain === "algebraic-geometry";
-  const isBatchDomain = activeDomain === "batch-explorer";
-  const isTDADomain = activeDomain === "tda";
-  const isWLDomain = activeDomain === "wl_test";
-
-  // Clear results when switching domain
-  const handleDomainSelect = useCallback((d: Domain) => {
-    setSelectedDomain(d);
-    setResult(null);
-    setKnotResult(null);
-    setManifoldResult(null);
-    setCircuitResult(null);
-    setAlgebraicResult(null);
-    setBatchData(null);
-    setTDAResult(null);
-    setWLResult(null);
-    setError(null);
-    setHistory([]);
-    setDeletedEdges([]);
-    setCurrentEdges([]);
-    setPerturbationCount(0);
+  const fail = useCallback((error: unknown) => {
+    dispatch({ type: "computeFailed", failure: { message: error instanceof Error ? error.message : String(error), status: 0 } });
   }, []);
 
-  useEffect(() => {
-    setResult(null);
-    setKnotResult(null);
-    setManifoldResult(null);
-    setCircuitResult(null);
-    setAlgebraicResult(null);
-    setBatchData(null);
-    setTDAResult(null);
-    setWLResult(null);
-    setError(null);
-  }, [selectedDomain]);
-
-  const handleFileLoad = useCallback((raw: string) => {
-    setFileContent(raw);
-    setInputMode("upload");
-  }, []);
-
-  const handleDiscover = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    setResult(null);
-    setKnotResult(null);
-    setManifoldResult(null);
-    setCircuitResult(null);
-    setAlgebraicResult(null);
-    setTDAResult(null);
-    setWLResult(null);
-
-    // ── Topology domain (Surfaces & Manifolds) ────────────────────────────────
-    if (isTopologyDomain) {
-      setDeletedManifoldNodes([]);
-      try {
-        const req: ManifoldRequest = {
-          shape: manifoldShape,
-          resolution: 15,
-          deformation,
-          ...(manifoldShape === "Custom" && {
-            expr_x: exprX,
-            expr_y: exprY,
-            expr_z: exprZ,
-            u_min: parseFloat(uMin) || 0,
-            u_max: parseFloat(uMax) || 6.283,
-            v_min: parseFloat(vMin) || 0,
-            v_max: parseFloat(vMax) || 6.283,
-          }),
-        };
-        const response = await processManifold(req);
-        setManifoldResult(response);
-        setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Origin: ${manifoldShape}` }]);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // ── Complexity Theory (Boolean Circuits) ───────────────────────────────
-    if (isCircuitDomain) {
-      const trimmed = circuitFormula.trim();
-      if (!trimmed) {
-        setError("Formula is empty. Try: (x1 & x2) | (~x3 & x4)");
-        setIsLoading(false);
+  const { stopStream } = batch;
+  const { domains } = domainList;
+  const { inputs } = state;
+  const openRequest = useCallback(
+    ({ domainId, request, label, viewMode }: OpenTarget) => {
+      const target = domains.find((d) => d.id === canonicalDomainId(domainId));
+      if (!target) {
+        fail(new Error(`This server has no domain called “${domainId}”.`));
         return;
       }
-      try {
-        const response = await processCircuit({ formula: trimmed });
-        setCircuitResult(response);
-        setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Circuit: ${trimmed.slice(0, 40)}` }]);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // ── Algebraic Geometry (Implicit Varieties) ───────────────────────────
-    if (isAlgebraicDomain) {
-      const trimmed = algebraicFormula.trim();
-      if (!trimmed) {
-        setError("Formula is empty. Try: x**2 + y**2 - z**2");
-        setIsLoading(false);
-        return;
-      }
-      try {
-        const response = await processAlgebraic({ formula: trimmed });
-        setAlgebraicResult(response);
-        setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Variety: F(x,y,z) = ${trimmed.slice(0, 40)}` }]);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // ── Knot Theory domain ─────────────────────────────────────────────────
-    if (isKnotDomain) {
-      const trimmed = knotFormula.trim();
-      if (!trimmed) {
-        setError("Knot formula is empty. Try T_3_2 for a Trefoil.");
-        setIsLoading(false);
-        return;
-      }
-      try {
-        const response = await processKnot({ formula: trimmed });
-        setKnotResult(response);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // ── Topological Data Analysis (Persistent Homology) ───────────────────
-    if (isTDADomain) {
-      try {
-        const response = await processTDA({
-          shape: tdaShape,
-          num_points: tdaNumPoints,
-          noise_level: tdaNoiseLevel,
-        });
-        setTDAResult(response);
-        setHistory([{
-          id: Date.now().toString(),
-          type: "genesis",
-          detail: `TDA: ${tdaShape} (${tdaNumPoints} pts, σ=${tdaNoiseLevel})`,
-        }]);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // ── Weisfeiler-Lehman Graph Isomorphism ──────────────────────────────────
-    if (isWLDomain) {
-      try {
-        const response = await processWL({
-          formula1: wlFormula1,
-          formula2: wlFormula2,
-        });
-        setWLResult(response);
-        setWlStep(0);
-        setHistory([{
-          id: Date.now().toString(),
-          type: "genesis",
-          detail: `Twin Test: Graph A vs Graph B`,
-        }]);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
-      }
-      return;
-    }
-
-    // ── Combinatorics / other graph domains ────────────────────────────────
-    try {
-      let inputType: InputType;
-      let rawData: string;
-      if (inputMode === "upload") {
-        if (!fileContent.trim()) throw new Error("No file loaded. Drop or select a JSON file first.");
-        inputType = "json";
-        rawData = fileContent;
-      } else if (inputMode === "paste") {
-        if (!pastedText.trim()) {
-          inputType = selectedDomain.defaultInputType;
-          rawData = selectedDomain.defaultRawData;
-        } else {
-          inputType = "edge_list";
-          rawData = pastedText;
-        }
-      } else {
-        const trimmed = formulaText.trim();
-        if (!trimmed) throw new Error("Formula is empty. Enter a formula such as K_5, C_6, or P_4.");
-        inputType = "formula";
-        rawData = trimmed;
-      }
-      const response = await processObject(inputType, rawData);
-      setResult(response);
-      setCurrentEdges(response.edges);
-      setDeletedEdges([]);
-      setPerturbationCount(0);
-      setHistory([{ id: "genesis", type: "genesis", detail: `Origin: ${rawData.slice(0, 40).replace(/\n/g, " · ")}` }]);
-    } catch (err) {
-      let msg: string;
-      if (err instanceof ApiError) {
-        msg = err.detail;
-      } else if (err instanceof Error) {
-        msg = err.message;
-      } else {
-        msg = String(err);
-      }
-      setError(msg);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [
-    isTopologyDomain,
-    manifoldShape,
-    deformation,
-    exprX,
-    exprY,
-    exprZ,
-    uMin,
-    uMax,
-    vMin,
-    vMax,
-    isKnotDomain,
-    knotFormula,
-    isCircuitDomain,
-    circuitFormula,
-    isAlgebraicDomain,
-    algebraicFormula,
-    isTDADomain,
-    tdaShape,
-    tdaNumPoints,
-    tdaNoiseLevel,
-    isWLDomain,
-    wlFormula1,
-    wlFormula2,
-    selectedDomain,
-    inputMode,
-    pastedText,
-    formulaText,
-    fileContent,
-  ]);
-
-  /** handleBatchGenerate — called by the Batch Explorer "generate" button. */
-  const handleBatchGenerate = useCallback(async (n: number) => {
-    setIsLoading(true);
-    setError(null);
-    setBatchData(null);
-    setConjectures(null);
-    setOracleResult(null);
-    try {
-      const response = await processBatch({ num_samples: n });
-      setBatchData(response.data);
-      setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Batch: ${n} random graphs` }]);
-    } catch (err) {
-      let msg: string;
-      if (err instanceof ApiError) msg = err.detail;
-      else if (err instanceof Error) msg = err.message;
-      else msg = String(err);
-      setError(msg);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  /** handleBatchStream — streams graph evaluations progressively via SSE (Phase 4). */
-  const handleBatchStream = useCallback(async (n: number) => {
-    setIsStreaming(true);
-    setError(null);
-    setBatchData([]);
-    setConjectures(null);
-    setOracleResult(null);
-    setStreamProgress({ current: 0, total: n });
-    try {
-      const items: BatchDataPoint[] = [];
-      await streamBatch(n, (event) => {
-        items.push(event.sample);
-        setBatchData([...items]);
-        setStreamProgress({ current: event.current, total: event.total });
+      stopStream();
+      const { restore, transform } = featureFor(target.renderer);
+      const cut = request.deleted_nodes;
+      dispatch({
+        type: "openRequest",
+        domainId: target.id,
+        inputs: restore(request, inputs),
+        deletedSurfaceNodes: Array.isArray(cut) ? cut.filter((n): n is number => typeof n === "number") : [],
+        viewMode,
       });
-      setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Streamed ${n} graphs (SSE)` }]);
-    } catch (err) {
-      let msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-    } finally {
-      setIsStreaming(false);
-      setStreamProgress(null);
-    }
-  }, []);
-
-  /** handleLaunchScenario — launches guided curriculum scenario into active workspace. */
-  const handleLaunchScenario = useCallback(
-    (domainId: string, inputType: "edge_list" | "formula" | "json", rawData: string) => {
-      const dom = DOMAINS.find((d) => d.id === domainId) ?? DOMAINS[0];
-      setSelectedDomain(dom);
-      setInputMode(inputType === "formula" ? "formula" : "paste");
-      if (inputType === "formula") {
-        setFormulaText(rawData);
-        setAlgebraicFormula(rawData);
-      } else {
-        setPastedText(rawData);
-      }
-      setIsLoading(true);
-      setError(null);
-      if (dom.id === "topology") {
-        processObject(inputType, rawData)
-          .then((res) => {
-            setResult(res);
-            setCurrentEdges(res.edges);
-            setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Curriculum Lab: ${rawData.substring(0, 24)}` }]);
-          })
-          .catch((err) => setError(String(err)))
-          .finally(() => setIsLoading(false));
-      } else if (dom.id === "algebraic-geometry") {
-        processAlgebraic({ formula: rawData })
-          .then((res) => {
-            setAlgebraicResult(res);
-            setHistory([{ id: Date.now().toString(), type: "genesis", detail: `Curriculum Lab: ${rawData}` }]);
-          })
-          .catch((err) => setError(String(err)))
-          .finally(() => setIsLoading(false));
-      } else {
-        setIsLoading(false);
-      }
+      // The request itself is computed, not one rebuilt from the inputs, which may not show all of it.
+      run({ domain: target, slot: slotFor(target.renderer), body: request, ledger: label || `Opened: ${target.label}`, transform, keep: true });
     },
-    []
+    [domains, inputs, run, fail, stopStream]
+  );
+  const link = useSharedLink(domainList.status === "ready", openRequest, fail);
+  const { clear: clearLink } = link;
+
+  const handleOpenSaved = useCallback(
+    (saved: OpenTarget) => {
+      clearLink();
+      openRequest(saved);
+    },
+    [clearLink, openRequest]
   );
 
-  /** handleOracle — sends batch data to the SVD Conjecture Oracle. */
-  const handleOracle = useCallback(async () => {
-    if (!batchData || batchData.length === 0) return;
-    setIsThinking(true);
-    setConjectures(null);
-    setOracleResult(null);
-    try {
-      const response = await processOracle({ batch_data: batchData as unknown as Record<string, number>[] });
-      setConjectures(response.conjectures);
-    } catch (err) {
-      let msg: string;
-      if (err instanceof ApiError) msg = err.detail;
-      else if (err instanceof Error) msg = err.message;
-      else msg = String(err);
-      setError(msg);
-    } finally {
-      setIsThinking(false);
-    }
-  }, [batchData]);
-
-  /**
-   * handleEdgeRemove — called by GraphVisualizer when the user clicks an edge.
-   * Filters out the clicked edge from currentEdges, serialises the remainder
-   * as an edge_list string, and silently re-submits to the backend for a full
-   * topology + AI saliency recalculation.
-   */
-  const handleEdgeRemove = useCallback(
-    async (source: string | number, target: string | number) => {
-      const src = String(source);
-      const tgt = String(target);
-
-      const nextEdges = currentEdges.filter(([u, v]) => {
-        const us = String(u);
-        const vs = String(v);
-        return !((us === src && vs === tgt) || (us === tgt && vs === src));
-      });
-
-      if (nextEdges.length === 0) return; // refuse empty graph
-
-      setDeletedEdges((prev) => [...prev, [src, tgt]]);
-      setCurrentEdges(nextEdges);
-      setPerturbationCount((c) => c + 1);
-      setHistory((prev) => [
-        ...prev,
-        { id: Date.now().toString(), type: "cut", detail: `Cut (${src}, ${tgt})` },
-      ]);
-
-      const rawData = nextEdges.map(([u, v]) => `${u} ${v}`).join("\n");
-
-      setIsLoading(true);
-      setError(null);
+  const computeInput = useCallback(
+    (keep: boolean) => {
+      clearLink();
       try {
-        const response = await processObject("edge_list", rawData);
-        setResult(response);
-        setCurrentEdges(response.edges);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
+        const request = feature.request(state, domain);
+        run({ domain, slot: slotFor(domain.renderer), transform: feature.transform, keep, ...request });
+      } catch (error) {
+        fail(error); // incomplete input: the request builder says what is missing
       }
     },
-    [currentEdges]
+    [feature, state, domain, run, fail, clearLink]
+  );
+  const handleCompute = useCallback(() => computeInput(false), [computeInput]);
+  const handleLiveCompute = useCallback(() => computeInput(true), [computeInput]);
+
+  const handleSelect = useCallback(
+    (next: Domain) => {
+      cancel();
+      clearLink();
+      stopStream();
+      const genericInput = next.manifest
+        ? initialValues(next.manifest.input_schema as JsonSchema, next.manifest.examples?.[0] as Record<string, unknown>)
+        : undefined;
+      dispatch({ type: "selectDomain", domainId: next.id, genericInput });
+    },
+    [cancel, clearLink, stopStream]
   );
 
-  /**
-   * handleManifoldNodeRemove — called by GraphVisualizer when user clicks a manifold node.
-   * Adds the nodeId to deletedManifoldNodes, records a surgery entry in the Ledger,
-   * and silently re-submits the manifold to the backend for Cotangent Laplacian recomputation.
-   */
-  const handleManifoldNodeRemove = useCallback(
-    async (nodeId: string | number) => {
+  const handleEdgeCut = useCallback(
+    (source: string | number, target: string | number) => {
+      const remaining = edgesAfterCut(state.graph.currentEdges, String(source), String(target));
+      if (!remaining) return; // refuse to cut the last edge
+      clearLink();
+      dispatch({ type: "edgeCut", source: String(source), target: String(target), now: Date.now() });
+      run({
+        domain,
+        slot: "graph-3d",
+        body: graphBody(state.results["graph-3d"]?.nodes ?? [], remaining),
+        keep: true,
+      });
+    },
+    [state.graph.currentEdges, state.results, domain, run, clearLink]
+  );
+
+  const handleSurfaceCut = useCallback(
+    (nodeId: string | number) => {
       const id = Number(nodeId);
-      if (isNaN(id)) return;
-
-      const nextDeleted = [...deletedManifoldNodes, id];
-      setDeletedManifoldNodes(nextDeleted);
-      setHistory((prev) => [
-        ...prev,
-        { id: Date.now().toString(), type: "cut", detail: `🔪 Surgery: Node ${id} excised` },
-      ]);
-
-      setIsLoading(true);
-      setError(null);
-      try {
-        const req: ManifoldRequest = {
-          shape: manifoldShape,
-          resolution: 15,
-          deformation,
-          deleted_nodes: nextDeleted,
-          ...(manifoldShape === "Custom" && {
-            expr_x: exprX,
-            expr_y: exprY,
-            expr_z: exprZ,
-            u_min: parseFloat(uMin) || 0,
-            u_max: parseFloat(uMax) || 6.283,
-            v_min: parseFloat(vMin) || 0,
-            v_max: parseFloat(vMax) || 6.283,
-          }),
-        };
-        const response = await processManifold(req);
-        setManifoldResult(response);
-      } catch (err) {
-        let msg: string;
-        if (err instanceof ApiError) msg = err.detail;
-        else if (err instanceof Error) msg = err.message;
-        else msg = String(err);
-        setError(msg);
-      } finally {
-        setIsLoading(false);
-      }
+      if (Number.isNaN(id) || state.deletedSurfaceNodes.includes(id)) return;
+      clearLink();
+      dispatch({ type: "surfaceNodeCut", nodeId: id, now: Date.now() });
+      const body = { ...surfaceRequestBody({ ...state, deletedSurfaceNodes: [...state.deletedSurfaceNodes, id] }) };
+      run({ domain, slot: "surface-mesh", body, keep: true });
     },
-    [deletedManifoldNodes, manifoldShape, deformation, exprX, exprY, exprZ, uMin, uMax, vMin, vMax]
+    [state, domain, run, clearLink]
   );
+
+  const labs = useLabs(state.lab !== null);
+  const lab = labs.data?.find((l) => l.id === state.lab?.labId);
+  const labStep = lab?.steps.find((s) => s.id === state.lab?.stepId);
+  const startLabStep = useCallback(
+    (next: LabInfo, step: LabStep) => {
+      dispatch({ type: "labStep", lab: { labId: next.id, stepId: step.id } });
+      handleOpenSaved({ domainId: step.domain, request: step.request, label: `Lab: ${step.title}` });
+    },
+    [handleOpenSaved]
+  );
+  const leaveLab = useCallback(() => dispatch({ type: "labStep", lab: null }), []);
+
+  const { results, ui } = state;
+  const isGraph = domain.renderer === "graph-3d";
+  const { computation } = state;
+  const provenance = computation?.provenance;
+  const label = computationLabel(state);
+  const saveable = useMemo(
+    () => computation && { domainId: computation.domainId, request: replayRequest(computation), label },
+    [computation, label]
+  );
+  const result = results[slotFor(domain.renderer)];
+  const facts = useMemo(() => (result == null ? [] : factsOf(domain.renderer, result)), [domain.renderer, result]);
+  const comparable = saveable && facts.length > 0 ? { ...saveable, label: label.replace(/^Origin: /, ""), facts } : null;
+  const showSweepStep = (step: SweepStep) => {
+    cancel();
+    clearLink();
+    dispatch({ type: "openRequest", domainId: domain.id, inputs: feature.restore(step.body, inputs), deletedSurfaceNodes: [] });
+    dispatch({
+      type: "computeSucceeded",
+      slot: slotFor(domain.renderer),
+      result: step.result,
+      computation: { domainId: domain.id, body: step.body, provenance: step.provenance ?? null },
+      ledger: `Sweep: ${step.text}`,
+      now: Date.now(),
+    });
+  };
+  const sampled = domain.renderer === "dataset" ? ("batch" as const) : domain.renderer === "point-cloud" ? ("tda" as const) : null;
+  const keepSeed = (seed: number) => {
+    if (sampled) dispatch({ type: "input", slice: sampled, patch: { seed: String(seed) } });
+  };
+  const handleStream = () => {
+    clearLink();
+    try {
+      void batch.startStream(inputs.batch.samples, seedFrom(inputs.batch.seed).seed);
+    } catch (error) {
+      fail(error);
+    }
+  };
+  const Input = feature.Input;
+  const status = compute.isRunning
+    ? feature.busy(state.inputs)
+    : state.stream
+      ? `Streaming sample ${state.stream.current} of ${state.stream.total}`
+      : !state.error && results[slotFor(domain.renderer)] != null
+        ? `Result ready: ${domain.label}`
+        : "";
 
   return (
     <>
       <div style={{ display: "flex", flexDirection: "column", height: "100vh", overflow: "hidden" }}>
-        {/* Top bar */}
-        <header
-          style={{
-            background: "#1C1F21",
-            borderBottom: "1px solid #2C3133",
-            padding: "0 24px",
-            height: 52,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexShrink: 0,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 20, lineHeight: 1 }}>𝕄</span>
-              <span style={{ color: "#E6E4DF", fontSize: 13, fontWeight: 700, letterSpacing: "0.04em", fontFamily: "'Georgia', serif" }}>
-                Visual Mathematical Discovery Engine
-              </span>
-            </span>
-            <span
-              style={{
-                background: "#2C313350",
-                color: "#6B8075",
-                fontSize: 9,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                padding: "2px 8px",
-                borderRadius: 4,
-                textTransform: "uppercase",
-              }}
-            >
-              Phase 6 · v1.0
-            </span>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            {/* Guided Labs Button (Phase 5) */}
-            <button
-              id="curriculum-btn"
-              onClick={() => setIsCurriculumOpen(true)}
-              style={{
-                background: "linear-gradient(135deg, #D19E4A25, #D19E4A10)",
-                border: "1px solid #D19E4A",
-                borderRadius: 6,
-                color: "#D19E4A",
-                fontSize: 10,
-                fontWeight: 700,
-                padding: "4px 10px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                transition: "all 0.2s ease",
-              }}
-              title="Open interactive guided curriculum laboratories and scenarios"
-            >
-              <span>🎓</span>
-              <span>GUIDED LABS</span>
-            </button>
+        <TopBar
+          domain={domain}
+          presentation={ui.presentation}
+          onOpenLabs={() => dispatch({ type: "toggle", flag: "labsOpen", value: true })}
+          onTogglePresentation={() => dispatch({ type: "toggle", flag: "presentation" })}
+          onShare={saveable ? () => void link.share({ ...saveable, viewMode: ui.viewMode }) : undefined}
+          shareNotice={link.notice}
+        />
 
-            {/* Lecture / Presentation Mode Button (Phase 5) */}
-            <button
-              id="presentation-btn"
-              onClick={() => setIsPresentationMode(!isPresentationMode)}
-              style={{
-                background: isPresentationMode ? "#C05640" : "#2C313380",
-                border: `1px solid ${isPresentationMode ? "#C05640" : "#2C3133"}`,
-                borderRadius: 6,
-                color: isPresentationMode ? "#141617" : "#E6E4DF",
-                fontSize: 10,
-                fontWeight: 700,
-                padding: "4px 10px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                transition: "all 0.2s ease",
-              }}
-              title="Toggle distraction-free lecture presentation mode"
-            >
-              <span>📽️</span>
-              <span>{isPresentationMode ? "EXIT LECTURE" : "LECTURE MODE"}</span>
-            </button>
-
-            <span style={{ color: "#888C8E", fontSize: 11, display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#6B8075", display: "inline-block" }} />
-              Backend · localhost:8000
-            </span>
-            <span style={{ color: "#888C8E", fontSize: 11 }}>
-              Domain: <span style={{ color: selectedDomain.color, fontWeight: 600 }}>{selectedDomain.label}</span>
-            </span>
-          </div>
-        </header>
-
-        {/* Body */}
         <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
-          {!isPresentationMode && <Sidebar selected={selectedDomain} onSelect={handleDomainSelect} />}
+          {!ui.presentation && (
+            <Sidebar
+              domains={domainList.domains}
+              status={domainList.status}
+              error={domainList.error}
+              onRetry={domainList.retry}
+              selected={domain}
+              onSelect={handleSelect}
+            />
+          )}
 
-          {/* Central scrollable column */}
-          <main style={{ flex: 1, minWidth: 0, overflowY: "auto", padding: isPresentationMode ? 20 : 32, display: "flex", flexDirection: "column", gap: isPresentationMode ? 20 : 32 }}>
-            {/* Presentation Mode Control Bar */}
-            {isPresentationMode && (
-              <div
-                style={{
-                  background: "#16191B",
-                  border: "1px solid #C05640",
-                  borderRadius: 10,
-                  padding: "10px 18px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: 12,
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ color: "#C05640", fontWeight: 700, fontSize: 12, letterSpacing: "0.08em" }}>
-                    📽️ LECTURE PRESENTATION MODE:
-                  </span>
-                  <span style={{ color: selectedDomain.color, fontWeight: 700, fontSize: 13, fontFamily: "'Georgia', serif" }}>
-                    {selectedDomain.label}
-                  </span>
-                </div>
-                {/* Domain Quick Switchers */}
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  {DOMAINS.map((d) => (
-                    <button
-                      key={d.id}
-                      onClick={() => handleDomainSelect(d)}
-                      style={{
-                        background: selectedDomain.id === d.id ? d.color : "#2C313360",
-                        color: selectedDomain.id === d.id ? "#141617" : "#E6E4DF",
-                        border: "1px solid #2C3133",
-                        borderRadius: 4,
-                        padding: "3px 8px",
-                        fontSize: 10,
-                        fontWeight: 700,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {d.icon} {d.id}
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => setIsPresentationMode(false)}
-                    style={{
-                      background: "#C05640",
-                      border: "none",
-                      borderRadius: 4,
-                      color: "#141617",
-                      padding: "3px 8px",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                      marginLeft: 8,
-                    }}
-                  >
-                    ✕ EXIT
-                  </button>
-                </div>
-              </div>
+          <main
+            id="workbench"
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflowY: "auto",
+              padding: ui.presentation ? 20 : 32,
+              display: "flex",
+              flexDirection: "column",
+              gap: ui.presentation ? 20 : 32,
+            }}
+          >
+            {ui.presentation && (
+              <PresentationBar
+                domain={domain}
+                domains={domainList.domains}
+                onSelect={handleSelect}
+                onExit={() => dispatch({ type: "toggle", flag: "presentation", value: false })}
+              />
             )}
 
-            {/* Breadcrumb */}
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <span style={{ color: selectedDomain.color, fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase" }}>
-                {selectedDomain.icon} {selectedDomain.label}
-              </span>
-              <span style={{ color: "#2C3133", fontSize: 12 }}>·</span>
-              <span style={{ color: "#888C8E", fontSize: 11 }}>{selectedDomain.subtitle}</span>
+              <h2 style={{ color: domain.color, fontSize: 10, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", margin: 0 }}>
+                <span aria-hidden="true">{domain.icon}</span> {domain.label}
+              </h2>
+              <span aria-hidden="true" style={{ color: "#989C9E", fontSize: 12 }}>·</span>
+              <span style={{ color: "#A3A7A9", fontSize: 11 }}>{domain.subtitle}</span>
             </div>
 
-            {/* Dropzone card */}
-            <section style={{ flexShrink: 0, background: "#1C1F21", border: "1px solid #2C3133", borderRadius: 12, padding: 24, display: "flex", flexDirection: "column", gap: 16, minHeight: 280 }}>
+            {lab && labStep && (
+              <LabStepCard key={`${lab.id}/${labStep.id}`} lab={lab} step={labStep} onStart={startLabStep} onLeave={leaveLab} />
+            )}
+
+            <section
+              aria-labelledby="input-heading"
+              style={{ flexShrink: 0, background: "#1C1F21", border: "1px solid #2C3133", borderRadius: 12, padding: 24, display: "flex", flexDirection: "column", gap: 16, minHeight: 280 }}
+            >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <span style={{ color: "#888C8E", fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase" }}>
-                  {isTopologyDomain
-                    ? "◎ Manifold Shape"
-                    : isKnotDomain
-                    ? "∞ Knot Formula"
-                    : isCircuitDomain
-                    ? "⊕ Boolean Circuit"
-                    : isAlgebraicDomain
-                    ? "∿ Implicit Polynomial"
-                    : isBatchDomain
-                    ? "⋯ Batch Configuration"
-                    : isTDADomain
-                    ? "⧖ Point Cloud & Filtration"
-                    : isWLDomain
-                    ? "⋍ Graph Twins"
-                    : "⬆ Input / Data Source"}
-                </span>
-                <span style={{ color: "#888C8E", fontSize: 10 }}>
-                  {isTopologyDomain
-                    ? "Parametric mesh · Laplacian harmonics"
-                    : isKnotDomain
-                    ? "Torus knot parametric engine"
-                    : isCircuitDomain
-                    ? "AST parser · DAG · Critical path"
-                    : isAlgebraicDomain
-                    ? "Marching Cubes · Singularity scores"
-                    : isBatchDomain
-                    ? "Erdős-Rényi · G(N, p) random ensemble"
-                    : isTDADomain
-                    ? "Vietoris-Rips filtration · H₀ & H₁ barcodes"
-                    : isWLDomain
-                    ? "Weisfeiler-Lehman Graph Isomorphism"
-                    : "All parsing is performed server-side"}
-                </span>
+                <h3 id="input-heading" style={{ color: "#A3A7A9", fontSize: 10, fontWeight: 600, letterSpacing: "0.1em", textTransform: "uppercase", margin: 0 }}>
+                  {feature.inputTitle}
+                </h3>
+                <span style={{ color: "#A3A7A9", fontSize: 10 }}>{feature.inputHint}</span>
               </div>
-              {isTopologyDomain ? (
-                <ManifoldDropzone
-                  domain={selectedDomain}
-                  manifoldShape={manifoldShape}
-                  setManifoldShape={setManifoldShape}
-                  deformation={deformation}
-                  setDeformation={setDeformation}
-                  exprX={exprX}
-                  setExprX={setExprX}
-                  exprY={exprY}
-                  setExprY={setExprY}
-                  exprZ={exprZ}
-                  setExprZ={setExprZ}
-                  uMin={uMin}
-                  setUMin={setUMin}
-                  uMax={uMax}
-                  setUMax={setUMax}
-                  vMin={vMin}
-                  setVMin={setVMin}
-                  vMax={vMax}
-                  setVMax={setVMax}
-                />
-              ) : isKnotDomain ? (
-                <KnotDropzone domain={selectedDomain} knotFormula={knotFormula} setKnotFormula={setKnotFormula} />
-              ) : isCircuitDomain ? (
-                <CircuitDropzone domain={selectedDomain} circuitFormula={circuitFormula} setCircuitFormula={setCircuitFormula} />
-              ) : isAlgebraicDomain ? (
-                <AlgebraicDropzone domain={selectedDomain} algebraicFormula={algebraicFormula} setAlgebraicFormula={setAlgebraicFormula} />
-              ) : isBatchDomain ? (
-                /* Batch Explorer configuration panel */
-                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-                  <div style={{ color: "#888C8E", fontSize: 11, lineHeight: 1.7 }}>
-                    Generates a random ensemble of Erdős-Rényi graphs G(N,&nbsp;p) with N&nbsp;∈&nbsp;[5,&nbsp;30] and p&nbsp;∈&nbsp;[0.05,&nbsp;0.95],
-                    then computes their topological invariants for scatter analysis.
-                  </div>
-                  {/* Sample count selector */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                      <span style={{ color: "#888C8E", fontSize: 10, letterSpacing: "0.06em", fontWeight: 600, textTransform: "uppercase" }}>Sample Count</span>
-                      <span style={{ color: selectedDomain.color, fontFamily: "'Courier New', monospace", fontSize: 14, fontWeight: 700 }}>{batchSamples}</span>
-                    </div>
-                    <input
-                      type="range"
-                      min={20}
-                      max={500}
-                      step={10}
-                      value={batchSamples}
-                      onChange={(e) => setBatchSamples(Number(e.target.value))}
-                      style={{ width: "100%", accentColor: selectedDomain.color }}
-                    />
-                    <div style={{ display: "flex", justifyContent: "space-between", color: "#3A3F42", fontSize: 9 }}>
-                      <span>20</span>
-                      <span>500</span>
-                    </div>
-                  </div>
-                  {/* Quick presets */}
-                  <div style={{ display: "flex", gap: 8 }}>
-                    {[50, 100, 200, 500].map((n) => (
-                      <button
-                        key={n}
-                        onClick={() => setBatchSamples(n)}
-                        style={{
-                          flex: 1,
-                          background: batchSamples === n ? `${selectedDomain.color}30` : "#111315",
-                          border: `1px solid ${batchSamples === n ? selectedDomain.color : "#2C3133"}`,
-                          borderRadius: 7,
-                          padding: "6px 0",
-                          color: batchSamples === n ? selectedDomain.color : "#888C8E",
-                          cursor: "pointer",
-                          fontSize: 11,
-                          fontWeight: 600,
-                          transition: "all 0.15s ease",
-                        }}
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                  {/* Invariant legend */}
-                  <div style={{ background: "#111315", border: "1px solid #2C3133", borderRadius: 8, padding: "10px 14px", fontSize: 10, lineHeight: 1.9, color: "#555A5D" }}>
-                    <span style={{ color: "#888C8E", fontWeight: 600 }}>Scatter axes</span>
-                    {"  "}
-                    X: <code style={{ color: "#E6E4DF" }}>density  ρ</code>
-                    {"  ·  "}
-                    Y: <code style={{ color: "#E6E4DF" }}>algebraic connectivity  λ₂</code>
-                    <br />
-                    <span style={{ color: "#C05640" }}>●</span> Connected (β₀=1){"  "}
-                    <span style={{ color: "#6B8075" }}>●</span> Disconnected (β₀&gt;1)
-                  </div>
-                </div>
-              ) : isTDADomain ? (
-                <TDADropzone
-                  domain={selectedDomain}
-                  shape={tdaShape}
-                  setShape={setTdaShape}
-                  numPoints={tdaNumPoints}
-                  setNumPoints={setTdaNumPoints}
-                  noiseLevel={tdaNoiseLevel}
-                  setNoiseLevel={setTdaNoiseLevel}
-                  onCompute={handleDiscover}
-                  isLoading={isLoading}
-                />
-              ) : isWLDomain ? (
-                <WLDropzone
-                  domain={selectedDomain}
-                  formula1={wlFormula1}
-                  setFormula1={setWLFormula1}
-                  formula2={wlFormula2}
-                  setFormula2={setWLFormula2}
-                />
-              ) : (
-                <Dropzone
-                  domain={selectedDomain}
-                  inputMode={inputMode}
-                  setInputMode={setInputMode}
-                  pastedText={pastedText}
-                  setPastedText={setPastedText}
-                  formulaText={formulaText}
-                  setFormulaText={setFormulaText}
-                  onFileLoad={handleFileLoad}
-                  isDragging={isDragging}
-                  setIsDragging={setIsDragging}
-                />
-              )}
+              <PanelBoundary title="The input panel">
+                <Input domain={domain} state={state} dispatch={dispatch} onCompute={handleCompute} onLiveCompute={handleLiveCompute} isComputing={compute.isRunning} />
+              </PanelBoundary>
             </section>
 
-            {/* Discover / Generate button row */}
-            <div style={{ display: "flex", gap: 12, flexShrink: 0 }}>
-              <button
-                id="discover-btn"
-                onClick={isBatchDomain ? () => handleBatchGenerate(batchSamples) : handleDiscover}
-                disabled={isLoading || (isTDADomain && !!tdaResult)}
-                style={{
-                  flex: 1,
-                  background:
-                    isLoading || (isTDADomain && !!tdaResult)
-                      ? "#2C3133"
-                      : `linear-gradient(135deg, ${selectedDomain.color}, ${selectedDomain.color}cc)`,
-                  border: "none",
-                  borderRadius: 10,
-                  color: isLoading || (isTDADomain && !!tdaResult) ? "#888C8E" : "#E6E4DF",
-                  cursor: isLoading || (isTDADomain && !!tdaResult) ? "not-allowed" : "pointer",
-                  fontSize: 14,
-                  fontWeight: 600,
-                  letterSpacing: "0.06em",
-                  padding: "16px 24px",
-                  transition: "all 0.2s ease",
-                  display: isTDADomain ? "none" : "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 10,
-                  textTransform: "uppercase",
-                }}
-                onMouseEnter={(e) => {
-                  if (!isLoading && !(isTDADomain && !!tdaResult))
-                    (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-2px)";
-                }}
-                onMouseLeave={(e) => {
-                  if (!(isTDADomain && !!tdaResult))
-                    (e.currentTarget as HTMLButtonElement).style.transform = "translateY(0)";
-                }}
-              >
-                {isLoading ? (
-                  <>
-                    <span style={{ animation: "spin 1s linear infinite", display: "inline-block" }}>⟳</span>{" "}
-                    {isTopologyDomain
-                      ? "Generating Mesh…"
-                      : isKnotDomain
-                      ? "Generating Knot…"
-                      : isCircuitDomain
-                      ? "Parsing Circuit…"
-                      : isAlgebraicDomain
-                      ? "Tracing Variety…"
-                      : isBatchDomain
-                      ? `Sampling ${batchSamples} Graphs…`
-                      : isTDADomain
-                      ? "Computing Homology…"
-                      : isWLDomain
-                      ? "Testing Twins…"
-                      : "Computing Invariants…"}
-                  </>
-                ) : (
-                  <>
-                    <span>
-                      {isTopologyDomain
-                        ? "◎"
-                        : isKnotDomain
-                        ? "∞"
-                        : isCircuitDomain
-                        ? "⊕"
-                        : isAlgebraicDomain
-                        ? "∿"
-                        : isBatchDomain
-                        ? "⋯"
-                        : isTDADomain
-                        ? "⧖"
-                        : isWLDomain
-                        ? "⋍"
-                        : "⚗"}
-                    </span>{" "}
-                    {isTopologyDomain
-                      ? "Generate Manifold"
-                      : isKnotDomain
-                      ? "Generate Knot"
-                      : isCircuitDomain
-                      ? "Analyse Circuit"
-                      : isAlgebraicDomain
-                      ? "Extract Variety"
-                      : isBatchDomain
-                      ? `Generate ${batchSamples} Random Graphs`
-                      : isTDADomain
-                      ? "Compute Homology"
-                      : isWLDomain
-                      ? "Run Twin Test"
-                      : "Discover Structure"}
-                  </>
-                )}
-              </button>
-
-              {/* Stream Batch button (Phase 4 SSE) */}
-              {isBatchDomain && (
-                <button
-                  id="stream-batch-btn"
-                  onClick={() => handleBatchStream(batchSamples)}
-                  disabled={isLoading || isStreaming}
-                  style={{
-                    background: isStreaming ? "#D19E4A" : "#1C1F21",
-                    border: "1px solid #D19E4A",
-                    borderRadius: 10,
-                    padding: "16px 20px",
-                    color: isStreaming ? "#141617" : "#D19E4A",
-                    cursor: isLoading || isStreaming ? "not-allowed" : "pointer",
-                    fontSize: 13,
-                    fontWeight: 700,
-                    fontFamily: "'Courier New', monospace",
-                    letterSpacing: "0.05em",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    transition: "all 0.2s ease",
-                  }}
-                  title="Progressively stream graph generation one-by-one via Server-Sent Events"
-                >
-                  <span>⚡</span>
-                  <span>
-                    {isStreaming && streamProgress
-                      ? `${streamProgress.current}/${streamProgress.total}...`
-                      : "STREAM (SSE)"}
-                  </span>
-                </button>
-              )}
-
-              {/* Oracle button — only visible in Batch Explorer when data exists */}
-              {isBatchDomain && (
-                <button
-                  onClick={handleOracle}
-                  disabled={!batchData || isThinking}
-                  style={{
-                    background:
-                      !batchData || isThinking
-                        ? "#1C1F21"
-                        : "linear-gradient(135deg, #D19E4A22, #D19E4A11)",
-                    border: `1px solid ${!batchData || isThinking ? "#2C3133" : "#D19E4A"}`,
-                    borderRadius: 10,
-                    padding: "16px 22px",
-                    color: !batchData || isThinking ? "#555A5D" : "#D19E4A",
-                    cursor: !batchData || isThinking ? "not-allowed" : "pointer",
-                    fontSize: 13,
-                    fontWeight: 600,
-                    letterSpacing: "0.05em",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    whiteSpace: "nowrap",
-                    flexShrink: 0,
-                    transition: "all 0.25s ease",
-                    boxShadow: batchData && !isThinking ? "0 0 18px #D19E4A22" : "none",
-                  }}
-                  onMouseEnter={(e) => {
-                    if (batchData && !isThinking) {
-                      (e.currentTarget as HTMLButtonElement).style.boxShadow = "0 0 32px #D19E4A44";
-                      (e.currentTarget as HTMLButtonElement).style.transform = "translateY(-2px)";
+            <ActionBar
+              domain={domain}
+              feature={feature}
+              inputs={state.inputs}
+              isComputing={compute.isRunning}
+              job={compute.job}
+              error={state.error}
+              onCompute={handleCompute}
+              onCancel={compute.cancel}
+              onRetryAsJob={compute.retryAsJob}
+              batch={
+                domain.renderer === "dataset"
+                  ? {
+                      streaming: state.stream,
+                      onStream: handleStream,
+                      onStopStream: batch.stopStream,
+                      canDivine: !!results.dataset?.length,
+                      divining: batch.divining,
+                      divineError: batch.divineError,
+                      onDivine: batch.divine,
                     }
-                  }}
-                  onMouseLeave={(e) => {
-                    (e.currentTarget as HTMLButtonElement).style.boxShadow =
-                      batchData && !isThinking ? "0 0 18px #D19E4A22" : "none";
-                    (e.currentTarget as HTMLButtonElement).style.transform = "translateY(0)";
-                  }}
-                >
-                  {isThinking ? (
-                    <>
-                      <span style={{ animation: "spin 1s linear infinite", display: "inline-block" }}>⟳</span> Divining Laws…
-                    </>
-                  ) : (
-                    <>🔮 Generate Conjecture</>
-                  )}
-                </button>
-              )}
+                  : undefined
+              }
+            />
+
+            {/* Announced to screen readers; the buttons show the same thing visually. */}
+            <div role="status" aria-live="polite" className="sr-only" data-testid="workbench-status">
+              {status}
             </div>
 
-            {/* Structure Microscope */}
-            <section style={{ flexShrink: 0, minHeight: 400 }}>
-              <Microscope
-                result={result}
-                knotResult={knotResult}
-                manifoldResult={manifoldResult}
-                circuitResult={circuitResult}
-                algebraicResult={algebraicResult}
-                batchData={batchData}
-                tdaResult={tdaResult}
-                wlResult={wlResult}
-                wlStep={wlStep}
-                setWlStep={setWlStep}
-                conjectures={conjectures}
-                oracleResult={oracleResult}
-                domain={selectedDomain}
-                error={error}
-                viewMode={viewMode}
-                setViewMode={setViewMode}
-                onEdgeRemove={
-                  isKnotDomain ||
-                  isTopologyDomain ||
-                  isCircuitDomain ||
-                  isAlgebraicDomain ||
-                  isBatchDomain ||
-                  isTDADomain ||
-                  isWLDomain
-                    ? undefined
-                    : handleEdgeRemove
-                }
-                onNodeRemove={isTopologyDomain ? handleManifoldNodeRemove : undefined}
-                perturbationCount={perturbationCount}
-                deletedEdges={deletedEdges}
-              />
+            <section aria-label="Results" aria-busy={compute.isRunning} style={{ flexShrink: 0, minHeight: 400 }}>
+              <PanelBoundary title="The result view">
+                <Microscope
+                  result={results["graph-3d"] ?? null}
+                  knotResult={results["knot-3d"] ?? null}
+                  manifoldResult={results["surface-mesh"] ?? null}
+                  circuitResult={results["circuit-dag"] ?? null}
+                  algebraicResult={results.isosurface ?? null}
+                  batchData={results.dataset ?? null}
+                  tdaResult={results["point-cloud"] ?? null}
+                  wlResult={results["graph-pair"] ?? null}
+                  genericResult={results.generic ?? null}
+                  wlStep={state.wlStep}
+                  setWlStep={(step) => dispatch({ type: "wlStep", step })}
+                  oracleResult={state.oracle}
+                  domain={domain}
+                  error={state.error?.message ?? null}
+                  viewMode={ui.viewMode}
+                  setViewMode={(viewMode) => dispatch({ type: "setViewMode", viewMode })}
+                  onEdgeRemove={isGraph && feature.edgeCuts ? handleEdgeCut : undefined}
+                  onNodeRemove={feature.nodeCuts ? handleSurfaceCut : undefined}
+                  perturbationCount={state.graph.perturbations}
+                  deletedEdges={state.graph.deletedEdges}
+                />
+              </PanelBoundary>
             </section>
+
+            {provenance && (
+              <ProvenancePanel provenance={provenance} onKeepSeed={sampled ? keepSeed : undefined} />
+            )}
+
+            <PanelBoundary title="The comparison">
+              <ComparePanel
+                pins={state.pins.filter((pin) => pin.domainId === domain.id)}
+                current={comparable}
+                isGraph={isGraph}
+                onPin={() => comparable && dispatch({ type: "pin", pin: { ...comparable, id: `${Date.now()}-${state.pins.length}` } })}
+                onUnpin={(id) => dispatch({ type: "unpin", id })}
+                onOpen={handleOpenSaved}
+              />
+            </PanelBoundary>
+            {SWEEPS[domain.id] && (
+              <PanelBoundary key={domain.id} title="The sweep">
+                <SweepPanel domain={domain} onShow={showSweepStep} />
+              </PanelBoundary>
+            )}
           </main>
 
-          {/* Right panel */}
-          {!isPresentationMode && (
-            <RightPanel
-              domain={selectedDomain}
-              params={params}
-              setParams={setParams}
-              isOpen={paramsOpen}
-              setIsOpen={setParamsOpen}
-              history={history}
-              currentEdges={currentEdges}
-              currentResult={result || knotResult || manifoldResult || algebraicResult || circuitResult}
-              rawInput={formulaText || pastedText || algebraicFormula || circuitFormula}
-            />
+          {!ui.presentation && (
+            <PanelBoundary title="The side panel">
+              <RightPanel
+                isOpen={ui.paramsOpen}
+                setIsOpen={(value) => dispatch({ type: "toggle", flag: "paramsOpen", value })}
+                history={state.history}
+                current={saveable}
+                domains={domainList.domains}
+                onOpen={handleOpenSaved}
+              />
+            </PanelBoundary>
           )}
         </div>
       </div>
 
-      {/* Curriculum Modal (Phase 5) */}
-      <CurriculumModal
-        isOpen={isCurriculumOpen}
-        onClose={() => setIsCurriculumOpen(false)}
-        onLaunchScenario={handleLaunchScenario}
-      />
+      {ui.labsOpen && (
+        <LabsDialog onClose={() => dispatch({ type: "toggle", flag: "labsOpen", value: false })} onStart={startLabStep} />
+      )}
     </>
   );
 }

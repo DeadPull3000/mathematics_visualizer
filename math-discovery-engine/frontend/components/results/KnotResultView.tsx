@@ -5,7 +5,7 @@ import { ProfessorNotes } from "@/components/ProfessorNotes";
 import React from "react";
 import { Domain } from "@/types/domain";
 import { KnotResponse } from "@/lib/api";
-import GraphVisualizer, { ViewMode } from "@/components/GraphVisualizer";
+import GraphVisualizer, { NO_NODES, ViewMode } from "@/components/GraphVisualizer";
 
 export interface KnotResultViewProps {
   knotResult: KnotResponse;
@@ -24,10 +24,10 @@ export function KnotResultView({
   const rows = [
     { name: "Knot Type", value: inv.type, color: domain.color, desc: "Family of knot / link" },
     { name: "Parameters (p,q)", value: `(${inv.p}, ${inv.q})`, color: "#D19E4A", desc: "Torus knot winding numbers" },
-    { name: "Crossing Number", value: inv.crossing_number, color: "#C05640", desc: "Minimum crossings over all diagrams" },
+    { name: "Crossing Number", value: inv.crossing_number, color: "#E2806A", desc: "Minimum crossings over all diagrams" },
     { name: "Seifert Genus g", value: knotResult.genus ?? (inv.p - 1) * (inv.q - 1) / 2, color: "#D19E4A", desc: "Minimal genus of spanning surface: (p-1)(q-1)/2" },
-    { name: "Bridge Index b", value: knotResult.bridge_index ?? Math.min(inv.p, inv.q), color: "#6B8075", desc: "Minimal local maxima in any diagram" },
-    { name: "Strand Count", value: knotResult.nodes.length, color: "#6B8075", desc: "Parametric sample points" },
+    { name: "Bridge Index b", value: knotResult.bridge_index ?? Math.min(inv.p, inv.q), color: "#8FA698", desc: "Minimal local maxima in any diagram" },
+    { name: "Strand Count", value: knotResult.nodes.length, color: "#8FA698", desc: "Parametric sample points" },
     {
       name: "Writhe (Gauss)",
       value: inv.writhe != null ? inv.writhe.toFixed(4) : "—",
@@ -42,8 +42,8 @@ export function KnotResultView({
       <div style={{ display: "flex", gap: 12 }}>
         {[
           { label: "p", value: inv.p, color: "#D19E4A" },
-          { label: "q", value: inv.q, color: "#6B8075" },
-          { label: "Crossings c", value: inv.crossing_number, color: "#C05640" },
+          { label: "q", value: inv.q, color: "#8FA698" },
+          { label: "Crossings c", value: inv.crossing_number, color: "#E2806A" },
           { label: "Writhe", value: inv.writhe != null ? inv.writhe.toFixed(2) : "—", color: "#D19E4A" },
         ].map((s) => (
           <div
@@ -71,7 +71,7 @@ export function KnotResultView({
             </div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
@@ -100,7 +100,7 @@ export function KnotResultView({
                   key={h}
                   style={{
                     padding: "10px 14px",
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontWeight: 600,
                     fontSize: 10,
                     letterSpacing: "0.08em",
@@ -154,7 +154,7 @@ export function KnotResultView({
                     {String(row.value)}
                   </span>
                 </td>
-                <td style={{ padding: "11px 14px", color: "#888C8E", fontSize: 11, lineHeight: 1.5 }}>
+                <td style={{ padding: "11px 14px", color: "#989C9E", fontSize: 11, lineHeight: 1.5 }}>
                   {row.desc}
                 </td>
               </tr>
@@ -182,7 +182,7 @@ export function KnotResultView({
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 9,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
@@ -192,6 +192,8 @@ export function KnotResultView({
           </div>
           {/* View Mode Toggle */}
           <div
+            role="group"
+            aria-label="View mode"
             style={{
               display: "flex",
               background: "#1C1F21",
@@ -210,16 +212,18 @@ export function KnotResultView({
               return (
                 <button
                   key={mode}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setViewMode(mode)}
                   style={{
                     background: isActive
                       ? mode === "saliency"
-                        ? "#C05640"
-                        : "#6B8075"
+                        ? "#E2806A"
+                        : "#8FA698"
                       : "transparent",
                     border: "none",
                     borderRadius: 6,
-                    color: isActive ? "#E6E4DF" : "#888C8E",
+                    color: isActive ? "#141617" : "#989C9E",
                     cursor: "pointer",
                     fontSize: 10,
                     fontWeight: isActive ? 700 : 400,
@@ -242,14 +246,14 @@ export function KnotResultView({
               alignItems: "center",
               gap: 5,
               fontSize: 9,
-              color: "#888C8E",
+              color: "#989C9E",
             }}
           >
             <span
               style={{
                 width: 18,
                 height: 3,
-                background: "#C05640",
+                background: "#E2806A",
                 display: "inline-block",
                 borderRadius: 2,
                 flexShrink: 0,
@@ -264,7 +268,7 @@ export function KnotResultView({
                 alignItems: "center",
                 gap: 5,
                 fontSize: 9,
-                color: "#888C8E",
+                color: "#989C9E",
               }}
             >
               <span
@@ -272,7 +276,7 @@ export function KnotResultView({
                   width: 7,
                   height: 7,
                   borderRadius: "50%",
-                  background: "#6B8075",
+                  background: "#8FA698",
                   display: "inline-block",
                   flexShrink: 0,
                 }}
@@ -282,7 +286,7 @@ export function KnotResultView({
           ) : (
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
               {[
-                { color: "#C05640", label: "High Entanglement (> 0.6)" },
+                { color: "#E2806A", label: "High Entanglement (> 0.6)" },
                 { color: "#D19E4A", label: "Medium (0.3–0.6)" },
                 { color: "#1C1F21", label: "Low (< 0.3)", border: "1px solid #2C3133" },
               ].map(({ color, label, border }) => (
@@ -293,7 +297,7 @@ export function KnotResultView({
                     alignItems: "center",
                     gap: 5,
                     fontSize: 9,
-                    color: "#888C8E",
+                    color: "#989C9E",
                     letterSpacing: "0.04em",
                   }}
                 >
@@ -315,10 +319,10 @@ export function KnotResultView({
           )}
         </div>
         <GraphVisualizer
-          nodes={[]}
-          edges={knotResult.edges.map((e) => e as (string | number)[])}
+          nodes={NO_NODES}
+          edges={knotResult.edges as (string | number)[][]}
           knotNodes={knotResult.nodes}
-          saliencyScores={knotResult.saliency_scores ?? {}}
+          saliencyScores={knotResult.saliency_scores ?? undefined}
           viewMode={viewMode}
           height={400}
         />
@@ -362,7 +366,7 @@ export function KnotResultView({
               Δ(t) = {knotResult.alexander_polynomial}
             </code>
           </div>
-          <div style={{ color: "#888C8E", fontSize: 11 }}>
+          <div style={{ color: "#989C9E", fontSize: 11 }}>
             Computed via exact algebraic quotient: Δ(t) = (t^(pq) − 1)(t − 1) / ((t^p − 1)(t^q − 1)).
           </div>
         </div>

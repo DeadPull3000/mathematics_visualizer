@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { IharaResponse, RicciResponse, computeIharaZeta, computeOllivierRicci } from "@/lib/api";
+import { ExactnessBadge } from "@/components/ProvenancePanel";
+import { ScrollRegion } from "@/components/ScrollRegion";
 
 interface FrontiersInspectorProps {
   initialIhara?: IharaResponse | null;
@@ -13,7 +15,6 @@ interface FrontiersInspectorProps {
 export function FrontiersInspector({
   initialIhara,
   initialRicci,
-  nodes,
   edges,
 }: FrontiersInspectorProps) {
   const [activeTab, setActiveTab] = useState<"ihara" | "ricci">("ihara");
@@ -87,7 +88,7 @@ export function FrontiersInspector({
             >
               Mathematical Frontiers
             </div>
-            <div style={{ color: "#888C8E", fontSize: 11 }}>
+            <div style={{ color: "#989C9E", fontSize: 11 }}>
               Ihara Zeta Function, Ramanujan Expander & Ollivier-Ricci Curvature
             </div>
           </div>
@@ -99,7 +100,7 @@ export function FrontiersInspector({
             onClick={() => setActiveTab("ihara")}
             style={{
               background: activeTab === "ihara" ? "#2C3133" : "transparent",
-              color: activeTab === "ihara" ? "#D19E4A" : "#888C8E",
+              color: activeTab === "ihara" ? "#D19E4A" : "#989C9E",
               border: "none",
               borderRadius: 4,
               padding: "4px 10px",
@@ -115,7 +116,7 @@ export function FrontiersInspector({
             onClick={() => setActiveTab("ricci")}
             style={{
               background: activeTab === "ricci" ? "#2C3133" : "transparent",
-              color: activeTab === "ricci" ? "#6B8075" : "#888C8E",
+              color: activeTab === "ricci" ? "#8FA698" : "#989C9E",
               border: "none",
               borderRadius: 4,
               padding: "4px 10px",
@@ -135,8 +136,8 @@ export function FrontiersInspector({
         <div>
           {!ihara ? (
             <div style={{ textAlign: "center", padding: "16px 0" }}>
-              <p style={{ color: "#888C8E", fontSize: 12, marginBottom: 10 }}>
-                Compute Bass's determinant formula, non-backtracking poles, and Ramanujan verification.
+              <p style={{ color: "#989C9E", fontSize: 12, marginBottom: 10 }}>
+                Compute Bass&apos;s determinant formula, non-backtracking poles, and Ramanujan verification.
               </p>
               <button
                 onClick={handleFetchIhara}
@@ -159,13 +160,14 @@ export function FrontiersInspector({
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {/* Badges strip */}
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                {ihara.provenance && <ExactnessBadge exactness={ihara.provenance.exactness} />}
                 {ihara.is_regular ? (
                   ihara.is_ramanujan ? (
                     <div
                       style={{
-                        background: "#6B807525",
-                        border: "1px solid #6B807580",
-                        color: "#6B8075",
+                        background: "#8FA69825",
+                        border: "1px solid #8FA69880",
+                        color: "#8FA698",
                         borderRadius: 6,
                         padding: "4px 10px",
                         fontSize: 11,
@@ -181,9 +183,9 @@ export function FrontiersInspector({
                   ) : (
                     <div
                       style={{
-                        background: "#C0564025",
-                        border: "1px solid #C0564080",
-                        color: "#C05640",
+                        background: "#E2806A25",
+                        border: "1px solid #E2806A80",
+                        color: "#E2806A",
                         borderRadius: 6,
                         padding: "4px 10px",
                         fontSize: 11,
@@ -226,7 +228,7 @@ export function FrontiersInspector({
                     style={{
                       background: "#141617",
                       border: "1px solid #2C3133",
-                      color: "#888C8E",
+                      color: "#989C9E",
                       borderRadius: 6,
                       padding: "4px 10px",
                       fontSize: 11,
@@ -240,7 +242,7 @@ export function FrontiersInspector({
                   style={{
                     background: "#141617",
                     border: "1px solid #2C3133",
-                    color: "#888C8E",
+                    color: "#989C9E",
                     borderRadius: 6,
                     padding: "4px 10px",
                     fontSize: 11,
@@ -262,7 +264,7 @@ export function FrontiersInspector({
                       padding: "10px 14px",
                     }}
                   >
-                    <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>
+                    <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: 4 }}>
                       Bass Determinant Identity (1992)
                     </div>
                     <div style={{ color: "#D19E4A", fontFamily: "'Courier New', monospace", fontSize: 11, lineHeight: 1.5 }}>
@@ -273,33 +275,33 @@ export function FrontiersInspector({
                   {/* Spectral Details */}
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 11 }}>
                     <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 6, padding: "8px 10px" }}>
-                      <span style={{ color: "#888C8E" }}>Second Eig |λ₂|:</span>{" "}
+                      <span style={{ color: "#989C9E" }}>Second Eig |λ₂|:</span>{" "}
                       <span style={{ color: "#E6E4DF", fontWeight: 700, fontFamily: "monospace" }}>
                         {ihara.lambda_2.toFixed(4)}
                       </span>
                     </div>
                     <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 6, padding: "8px 10px" }}>
-                      <span style={{ color: "#888C8E" }}>Ramanujan Bound:</span>{" "}
-                      <span style={{ color: "#6B8075", fontWeight: 700, fontFamily: "monospace" }}>
+                      <span style={{ color: "#989C9E" }}>Ramanujan Bound:</span>{" "}
+                      <span style={{ color: "#8FA698", fontWeight: 700, fontFamily: "monospace" }}>
                         {ihara.ramanujan_bound.toFixed(4)}
                       </span>
                     </div>
                     <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 6, padding: "8px 10px" }}>
-                      <span style={{ color: "#888C8E" }}>Critical Circle:</span>{" "}
-                      <span style={{ color: "#C05640", fontWeight: 700, fontFamily: "monospace" }}>
+                      <span style={{ color: "#989C9E" }}>Critical Circle:</span>{" "}
+                      <span style={{ color: "#E2806A", fontWeight: 700, fontFamily: "monospace" }}>
                         r = {ihara.critical_radius.toFixed(4)}
                       </span>
                     </div>
                     <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 6, padding: "8px 10px" }}>
-                      <span style={{ color: "#888C8E" }}>Graph Riemann Hyp:</span>{" "}
-                      <span style={{ color: ihara.is_ramanujan ? "#6B8075" : "#D19E4A", fontWeight: 700 }}>
+                      <span style={{ color: "#989C9E" }}>Graph Riemann Hyp:</span>{" "}
+                      <span style={{ color: ihara.is_ramanujan ? "#8FA698" : "#D19E4A", fontWeight: 700 }}>
                         {ihara.is_ramanujan ? "Verified ✓" : "Off-Circle"}
                       </span>
                     </div>
                   </div>
 
                   {/* Explanation note */}
-                  <div style={{ color: "#888C8E", fontSize: 11, lineHeight: 1.4, fontStyle: "italic" }}>
+                  <div style={{ color: "#989C9E", fontSize: 11, lineHeight: 1.4, fontStyle: "italic" }}>
                     {ihara.explanation}
                   </div>
                 </div>
@@ -317,7 +319,7 @@ export function FrontiersInspector({
                     position: "relative",
                   }}
                 >
-                  <div style={{ fontSize: 10, color: "#888C8E", marginBottom: 4 }}>
+                  <div style={{ fontSize: 10, color: "#989C9E", marginBottom: 4 }}>
                     Complex Plane &Copf; &mdash; Non-Backtracking Poles
                   </div>
 
@@ -336,7 +338,7 @@ export function FrontiersInspector({
                         cy={center}
                         r={ihara.critical_radius * scale}
                         fill="none"
-                        stroke="#C05640"
+                        stroke="#E2806A"
                         strokeWidth={1.5}
                         strokeDasharray="4,3"
                       />
@@ -353,7 +355,7 @@ export function FrontiersInspector({
                           cx={px}
                           cy={py}
                           r={isHovered ? 4.5 : 2.5}
-                          fill={Math.abs(p.abs - ihara.critical_radius) < 0.05 ? "#6B8075" : "#D19E4A"}
+                          fill={Math.abs(p.abs - ihara.critical_radius) < 0.05 ? "#8FA698" : "#D19E4A"}
                           stroke="#141617"
                           strokeWidth={1}
                           onMouseEnter={() => setHoveredPole(p)}
@@ -369,7 +371,7 @@ export function FrontiersInspector({
                     {hoveredPole ? (
                       `u = ${hoveredPole.re >= 0 ? "+" : ""}${hoveredPole.re.toFixed(3)} ${hoveredPole.im >= 0 ? "+" : ""}${hoveredPole.im.toFixed(3)}i (|u| = ${hoveredPole.abs.toFixed(3)})`
                     ) : (
-                      <span style={{ color: "#888C8E" }}>Hover over a pole to inspect coordinates</span>
+                      <span style={{ color: "#989C9E" }}>Hover over a pole to inspect coordinates</span>
                     )}
                   </div>
                 </div>
@@ -384,16 +386,16 @@ export function FrontiersInspector({
         <div>
           {!ricci ? (
             <div style={{ textAlign: "center", padding: "16px 0" }}>
-              <p style={{ color: "#888C8E", fontSize: 12, marginBottom: 10 }}>
-                Compute edge Ollivier-Ricci curvature using optimal transport Earth Mover's Distance.
+              <p style={{ color: "#989C9E", fontSize: 12, marginBottom: 10 }}>
+                Compute edge Ollivier-Ricci curvature using optimal transport Earth Mover&apos;s Distance.
               </p>
               <button
                 onClick={handleFetchRicci}
                 disabled={loading}
                 style={{
                   background: "#2C3133",
-                  color: "#6B8075",
-                  border: "1px solid #6B807550",
+                  color: "#8FA698",
+                  border: "1px solid #8FA69850",
                   borderRadius: 6,
                   padding: "6px 14px",
                   fontSize: 11,
@@ -406,47 +408,52 @@ export function FrontiersInspector({
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              {ricci.provenance && (
+                <div>
+                  <ExactnessBadge exactness={ricci.provenance.exactness} />
+                </div>
+              )}
               {/* Summary Stats */}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
                 <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 8, padding: "10px 12px", textAlign: "center" }}>
-                  <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase" }}>Scalar Curvature</div>
-                  <div style={{ color: ricci.average_curvature >= 0 ? "#6B8075" : "#C05640", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
+                  <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase" }}>Scalar Curvature</div>
+                  <div style={{ color: ricci.average_curvature >= 0 ? "#8FA698" : "#E2806A", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
                     {ricci.average_curvature.toFixed(3)}
                   </div>
                 </div>
                 <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 8, padding: "10px 12px", textAlign: "center" }}>
-                  <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase" }}>Min Curvature (Bottleneck)</div>
-                  <div style={{ color: "#C05640", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
+                  <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase" }}>Min Curvature (Bottleneck)</div>
+                  <div style={{ color: "#E2806A", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
                     {ricci.min_curvature.toFixed(3)}
                   </div>
                 </div>
                 <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 8, padding: "10px 12px", textAlign: "center" }}>
-                  <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase" }}>Max Curvature (Clique)</div>
-                  <div style={{ color: "#6B8075", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
+                  <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase" }}>Max Curvature (Clique)</div>
+                  <div style={{ color: "#8FA698", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
                     {ricci.max_curvature.toFixed(3)}
                   </div>
                 </div>
                 <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 8, padding: "10px 12px", textAlign: "center" }}>
-                  <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase" }}>Bottleneck Bridges</div>
-                  <div style={{ color: ricci.bottlenecks.length > 0 ? "#C05640" : "#888C8E", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
+                  <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase" }}>Bottleneck Bridges</div>
+                  <div style={{ color: ricci.bottlenecks.length > 0 ? "#E2806A" : "#989C9E", fontSize: 18, fontWeight: 700, fontFamily: "monospace", marginTop: 4 }}>
                     {ricci.bottlenecks.length}
                   </div>
                 </div>
               </div>
 
               {/* Explanation note */}
-              <div style={{ color: "#888C8E", fontSize: 11, lineHeight: 1.4, fontStyle: "italic" }}>
+              <div style={{ color: "#989C9E", fontSize: 11, lineHeight: 1.4, fontStyle: "italic" }}>
                 {ricci.explanation}
               </div>
 
               {/* Edge List Table */}
               <div style={{ background: "#141617", border: "1px solid #2C3133", borderRadius: 8, overflow: "hidden" }}>
-                <div style={{ padding: "8px 12px", background: "#0F1113", borderBottom: "1px solid #2C3133", fontSize: 10, color: "#888C8E", textTransform: "uppercase", letterSpacing: "0.06em", display: "flex", justifyContent: "space-between" }}>
+                <div style={{ padding: "8px 12px", background: "#0F1113", borderBottom: "1px solid #2C3133", fontSize: 10, color: "#989C9E", textTransform: "uppercase", letterSpacing: "0.06em", display: "flex", justifyContent: "space-between" }}>
                   <span>Edge (u, v)</span>
                   <span>Ollivier-Ricci Curvature κ</span>
                   <span>Geometric Classification</span>
                 </div>
-                <div style={{ maxHeight: 180, overflowY: "auto" }}>
+                <ScrollRegion label="Curvature of each edge" style={{ maxHeight: 180 }}>
                   {ricci.edges.map((e, idx) => {
                     const isBottleneck = e.type === "bottleneck";
                     const isCluster = e.type === "cluster";
@@ -461,11 +468,11 @@ export function FrontiersInspector({
                           borderBottom: "1px solid #1C1F21",
                           fontSize: 11,
                           fontFamily: "'Courier New', monospace",
-                          background: isBottleneck ? "#C0564010" : isCluster ? "#6B807510" : "transparent",
+                          background: isBottleneck ? "#E2806A10" : isCluster ? "#8FA69810" : "transparent",
                         }}
                       >
                         <span style={{ color: "#E6E4DF" }}>({e.u}, {e.v})</span>
-                        <span style={{ color: e.curvature > 0 ? "#6B8075" : e.curvature < 0 ? "#C05640" : "#888C8E", fontWeight: 700 }}>
+                        <span style={{ color: e.curvature > 0 ? "#8FA698" : e.curvature < 0 ? "#E2806A" : "#989C9E", fontWeight: 700 }}>
                           {e.curvature >= 0 ? "+" : ""}{e.curvature.toFixed(4)}
                         </span>
                         <span
@@ -474,8 +481,8 @@ export function FrontiersInspector({
                             padding: "2px 8px",
                             borderRadius: 4,
                             fontWeight: 600,
-                            background: isBottleneck ? "#C0564030" : isCluster ? "#6B807530" : "#2C3133",
-                            color: isBottleneck ? "#C05640" : isCluster ? "#6B8075" : "#888C8E",
+                            background: isBottleneck ? "#E2806A30" : isCluster ? "#8FA69830" : "#2C3133",
+                            color: isBottleneck ? "#E2806A" : isCluster ? "#8FA698" : "#989C9E",
                           }}
                         >
                           {isBottleneck ? "Bottleneck / Bridge" : isCluster ? "Dense Cluster Core" : "Ricci Flat"}
@@ -483,7 +490,7 @@ export function FrontiersInspector({
                       </div>
                     );
                   })}
-                </div>
+                </ScrollRegion>
               </div>
             </div>
           )}

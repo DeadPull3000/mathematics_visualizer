@@ -2,17 +2,28 @@
 Test fixtures and configuration for pytest.
 """
 
-import sys
-from pathlib import Path
-import pytest
-from fastapi.testclient import TestClient
+import os
 
-# Ensure backend root is on sys.path
-backend_root = Path(__file__).resolve().parent.parent
-if str(backend_root) not in sys.path:
-    sys.path.insert(0, str(backend_root))
+# Before mde is imported: computations run on threads in the test process, so monkeypatching reaches them
+# (tests/test_runtime.py tests the worker processes themselves), and the suite's many requests from one
+# client are not rate limited (tests/test_middleware.py tests the limiter).
+os.environ.setdefault("MDE_WORKERS", "0")
+os.environ.setdefault("MDE_RATE_LIMIT_PER_MINUTE", "0")
 
-from app import app
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from mde.app import app  # noqa: E402
+from mde.config import settings  # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_data_dir(tmp_path_factory):
+    """Keep the exploration ledger written by tests out of the developer's real data directory."""
+    original = settings.data_dir
+    settings.data_dir = tmp_path_factory.mktemp("data")
+    yield settings.data_dir
+    settings.data_dir = original
 
 
 @pytest.fixture(scope="session")

@@ -3,7 +3,10 @@
  * -------------------------------------------------------------------------
  * Typed API client for the Visual Mathematical Discovery Engine.
  *
- * Step 3 update:
+ * Request types are generated from the backend's OpenAPI schema
+ * (lib/generated/api.ts); response types are written by hand and checked
+ * against the generated ones in lib/api-drift.ts.
+ *
  *   - All responses are read as raw text FIRST (never blindly .json()).
  *   - Empty bodies and non-JSON payloads are caught and reported cleanly.
  *   - TopologyMetadata / updated MathResponse schemas added.
@@ -12,6 +15,15 @@
 
 // --- Configuration -----------------------------------------------------------
 
+import type { components } from "@/lib/generated/api";
+import { workspaceKey } from "@/lib/workspace";
+
+/** Schemas generated from the backend's OpenAPI document (npm run generate:api). */
+export type Schemas = components["schemas"];
+
+/** How a result was computed, and how far it can be trusted. */
+export type Provenance = Schemas["ProvenanceInfo"];
+
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 // --- Shared types (mirrors backend models.py) --------------------------------
@@ -19,13 +31,8 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 /** The three parsing strategies accepted by the backend. */
 export type InputType = "edge_list" | "formula" | "json";
 
-/** Request body for POST /api/process-object */
-export interface MathRequest {
-  /** How raw_data should be parsed. */
-  input_type: InputType;
-  /** The raw user text — completely unprocessed. */
-  raw_data: string;
-}
+/** Request body for POST /api/v1/domains/graph */
+export type MathRequest = Schemas["MathRequest"];
 
 /** Topological invariants of the parsed graph (mirrors GraphMetadata). */
 export interface GraphMetadata {
@@ -70,13 +77,21 @@ export interface TopologyMetadata {
    *   β₁ — independent 1D cycles / tunnels
    *   β₂ — enclosed 2D voids / bubbles
    */
-  betti_numbers: number[];
+  betti_numbers: number[] | null;
+  /** Invariant factors of the torsion of H₀, H₁, H₂: [[], [2], []] means H₁ has a ℤ/2 summand. Null if not computed. */
+  torsion?: (number | string)[][] | null;
+  /** "skipped" (complex too large) or "failed" means betti_numbers is null — never a guessed value. */
+  homology_status?: "computed" | "skipped" | "failed";
+  homology_note?: string;
   /**
    * Gradient saliency scores from the PyTorch GCN engine.
    * Maps node ID (string key) to a normalized float between 0.0 and 1.0.
    * Higher values indicate structurally anomalous / salient nodes.
    */
   saliency_scores?: Record<string, number>;
+  /** Exact definition of saliency_scores (two-step random-walk in-flow). */
+  saliency_method?: string;
+  saliency_note?: string;
   normalized_eigenvalues?: number[];
   spectral_gap?: number;
   cheeger_bounds?: { lower: number; upper: number };
@@ -102,8 +117,10 @@ export interface TopologyMetadata {
   ricci_curvature?: RicciResponse;
 }
 
-/** Response from POST /api/process-object */
+/** Response from POST /api/v1/domains/graph */
 export interface MathResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Sorted list of node identifiers (number | string). */
   nodes: (number | string)[];
   /** Edge list as [source, target] pairs. */
@@ -128,11 +145,8 @@ export interface HealthResponse {
 
 // --- Knot Theory types -------------------------------------------------------
 
-/** Request body for POST /api/process-knot */
-export interface KnotRequest {
-  /** Torus knot formula, e.g. T_3_2 (Trefoil) or T_5_3. */
-  formula: string;
-}
+/** Request body for POST /api/v1/domains/knot */
+export type KnotRequest = Schemas["KnotRequest"];
 
 /** A single node with fixed 3D world-space coordinates. */
 export interface KnotNode {
@@ -155,8 +169,10 @@ export interface KnotInvariants {
   writhe?: number;
 }
 
-/** Response from POST /api/process-knot */
+/** Response from POST /api/v1/domains/knot */
 export interface KnotResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   nodes: KnotNode[];
   edges: [number, number][];
   invariants: KnotInvariants;
@@ -169,37 +185,8 @@ export interface KnotResponse {
 
 // --- Topology (Surfaces & Manifolds) types -----------------------------------
 
-/** Request body for POST /api/process-manifold */
-export interface ManifoldRequest {
-  /** Manifold shape identifier: "Sphere", "Torus", or "Custom". */
-  shape: "Sphere" | "Torus" | "Custom";
-  /** Resolution of the parametric grid (number of divisions per axis). */
-  resolution?: number;
-  /**
-   * Geometric deformation applied before computing the Cotangent Laplacian.
-   * "none"    — standard parametric surface
-   * "stretch" — prolate ellipsoid (z × 2)
-   * "ripple"  — high-frequency sine interference pattern
-   */
-  deformation?: "none" | "stretch" | "ripple";
-  /** Custom parametric equation for X(u, v). Required when shape is "Custom". */
-  expr_x?: string;
-  /** Custom parametric equation for Y(u, v). Required when shape is "Custom". */
-  expr_y?: string;
-  /** Custom parametric equation for Z(u, v). Required when shape is "Custom". */
-  expr_z?: string;
-  /** Minimum value of the u parameter. Default: 0. */
-  u_min?: number;
-  /** Maximum value of the u parameter. Default: 2π. */
-  u_max?: number;
-  /** Minimum value of the v parameter. Default: 0. */
-  v_min?: number;
-  /** Maximum value of the v parameter. Default: 2π. */
-  v_max?: number;
-  /** Node IDs to excise from the manifold mesh (Manifold Surgery). */
-  deleted_nodes?: number[];
-  parameter_t?: number;
-}
+/** Request body for POST /api/v1/domains/surface */
+export type ManifoldRequest = Schemas["ManifoldRequest"];
 
 /** Topological invariants of the discretised manifold mesh. */
 export interface ManifoldInvariants {
@@ -209,8 +196,10 @@ export interface ManifoldInvariants {
   euler_characteristic: number;
 }
 
-/** Response from POST /api/process-manifold */
+/** Response from POST /api/v1/domains/surface */
 export interface ManifoldResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Fixed-position nodes: id + fx/fy/fz world-space coordinates (scaled × 50). */
   nodes: KnotNode[];
   /** Edge list as [source, target] integer pairs. */
@@ -238,11 +227,67 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     public readonly detail: string,
-    message?: string
+    message?: string,
+    /** Seconds the server asked us to wait (429 and 503 responses). */
+    public readonly retryAfter?: number
   ) {
     super(message ?? detail);
     this.name = "ApiError";
   }
+
+  /** The computation ran past the server's request time limit; it can be submitted as a job instead. */
+  get isTimeLimit(): boolean {
+    return this.status === 504;
+  }
+
+  /** The server is busy (503) or rate limiting this client (429): worth retrying after retryAfter seconds. */
+  get isBusy(): boolean {
+    return this.status === 503 || this.status === 429;
+  }
+}
+
+/** Options every API call accepts. */
+export interface CallOptions {
+  /** Aborting it cancels the request (TanStack Query passes one per query). */
+  signal?: AbortSignal;
+  /** Give up after this many milliseconds (default DEFAULT_TIMEOUT_MS). */
+  timeoutMs?: number;
+}
+
+/**
+ * Longer than the backend's own request limit (15 s by default) plus a wait in its queue, so a slow
+ * computation normally ends in the server's 504, which says what to do, rather than in this timeout.
+ */
+export const DEFAULT_TIMEOUT_MS = 60_000;
+
+/** FastAPI's `detail`: a string, or for 422 a list of validation errors. */
+export function formatDetail(detail: unknown): string | null {
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    const lines = detail.map((item) => {
+      if (item && typeof item === "object" && "msg" in item) {
+        const { loc, msg } = item as { loc?: unknown[]; msg: string };
+        const where = Array.isArray(loc) ? loc.filter((part) => part !== "body").join(".") : "";
+        return where ? `${where}: ${msg}` : msg;
+      }
+      return String(item);
+    });
+    return lines.join("\n");
+  }
+  return null;
+}
+
+/** A message for the user from any thrown value. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.detail;
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+function parseRetryAfter(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined;
 }
 
 // --- Bulletproof JSON parser --------------------------------------------------
@@ -274,21 +319,30 @@ function safeParseJSON<T>(text: string, status: number): T {
 
 // --- Internal fetch helper ---------------------------------------------------
 
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+async function apiFetch<T>(path: string, init?: RequestInit, call?: CallOptions): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
+  const timeoutMs = call?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = call?.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
 
-  // ── 1. Network-level failures (offline, wrong port, CORS preflight) ──────
+  // ── 1. Network-level failures (offline, wrong port, CORS preflight), cancellation, timeout ──
   let response: Response;
   try {
     response = await fetch(url, {
+      ...init,
+      signal,
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        ...options?.headers,
+        ...init?.headers,
       },
-      ...options,
     });
   } catch (networkError) {
+    // The caller cancelled: let the AbortError through, so TanStack Query treats it as a cancellation.
+    if (call?.signal?.aborted) throw networkError;
+    if (timeout.aborted) {
+      throw new ApiError(0, `The server did not answer within ${Math.round(timeoutMs / 1000)} s.`);
+    }
     throw new ApiError(
       0,
       `Network error — is the FastAPI backend running on port 8000?\n\nDetail: ${String(networkError)}`
@@ -300,10 +354,8 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   try {
     text = await response.text();
   } catch (readError) {
-    throw new ApiError(
-      response.status,
-      `Could not read response body: ${String(readError)}`
-    );
+    if (call?.signal?.aborted) throw readError;
+    throw new ApiError(response.status, `Could not read response body: ${String(readError)}`);
   }
 
   // ── 3. Non-2xx: try to extract a detail message, fall back to raw text ───
@@ -311,19 +363,21 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
     let detail = `HTTP ${response.status} ${response.statusText}`;
     if (text && text.trim() !== "") {
       try {
-        const body = JSON.parse(text) as { detail?: string };
-        detail = body?.detail ?? detail;
+        const body = JSON.parse(text) as { detail?: unknown };
+        detail = formatDetail(body?.detail) ?? detail;
       } catch {
         // FastAPI sometimes returns HTML for unhandled 500s — show a safe slice
         detail = text.substring(0, 200).replace(/\s+/g, " ").trim();
       }
     }
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, detail, undefined, parseRetryAfter(response.headers.get("Retry-After")));
   }
+
+  if (response.status === 204) return undefined as T; // done, nothing to say
 
   // ── 4. Successful response — parse JSON safely ───────────────────────────
   const parsed = safeParseJSON<T>(text, response.status);
-  if (typeof parsed === "object" && parsed !== null) {
+  if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
     const cacheHeader = response.headers.get("X-Cache");
     const timeHeader = response.headers.get("X-Process-Time-Ms");
     if (cacheHeader) {
@@ -341,8 +395,8 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
 /**
  * Liveness probe — call before the first user interaction.
  */
-export async function checkHealth(): Promise<HealthResponse> {
-  return apiFetch<HealthResponse>("/health");
+export async function checkHealth(call?: CallOptions): Promise<HealthResponse> {
+  return apiFetch<HealthResponse>("/health", undefined, call);
 }
 
 /**
@@ -368,90 +422,42 @@ export async function checkHealth(): Promise<HealthResponse> {
  */
 export async function processObject(
   inputType: InputType,
-  rawData: string
+  rawData: string,
+  call?: CallOptions
 ): Promise<MathResponse> {
   const body: MathRequest = {
     input_type: inputType,
     raw_data: rawData,
   };
-  return apiFetch<MathResponse>("/api/process-object", {
+  return apiFetch<MathResponse>("/api/v1/domains/graph", {
     method: "POST",
     body: JSON.stringify(body),
-  });
+  }, call);
 }
 
-/**
- * Export the current graph state to a runnable Python script and trigger a
- * browser file-download of `discovery_graph.py`.
- *
- * The backend returns plain text (not JSON), so this function uses a raw
- * `fetch` call rather than the JSON-oriented `apiFetch` helper.
- *
- * @param request  A MathRequest describing the current graph (usually an
- *                 edge_list built from the live `currentEdges` state).
- *
- * @throws {ApiError}  On network failure or a non-2xx HTTP status.
- */
-export async function exportToPython(request: MathRequest): Promise<void> {
-  const url = `${API_BASE_URL}/api/export-python`;
+// ---------------------------------------------------------------------------
+// Guided labs
+// ---------------------------------------------------------------------------
 
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "text/plain" },
-      body: JSON.stringify(request),
-    });
-  } catch (networkError) {
-    throw new ApiError(
-      0,
-      `Network error — is the FastAPI backend running on port 8000?\n\nDetail: ${String(networkError)}`
-    );
-  }
+export type LabInfo = Schemas["LabInfo"];
+export type LabStep = Schemas["LabStep"];
+export type AnswerCheck = Schemas["AnswerCheck"];
 
-  let text: string;
-  try {
-    text = await response.text();
-  } catch (readError) {
-    throw new ApiError(response.status, `Could not read export response: ${String(readError)}`);
-  }
+export async function listLabs(call?: CallOptions): Promise<LabInfo[]> {
+  return apiFetch<LabInfo[]>("/api/v1/labs", undefined, call);
+}
 
-  if (!response.ok) {
-    // Try to extract a structured detail from FastAPI's JSON error body
-    let detail = `HTTP ${response.status} ${response.statusText}`;
-    if (text && text.trim() !== "") {
-      try {
-        const body = JSON.parse(text) as { detail?: string };
-        detail = body?.detail ?? detail;
-      } catch {
-        detail = text.substring(0, 200).replace(/\s+/g, " ").trim();
-      }
-    }
-    throw new ApiError(response.status, detail);
-  }
+export async function checkLabAnswer(labId: string, stepId: string, answer: number | boolean): Promise<AnswerCheck> {
+  const path = `/api/v1/labs/${encodeURIComponent(labId)}/steps/${encodeURIComponent(stepId)}/answer`;
+  return apiFetch<AnswerCheck>(path, { method: "POST", body: JSON.stringify({ answer }) });
+}
 
-  // The backend returns plain-text Python. If it ever wraps it in JSON,
-  // gracefully extract the "script" field.
-  let script = text;
-  if (text.trimStart().startsWith("{")) {
-    try {
-      const parsed = JSON.parse(text) as { script?: string };
-      if (parsed.script) script = parsed.script;
-    } catch {
-      // Not JSON — use raw text as-is
-    }
-  }
+export type ExportFormat = Schemas["ExportRequest"]["format"];
+export type ExportedFile = Schemas["ExportedFile"];
 
-  // Trigger a browser download
-  const blob = new Blob([script], { type: "text/x-python" });
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = objectUrl;
-  anchor.download = "discovery_graph.py";
-  document.body.appendChild(anchor);
-  anchor.click();
-  document.body.removeChild(anchor);
-  URL.revokeObjectURL(objectUrl);
+/** The object as a program for another system, or as a TikZ picture. Each domain's manifest lists its formats. */
+export async function exportObject(domain: string, format: ExportFormat, input: Record<string, unknown>): Promise<ExportedFile> {
+  return apiFetch<ExportedFile>("/api/v1/export", { method: "POST", body: JSON.stringify({ domain, format, input }) });
 }
 
 /**
@@ -462,11 +468,11 @@ export async function exportToPython(request: MathRequest): Promise<void> {
  * @example
  * const knot = await processKnot({ formula: "T_3_2" });
  */
-export async function processKnot(request: KnotRequest): Promise<KnotResponse> {
-  return apiFetch<KnotResponse>("/api/process-knot", {
+export async function processKnot(request: KnotRequest, call?: CallOptions): Promise<KnotResponse> {
+  return apiFetch<KnotResponse>("/api/v1/domains/knot", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 /**
@@ -478,33 +484,32 @@ export async function processKnot(request: KnotRequest): Promise<KnotResponse> {
  * @example
  * const mesh = await processManifold({ shape: "Torus", resolution: 15 });
  */
-export async function processManifold(request: ManifoldRequest): Promise<ManifoldResponse> {
-  return apiFetch<ManifoldResponse>("/api/process-manifold", {
+export async function processManifold(request: ManifoldRequest, call?: CallOptions): Promise<ManifoldResponse> {
+  return apiFetch<ManifoldResponse>("/api/v1/domains/surface", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
 // Complexity Theory — Boolean Circuit
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-circuit */
-export interface CircuitRequest {
-  /** Boolean logic formula, e.g. "(x1 & x2) | (~x3 & x4)". */
-  formula: string;
-}
+/** Request body for POST /api/v1/domains/circuit */
+export type CircuitRequest = Schemas["CircuitRequest"];
 
 /** Single gate/variable node in the circuit DAG. */
 export interface CircuitNode {
-  /** Unique string ID (variable name for VAR nodes, uuid for gates). */
+  /** Unique string ID: the variable name for VAR nodes, "<TYPE>_<n>" (deterministic) for gates. */
   id: string;
   /** Gate type: "VAR", "AND", "OR", "NOT", or "XOR". */
   gate_type: "VAR" | "AND" | "OR" | "NOT" | "XOR";
 }
 
-/** Response from POST /api/process-circuit */
+/** Response from POST /api/v1/domains/circuit */
 export interface CircuitResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** All gate and variable nodes in the DAG. */
   nodes: CircuitNode[];
   /** Directed edges [source, target] — data flows from inputs to output. */
@@ -517,6 +522,12 @@ export interface CircuitResponse {
     num_gates: number;
     /** Number of input variables (VAR nodes). */
     num_vars: number;
+    /** Largest number of inputs to a single gate. */
+    max_fan_in?: number;
+    /** Unparenthesised chains of one operator form a single n-ary gate. */
+    fan_in_model?: string;
+    /** Operator precedence used by the parser: NOT > AND > XOR > OR. */
+    precedence?: string;
   };
   /** Saliency map: 1.0 for nodes on the critical path, 0.2 otherwise. */
   saliency_scores: Record<string, number>;
@@ -531,42 +542,24 @@ export interface CircuitResponse {
  * @example
  * const circuit = await processCircuit({ formula: "(x1 & x2) | (~x3 & x4)" });
  */
-export async function processCircuit(request: CircuitRequest): Promise<CircuitResponse> {
-  return apiFetch<CircuitResponse>("/api/process-circuit", {
+export async function processCircuit(request: CircuitRequest, call?: CallOptions): Promise<CircuitResponse> {
+  return apiFetch<CircuitResponse>("/api/v1/domains/circuit", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
 // Algebraic Geometry — Implicit Varieties
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-algebraic */
-export interface AlgebraicRequest {
-  /**
-   * Implicit polynomial equation F(x, y, z) = 0.
-   * Uses Python / numexpr syntax — `**` for powers.
-   * Example: "x**2 + y**2 - z**2" (cone)
-   */
-  formula: string;
-  /**
-   * Grid resolution for the Marching Cubes voxel lattice.
-   * Higher values produce finer meshes but are slower.
-   * @default 30
-   */
-  resolution?: number;
-  /**
-   * Spatial extent: the grid spans [-bounds, bounds] on each axis.
-   * @default 3.0
-   */
-  bounds?: number;
-  parameter_t?: number;
-}
+/** Request body for POST /api/v1/domains/variety */
+export type AlgebraicRequest = Schemas["AlgebraicRequest"];
 
-/** Response from POST /api/process-algebraic */
+/** Response from POST /api/v1/domains/variety */
 export interface AlgebraicResponse {
-  formula?: string;
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Isosurface vertices with 3D display coordinates. */
   nodes: { id: number; fx: number; fy: number; fz: number }[];
   /** Triangular faces as [v0, v1, v2] index triples. */
@@ -599,6 +592,9 @@ export interface AlgebraicResponse {
   exact_singularities?: Record<string, string>[];
   grobner_basis?: string[];
   hessian_determinant?: string;
+  /** How much of the exact symbolic analysis completed. */
+  symbolic_status?: "complete" | "partial" | "timeout" | "failed";
+  symbolic_note?: string;
 }
 
 /**
@@ -610,25 +606,19 @@ export interface AlgebraicResponse {
  * @example
  * const variety = await processAlgebraic({ formula: "x**2 + y**2 - z**3" });
  */
-export async function processAlgebraic(request: AlgebraicRequest): Promise<AlgebraicResponse> {
-  return apiFetch<AlgebraicResponse>("/api/process-algebraic", {
+export async function processAlgebraic(request: AlgebraicRequest, call?: CallOptions): Promise<AlgebraicResponse> {
+  return apiFetch<AlgebraicResponse>("/api/v1/domains/variety", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
 // Batch Dataset Explorer
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-batch */
-export interface BatchRequest {
-  /**
-   * Number of random Erdős-Rényi graphs to generate.
-   * @default 100
-   */
-  num_samples?: number;
-}
+/** Request body for POST /api/v1/domains/batch */
+export type BatchRequest = Schemas["BatchRequest"];
 
 /** Single data point returned by the batch generator. */
 export interface BatchDataPoint {
@@ -646,8 +636,10 @@ export interface BatchDataPoint {
   betti_0: number;
 }
 
-/** Response from POST /api/process-batch */
+/** Response from POST /api/v1/domains/batch */
 export interface BatchResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Array of graph invariant records. */
   data: BatchDataPoint[];
 }
@@ -660,29 +652,24 @@ export interface BatchResponse {
  * @example
  * const batch = await processBatch({ num_samples: 200 });
  */
-export async function processBatch(request: BatchRequest): Promise<BatchResponse> {
-  return apiFetch<BatchResponse>("/api/process-batch", {
+export async function processBatch(request: BatchRequest, call?: CallOptions): Promise<BatchResponse> {
+  return apiFetch<BatchResponse>("/api/v1/domains/batch", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
 // Topological Data Analysis (Persistent Homology)
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-tda */
-export interface TDARequest {
-  /** Point cloud shape: "noisy_circle" | "noisy_sphere" | "random_noise". */
-  shape: "noisy_circle" | "noisy_sphere" | "random_noise" | string;
-  /** Number of sample points in the cloud. Default: 150. */
-  num_points?: number;
-  /** Standard deviation of Gaussian noise. Default: 0.15. */
-  noise_level?: number;
-}
+/** Request body for POST /api/v1/domains/tda */
+export type TDARequest = Schemas["TDARequest"];
 
-/** Response from POST /api/process-tda */
+/** Response from POST /api/v1/domains/tda */
 export interface TDAResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** 3D coordinates for each sample point in the point cloud. */
   nodes: { id: number; fx: number; fy: number; fz: number }[];
   /**
@@ -705,27 +692,24 @@ export interface TDAResponse {
  * @example
  * const tda = await processTDA({ shape: "noisy_circle", num_points: 150, noise_level: 0.15 });
  */
-export async function processTDA(request: TDARequest): Promise<TDAResponse> {
-  return apiFetch<TDAResponse>("/api/process-tda", {
+export async function processTDA(request: TDARequest, call?: CallOptions): Promise<TDAResponse> {
+  return apiFetch<TDAResponse>("/api/v1/domains/tda", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
 // Graph Theory — Weisfeiler-Lehman Isomorphism Test
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-wl */
-export interface WLRequest {
-  /** First graph formula or edge list. */
-  formula1: string;
-  /** Second graph formula or edge list. */
-  formula2: string;
-}
+/** Request body for POST /api/v1/domains/isomorphism */
+export type WLRequest = Schemas["WLRequest"];
 
-/** Response from POST /api/process-wl */
+/** Response from POST /api/v1/domains/isomorphism */
 export interface WLResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Nodes for the first graph. */
   graph1_nodes: { id: string | number; fx?: number; fy?: number; fz?: number }[];
   /** Edges for the first graph. */
@@ -739,7 +723,15 @@ export interface WLResponse {
   /** Color step progression for the second graph. Maps node ID to color ID. */
   wl_steps2: Record<string, number>[];
   /** True if the WL test could not distinguish the graphs (possibly isomorphic). */
-  is_isomorphic: boolean;
+  /**
+   * True when 1-WL colour refinement could not separate the graphs.
+   * This is NOT a proof of isomorphism (e.g. C_6 vs C_3 ⊔ C_3).
+   */
+  wl_indistinguishable: boolean;
+  /** Exact verdict (VF2++). null when the graphs were too large to check exactly. */
+  is_isomorphic: boolean | null;
+  /** How the exact verdict was reached, in plain language. */
+  isomorphism_method: string;
 }
 
 /**
@@ -750,24 +742,20 @@ export interface WLResponse {
  * @example
  * const result = await processWL({ formula1: "C_6", formula2: "P_6" });
  */
-export async function processWL(request: WLRequest): Promise<WLResponse> {
-  return apiFetch<WLResponse>("/api/process-wl", {
+export async function processWL(request: WLRequest, call?: CallOptions): Promise<WLResponse> {
+  return apiFetch<WLResponse>("/api/v1/domains/isomorphism", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
 // Conjecture Oracle — SVD-based linear law discovery
 // ---------------------------------------------------------------------------
 
-/** Request body for POST /api/process-oracle */
-export interface OracleRequest {
-  /** The batch dataset of graph invariant dictionaries to analyse. */
-  batch_data: Record<string, number>[];
-}
+/** Request body for POST /api/v1/domains/oracle */
 
-/** Response from POST /api/process-oracle */
+/** Response from POST /api/v1/domains/oracle */
 export interface BatchAnomaly {
   id: number;
   vertices: number;
@@ -780,22 +768,31 @@ export interface BatchAnomaly {
 }
 
 export interface OracleResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   /** Discovered linear and polynomial law strings. */
   conjectures: string[];
   linear_conjectures?: string[];
   polynomial_conjectures?: string[];
   anomalies?: BatchAnomaly[];
+  /** The same laws with the evidence for and against each. */
+  laws?: ConjecturedLaw[];
 }
+
+export type ConjecturedLaw = Schemas["ConjecturedLaw"];
+
+// ---------------------------------------------------------------------------
+// Certificates: proofs of a graph's yes/no invariants
+// ---------------------------------------------------------------------------
+
+export type CertificateInfo = Schemas["CertificateInfo"];
+export type CertificatesResponse = Schemas["CertificatesResponse"];
 
 // ---------------------------------------------------------------------------
 // Mathematical Narrator ("Professor's Notes")
 // ---------------------------------------------------------------------------
 
-export interface NarratorRequest {
-  domain: string;
-  invariants: Record<string, unknown>;
-  formula?: string;
-}
+export type NarratorRequest = Schemas["NarratorRequest"];
 
 export interface NarratorResponse {
   summary: string;
@@ -804,54 +801,38 @@ export interface NarratorResponse {
   open_questions: string[];
 }
 
-export async function processNarrator(request: NarratorRequest): Promise<NarratorResponse> {
-  return apiFetch<NarratorResponse>("/api/narrate", {
+export async function processNarrator(request: NarratorRequest, call?: CallOptions): Promise<NarratorResponse> {
+  return apiFetch<NarratorResponse>("/api/v1/narrate", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
 
 // ---------------------------------------------------------------------------
 // GNN Playground (GCN, GAT, GraphSAGE)
 // ---------------------------------------------------------------------------
 
-export interface GNNInspectRequest {
-  nodes: (number | string)[];
-  edges: (number | string)[][];
-  model_type: "GCN" | "GAT" | "GraphSAGE";
-}
+export type GNNInspectRequest = Schemas["GNNInspectRequest"];
 
 export interface GNNInspectResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   model_type: string;
   saliency_scores: Record<string, number>;
   attention_weights: { source: number | string; target: number | string; weight: number }[];
   embeddings_2d: Record<string, [number, number]>;
+  /** "unavailable": gradients vanished and saliency_scores is empty. "uniform": all vertices equivalent. */
+  saliency_status?: "computed" | "uniform" | "unavailable";
+  /** What the (untrained, fixed-seed) model is and is not. */
+  note?: string;
 }
 
-export async function processGNNInspect(request: GNNInspectRequest): Promise<GNNInspectResponse> {
-  return apiFetch<GNNInspectResponse>("/api/gnn-inspect", {
+export async function processGNNInspect(request: GNNInspectRequest, call?: CallOptions): Promise<GNNInspectResponse> {
+  return apiFetch<GNNInspectResponse>("/api/v1/domains/gnn", {
     method: "POST",
     body: JSON.stringify(request),
-  });
+  }, call);
 }
-
-/**
- * Send a batch dataset to the Oracle engine to discover linear algebraic laws
- * via Singular Value Decomposition (SVD) null-space analysis.
- *
- * @param request  An OracleRequest with `batch_data` — list of graph invariant dicts.
- *
- * @example
- * const result = await processOracle({ batch_data: batchData });
- */
-export async function processOracle(request: OracleRequest): Promise<OracleResponse> {
-  return apiFetch<OracleResponse>("/api/process-oracle", {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
-}
-
-
 
 // ---------------------------------------------------------------------------
 // Server-Sent Events (SSE) Batch Streaming & Cache Telemetry (Phase 4)
@@ -863,63 +844,130 @@ export interface BatchStreamEvent {
   sample: BatchDataPoint;
 }
 
-export async function streamBatch(
-  numSamples: number,
-  onProgress: (event: BatchStreamEvent) => void
-): Promise<BatchDataPoint[]> {
-  const url = `${API_BASE_URL}/api/stream-batch?num_samples=${numSamples}`;
-  const response = await fetch(url);
-  if (!response.ok || !response.body) {
-    throw new ApiError(response.status, "Failed to initiate Server-Sent Events stream");
-  }
+/** How many times in a row streamBatch reconnects, without receiving a sample in between, before giving up. */
+const STREAM_RECONNECTS = 3;
 
-  const reader = response.body.getReader();
+interface ServerSentEvent {
+  id?: string;
+  event?: string;
+  data?: string;
+  retry?: string;
+}
+
+/** Reads a text/event-stream body, calling onEvent for each event (comment lines, the keep-alives, are skipped). */
+async function readServerSentEvents(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (event: ServerSentEvent) => void
+): Promise<void> {
+  const reader = body.getReader();
   const decoder = new TextDecoder();
-  const collected: BatchDataPoint[] = [];
   let buffer = "";
-
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n\n");
-    buffer = lines.pop() ?? "";
-
-    for (const chunk of lines) {
-      const dataLine = chunk.split("\n").find((l) => l.startsWith("data: "));
-      if (dataLine) {
-        try {
-          const parsed = JSON.parse(dataLine.slice(6));
-          if (parsed.sample) {
-            collected.push(parsed.sample);
-            onProgress(parsed);
-          }
-        } catch {
-          // partial JSON chunk buffer
-        }
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const event: ServerSentEvent = {};
+      for (const line of block.split("\n")) {
+        if (!line || line.startsWith(":")) continue;
+        const colon = line.indexOf(":");
+        const field = colon === -1 ? line : line.slice(0, colon);
+        const value = colon === -1 ? "" : line.slice(colon + 1).replace(/^ /, "");
+        if (field === "id" || field === "event" || field === "data" || field === "retry") event[field] = value;
       }
+      if (Object.keys(event).length > 0) onEvent(event);
     }
   }
+}
 
-  return collected;
+/**
+ * Streams a random graph ensemble sample by sample (Server-Sent Events). Every sample event carries an id; if the
+ * connection drops, the stream is reopened with that id in Last-Event-ID, and the server continues the same
+ * ensemble after it (up to STREAM_RECONNECTS times in a row without progress).
+ */
+export async function streamBatch(
+  numSamples: number,
+  onProgress: (event: BatchStreamEvent) => void,
+  signal?: AbortSignal,
+  seed?: number
+): Promise<BatchResponse> {
+  const url = `${API_BASE_URL}/api/v1/stream-batch?num_samples=${numSamples}${seed === undefined ? "" : `&seed=${seed}`}`;
+  const collected: BatchDataPoint[] = [];
+  let provenance: Provenance | null = null;
+  let lastEventId: string | null = null;
+  let retryMs = 1000;
+
+  for (let failures = 0; ; ) {
+    let complete = false;
+    const before = collected.length;
+    try {
+      const response = await fetch(url, {
+        headers: lastEventId ? { "Last-Event-ID": lastEventId } : undefined,
+        signal,
+      });
+      if (!response.ok || !response.body) {
+        throw new ApiError(response.status, "Failed to initiate Server-Sent Events stream");
+      }
+      await readServerSentEvents(response.body, (event) => {
+        if (event.retry && Number.isFinite(Number(event.retry))) retryMs = Number(event.retry);
+        if (event.event === "complete") complete = true;
+        let payload: unknown;
+        try {
+          payload = JSON.parse(event.data ?? "");
+        } catch {
+          return;
+        }
+        if (complete) {
+          provenance = (payload as { provenance?: Provenance }).provenance ?? null;
+          return;
+        }
+        if (event.event === "error") {
+          const detail = (payload as { error?: string }).error ?? "Batch streaming failed.";
+          throw new ApiError(500, detail);
+        }
+        const progress = payload as Partial<BatchStreamEvent>;
+        if (!event.event && progress.sample) {
+          if (event.id) lastEventId = event.id;
+          collected.push(progress.sample);
+          onProgress(progress as BatchStreamEvent);
+        }
+      });
+    } catch (error) {
+      // The server's own refusals and errors, and the caller's abort, end the stream; a dropped connection does not.
+      if (error instanceof ApiError || signal?.aborted) throw error;
+    }
+    if (complete) return { data: collected, provenance };
+    failures = collected.length > before ? 1 : failures + 1;
+    if (failures > STREAM_RECONNECTS) {
+      throw new ApiError(0, `The batch stream was interrupted after ${collected.length} of ${numSamples} samples.`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, retryMs));
+  }
 }
 
 export interface CacheStats {
   size: number;
   max_size: number;
+  bytes: number;
+  max_bytes: number | null;
+  max_entry_bytes: number | null;
   hits: number;
   misses: number;
   evictions: number;
+  /** Results too large for the per-entry cap, which were served but not stored. */
+  rejected: number;
   total_requests: number;
   hit_ratio: number;
 }
 
-export async function getCacheStats(): Promise<CacheStats> {
-  return apiFetch<CacheStats>("/api/cache/stats");
+export async function getCacheStats(call?: CallOptions): Promise<CacheStats> {
+  return apiFetch<CacheStats>("/api/v1/cache/stats", undefined, call);
 }
 
-export async function clearCache(): Promise<{ status: string }> {
-  return apiFetch<{ status: string }>("/api/cache/clear", { method: "POST" });
+export async function clearCache(call?: CallOptions): Promise<{ status: string }> {
+  return apiFetch<{ status: string }>("/api/v1/cache/clear", { method: "POST" }, call);
 }
 
 
@@ -927,82 +975,133 @@ export async function clearCache(): Promise<{ status: string }> {
 // Session Persistence & Domain Registry (Phase 5)
 // ---------------------------------------------------------------------------
 
-export interface DomainManifest {
-  id: string;
-  name: string;
-  description: string;
-  category: string;
-  color: string;
-  icon: string;
-  endpoint: string;
-  is_active: boolean;
+export type DomainManifest = Schemas["DomainManifest"];
+
+/** Every registered domain: its input and result schemas, renderer kind, cost model and sidebar entry. */
+export async function listDomainManifests(call?: CallOptions): Promise<DomainManifest[]> {
+  return apiFetch<DomainManifest[]>("/api/v1/domains", undefined, call);
 }
 
-export async function listDomainManifests(): Promise<DomainManifest[]> {
-  return apiFetch<DomainManifest[]>("/api/domains");
-}
-
-export interface SessionItem {
-  id: string;
-  title: string;
-  created_at: number;
-  updated_at: number;
-  exploration_count: number;
-}
-
-export interface ExplorationItem {
-  id: string;
-  session_id: string;
-  domain: string;
-  input_type: string;
-  raw_data: string;
-  result: Record<string, unknown>;
-  created_at: number;
-}
-
-export interface SessionDetail extends SessionItem {
-  explorations: ExplorationItem[];
-}
-
-export async function listSessions(): Promise<SessionItem[]> {
-  return apiFetch<SessionItem[]>("/api/sessions");
-}
-
-export async function createSession(title: string = "Untitled Session"): Promise<SessionItem> {
-  return apiFetch<SessionItem>("/api/sessions", {
+/**
+ * Run any domain's computation: POST its manifest's endpoint with a body that
+ * satisfies its input schema. Used for domains the web app has no bespoke view for.
+ */
+export async function computeDomain(endpoint: string, body: unknown, call?: CallOptions): Promise<Record<string, unknown>> {
+  return apiFetch<Record<string, unknown>>(endpoint, {
     method: "POST",
-    body: JSON.stringify({ title }),
+    body: JSON.stringify(body),
+  }, call);
+}
+
+// ---------------------------------------------------------------------------
+// Background jobs (POST /api/v1/jobs): computations allowed to run past the request time limit
+// ---------------------------------------------------------------------------
+
+export type JobView = Schemas["JobView"];
+export type JobState = JobView["state"];
+
+const FINISHED_JOB_STATES: ReadonlySet<JobState> = new Set(["succeeded", "failed", "cancelled", "timed_out"]);
+
+export async function submitJob(domain: string, input: unknown, call?: CallOptions): Promise<JobView> {
+  return apiFetch<JobView>("/api/v1/jobs", { method: "POST", body: JSON.stringify({ domain, input }) }, call);
+}
+
+export async function getJob(jobId: string, call?: CallOptions): Promise<JobView> {
+  return apiFetch<JobView>(`/api/v1/jobs/${encodeURIComponent(jobId)}`, undefined, call);
+}
+
+export async function cancelJob(jobId: string, call?: CallOptions): Promise<JobView> {
+  return apiFetch<JobView>(`/api/v1/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" }, call);
+}
+
+const sleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    }, { once: true });
   });
+
+/**
+ * Runs a domain computation as a job and resolves with its result. Polls the job (every 0.5 s, slowing to 2 s);
+ * aborting the signal cancels the job on the server, which stops the worker running it. A failed job rejects
+ * with an ApiError carrying the status the synchronous route would have given.
+ */
+export async function runAsJob(
+  domain: string,
+  input: unknown,
+  options: { signal?: AbortSignal; onState?: (job: JobView) => void } = {}
+): Promise<Record<string, unknown>> {
+  const { signal, onState } = options;
+  let job = await submitJob(domain, input, { signal });
+  onState?.(job);
+  let interval = 500;
+  try {
+    while (!FINISHED_JOB_STATES.has(job.state)) {
+      await sleep(interval, signal);
+      interval = Math.min(interval * 1.5, 2000);
+      job = await getJob(job.id, { signal });
+      onState?.(job);
+    }
+  } catch (error) {
+    if (signal?.aborted) {
+      // Best effort: the job may have finished in the meantime (409) or already expired (404).
+      cancelJob(job.id).catch(() => undefined);
+    }
+    throw error;
+  }
+  if (job.state === "succeeded" && job.result) return job.result;
+  throw new ApiError(job.error?.status ?? 500, job.error?.detail ?? `The job ended as ${job.state}.`);
 }
 
-export async function getSession(sessionId: string): Promise<SessionDetail> {
-  return apiFetch<SessionDetail>(`/api/sessions/${sessionId}`);
+export type SessionItem = Schemas["SessionInfo"];
+export type SessionDetail = Schemas["SessionDetail"];
+export type ExplorationItem = Schemas["Exploration"];
+
+/** Sessions belong to this browser's workspace key (lib/workspace.ts). */
+const owned = (init?: RequestInit): RequestInit => ({ ...init, headers: { "X-Workspace-Key": workspaceKey() } });
+
+export async function listSessions(call?: CallOptions): Promise<SessionItem[]> {
+  return apiFetch<SessionItem[]>("/api/v1/sessions", owned(), call);
 }
 
+export async function createSession(title: string, call?: CallOptions): Promise<SessionItem> {
+  return apiFetch<SessionItem>("/api/v1/sessions", owned({ method: "POST", body: JSON.stringify({ title }) }), call);
+}
+
+export async function getSession(sessionId: string, call?: CallOptions): Promise<SessionDetail> {
+  return apiFetch<SessionDetail>(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, owned(), call);
+}
+
+/** Saves a request, not its result: opening it computes it again. A sampled domain's request must have its seed. */
 export async function saveExploration(
   sessionId: string,
-  domain: string,
-  inputType: string,
-  rawData: string,
-  resultData: unknown
+  exploration: { domain: string; request: Record<string, unknown>; label: string },
+  call?: CallOptions
 ): Promise<ExplorationItem> {
-  return apiFetch<ExplorationItem>(`/api/sessions/${sessionId}/explorations`, {
-    method: "POST",
-    body: JSON.stringify({
-      domain,
-      input_type: inputType,
-      raw_data: rawData,
-      result_data: resultData,
-    }),
-  });
+  return apiFetch<ExplorationItem>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/explorations`,
+    owned({ method: "POST", body: JSON.stringify(exploration) }),
+    call
+  );
 }
 
-export async function deleteSession(sessionId: string): Promise<{ status: string; session_id: string }> {
-  return apiFetch<{ status: string; session_id: string }>(`/api/sessions/${sessionId}`, {
-    method: "DELETE",
-  });
+export async function deleteSession(sessionId: string, call?: CallOptions): Promise<void> {
+  return apiFetch<void>(`/api/v1/sessions/${encodeURIComponent(sessionId)}`, owned({ method: "DELETE" }), call);
 }
 
+export async function deleteExploration(sessionId: string, explorationId: string, call?: CallOptions): Promise<void> {
+  return apiFetch<void>(
+    `/api/v1/sessions/${encodeURIComponent(sessionId)}/explorations/${encodeURIComponent(explorationId)}`,
+    owned({ method: "DELETE" }),
+    call
+  );
+}
 
 // --- Phase 6: Mathematical Frontiers types ----------------------------------
 
@@ -1013,6 +1112,8 @@ export interface IharaPole {
 }
 
 export interface IharaResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   num_vertices: number;
   num_edges: number;
   cyclomatic_rank: number;
@@ -1038,6 +1139,8 @@ export interface RicciEdge {
 }
 
 export interface RicciResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   edges: RicciEdge[];
   average_curvature: number;
   min_curvature: number;
@@ -1049,6 +1152,8 @@ export interface RicciResponse {
 }
 
 export interface TropicalResponse {
+  /** How this result was computed. */
+  provenance?: Provenance | null;
   formula: string;
   monomials: { x_pow: number; y_pow: number; coeff: number }[];
   newton_polygon_vertices: number[][];
@@ -1061,23 +1166,23 @@ export interface TropicalResponse {
   explanation: string;
 }
 
-export async function computeIharaZeta(rawData: string, inputType: string = "edge_list"): Promise<IharaResponse> {
-  return apiFetch<IharaResponse>("/api/frontiers/ihara", {
+export async function computeIharaZeta(rawData: string, inputType: string = "edge_list", call?: CallOptions): Promise<IharaResponse> {
+  return apiFetch<IharaResponse>("/api/v1/domains/ihara", {
     method: "POST",
     body: JSON.stringify({ raw_data: rawData, input_type: inputType }),
-  });
+  }, call);
 }
 
-export async function computeOllivierRicci(rawData: string, inputType: string = "edge_list", alpha: number = 0.0): Promise<RicciResponse> {
-  return apiFetch<RicciResponse>("/api/frontiers/ricci", {
+export async function computeOllivierRicci(rawData: string, inputType: string = "edge_list", alpha: number = 0.0, call?: CallOptions): Promise<RicciResponse> {
+  return apiFetch<RicciResponse>("/api/v1/domains/ricci", {
     method: "POST",
     body: JSON.stringify({ raw_data: rawData, input_type: inputType, alpha }),
-  });
+  }, call);
 }
 
-export async function analyzeTropicalCurve(formula: string): Promise<TropicalResponse> {
-  return apiFetch<TropicalResponse>("/api/frontiers/tropical", {
+export async function analyzeTropicalCurve(formula: string, call?: CallOptions): Promise<TropicalResponse> {
+  return apiFetch<TropicalResponse>("/api/v1/domains/tropical", {
     method: "POST",
     body: JSON.stringify({ formula }),
-  });
+  }, call);
 }

@@ -1,16 +1,22 @@
 "use client";
 
 import React from "react";
-import { Domain, DOMAINS } from "@/types/domain";
+import type { Domain } from "@/types/domain";
+import type { DomainsState } from "@/hooks/useDomains";
 
 export interface SidebarProps {
+  domains: Domain[];
+  status: DomainsState["status"];
+  error: string | null;
+  onRetry: () => void;
   selected: Domain;
   onSelect: (d: Domain) => void;
 }
 
-export function Sidebar({ selected, onSelect }: SidebarProps) {
+export function Sidebar({ domains, status, error, onRetry, selected, onSelect }: SidebarProps) {
   return (
-    <aside
+    <nav
+      aria-label="Mathematical domains"
       style={{
         width: 220,
         minWidth: 220,
@@ -25,7 +31,7 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
     >
       <div style={{ padding: "0 20px 28px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
-          <span style={{ fontSize: 22, lineHeight: 1 }}>𝕄</span>
+          <span aria-hidden="true" style={{ fontSize: 22, lineHeight: 1 }}>𝕄</span>
           <span
             style={{
               color: "#E6E4DF",
@@ -38,15 +44,12 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
             Discovery Engine
           </span>
         </div>
-        <span style={{ color: "#555A5D", fontSize: 10, letterSpacing: "0.08em" }}>
-          PHASE 6 · v1.0
-        </span>
       </div>
 
       <div
         style={{
           padding: "0 20px 12px",
-          color: "#888C8E",
+          color: "#989C9E",
           fontSize: 10,
           fontWeight: 600,
           letterSpacing: "0.12em",
@@ -56,37 +59,58 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
         Mathematical Domain
       </div>
 
-      {DOMAINS.map((d) => {
+      {status === "loading" && (
+        <div role="status" style={{ padding: "12px 20px", color: "#989C9E", fontSize: 12 }}>
+          Loading domains…
+        </div>
+      )}
+
+      {status === "error" && (
+        <div role="alert" style={{ padding: "12px 20px", color: "#E2806A", fontSize: 12, lineHeight: 1.5 }}>
+          Could not load the domains from the backend.
+          <div style={{ color: "#989C9E", fontSize: 10, marginTop: 4, wordBreak: "break-word" }}>{error}</div>
+          <button
+            type="button"
+            onClick={onRetry}
+            style={{
+              marginTop: 8,
+              background: "transparent",
+              border: "1px solid #2C3133",
+              borderRadius: 4,
+              color: "#E6E4DF",
+              cursor: "pointer",
+              fontSize: 11,
+              padding: "4px 10px",
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {domains.map((d) => {
         const isActive = d.id === selected.id;
-        const isLive =
-          d.id === "combinatorics" ||
-          d.id === "knot" ||
-          d.id === "topology" ||
-          d.id === "circuit" ||
-          d.id === "algebraic-geometry" ||
-          d.id === "batch-explorer" ||
-          d.id === "tda" ||
-          d.id === "wl_test";
         return (
           <button
             key={d.id}
             id={`domain-btn-${d.id}`}
-            onClick={() => isLive && onSelect(d)}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onSelect(d)}
             style={{
               background: isActive ? "#222628" : "transparent",
               border: "none",
               borderLeft: isActive ? `2px solid ${d.color}` : "2px solid transparent",
-              cursor: isLive ? "pointer" : "default",
+              cursor: "pointer",
               padding: "12px 20px",
               textAlign: "left",
               transition: "all 0.15s ease",
               display: "flex",
               alignItems: "center",
               gap: 12,
-              opacity: isLive ? 1 : 0.4,
             }}
             onMouseEnter={(e) => {
-              if (!isActive && isLive)
+              if (!isActive)
                 (e.currentTarget as HTMLButtonElement).style.background = "#1e2124";
             }}
             onMouseLeave={(e) => {
@@ -97,11 +121,12 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
             }}
           >
             <span
+              aria-hidden="true"
               style={{
                 fontSize: 18,
                 width: 26,
                 textAlign: "center",
-                color: isActive ? d.color : "#888C8E",
+                color: isActive ? d.color : "#989C9E",
                 transition: "color 0.15s",
               }}
             >
@@ -110,7 +135,7 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
             <div>
               <div
                 style={{
-                  color: isActive ? "#E6E4DF" : "#888C8E",
+                  color: isActive ? "#E6E4DF" : "#989C9E",
                   fontSize: 13,
                   fontWeight: isActive ? 600 : 400,
                   transition: "color 0.15s",
@@ -119,8 +144,8 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
               >
                 {d.label}
               </div>
-              <div style={{ color: "#888C8E", fontSize: 10, marginTop: 1 }}>
-                {isLive ? d.subtitle : "Coming soon"}
+              <div style={{ color: "#989C9E", fontSize: 10, marginTop: 1 }}>
+                {d.subtitle}
               </div>
             </div>
           </button>
@@ -134,10 +159,10 @@ export function Sidebar({ selected, onSelect }: SidebarProps) {
           borderTop: "1px solid #2C3133",
         }}
       >
-        <div style={{ color: "#888C8E", fontSize: 10, lineHeight: 1.6 }}>
+        <div style={{ color: "#989C9E", fontSize: 10, lineHeight: 1.6 }}>
           Paste an edge list, type a formula, or upload a NetworkX JSON file.
         </div>
       </div>
-    </aside>
+    </nav>
   );
 }

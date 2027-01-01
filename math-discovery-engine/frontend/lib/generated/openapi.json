@@ -1,0 +1,5231 @@
+{
+  "components": {
+    "schemas": {
+      "AlgebraicRequest": {
+        "description": "Payload for Algebraic Geometry computations.",
+        "properties": {
+          "bounds": {
+            "default": 3.0,
+            "description": "Spatial bounds for x, y, z [-bounds, bounds]",
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Bounds",
+            "type": "number"
+          },
+          "formula": {
+            "description": "Implicit equation F(x, y, z) = 0",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Formula",
+            "type": "string"
+          },
+          "parameter_t": {
+            "default": 0.0,
+            "description": "Continuous parameter t for morphing",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "Parameter T",
+            "type": "number"
+          },
+          "resolution": {
+            "default": 30,
+            "description": "Grid resolution for marching cubes",
+            "maximum": 64.0,
+            "minimum": 8.0,
+            "title": "Resolution",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "formula"
+        ],
+        "title": "AlgebraicRequest",
+        "type": "object"
+      },
+      "AlgebraicResponse": {
+        "description": "Response containing extracted isosurface of an algebraic variety.",
+        "properties": {
+          "edges": {
+            "description": "List of [source, target] edge pairs",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "exact_singularities": {
+            "description": "Exact symbolic singular points",
+            "items": {
+              "type": "object"
+            },
+            "title": "Exact Singularities",
+            "type": "array"
+          },
+          "faces": {
+            "description": "List of [node_i, node_j, node_k] triangular faces",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Faces",
+            "type": "array"
+          },
+          "grobner_basis": {
+            "description": "Gröbner basis under lexicographic term order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Grobner Basis",
+            "type": "array"
+          },
+          "hessian_determinant": {
+            "default": "",
+            "description": "Determinant of the Hessian matrix det(H(F))",
+            "title": "Hessian Determinant",
+            "type": "string"
+          },
+          "invariants": {
+            "description": "Invariants (num_vertices, num_faces)",
+            "title": "Invariants",
+            "type": "object"
+          },
+          "jacobian": {
+            "description": "Symbolic Jacobian [Fx, Fy, Fz]",
+            "items": {
+              "type": "string"
+            },
+            "title": "Jacobian",
+            "type": "array"
+          },
+          "nodes": {
+            "description": "List of nodes with id, fx, fy, fz",
+            "items": {
+              "type": "object"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "saliency_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Singularity Score mapping node ID to [0.0, 1.0]",
+            "title": "Saliency Scores",
+            "type": "object"
+          },
+          "symbolic_note": {
+            "default": "",
+            "description": "Why symbolic analysis is partial, timed out or failed",
+            "title": "Symbolic Note",
+            "type": "string"
+          },
+          "symbolic_status": {
+            "default": "complete",
+            "description": "How much of the exact symbolic analysis completed",
+            "enum": [
+              "complete",
+              "partial",
+              "timeout",
+              "failed"
+            ],
+            "title": "Symbolic Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nodes",
+          "faces",
+          "edges",
+          "invariants",
+          "saliency_scores"
+        ],
+        "title": "AlgebraicResponse",
+        "type": "object"
+      },
+      "AnswerCheck": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "boolean"
+          },
+          "feedback": {
+            "description": "Why the answer is right, or a hint",
+            "title": "Feedback",
+            "type": "string"
+          }
+        },
+        "required": [
+          "correct",
+          "feedback"
+        ],
+        "title": "AnswerCheck",
+        "type": "object"
+      },
+      "AnswerRequest": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "description": "A number, or true or false for a yes/no question",
+            "title": "Answer"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AnswerRequest",
+        "type": "object"
+      },
+      "BatchRequest": {
+        "description": "Payload for generating a batch of random graphs.",
+        "properties": {
+          "num_samples": {
+            "default": 100,
+            "description": "Number of random graphs to generate",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Num Samples",
+            "type": "integer"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Random seed; omitted, a fresh one is drawn and reported in the provenance",
+            "title": "Seed"
+          }
+        },
+        "title": "BatchRequest",
+        "type": "object"
+      },
+      "BatchResponse": {
+        "description": "Response containing batch graph dataset.",
+        "properties": {
+          "data": {
+            "description": "List of dictionaries containing graph properties",
+            "items": {
+              "type": "object"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "title": "BatchResponse",
+        "type": "object"
+      },
+      "CertificateInfo": {
+        "description": "A short proof of the answer to one yes/no question about the graph.",
+        "properties": {
+          "claim": {
+            "enum": [
+              "connected",
+              "acyclic",
+              "bipartite",
+              "eulerian",
+              "regular",
+              "chordal",
+              "planar"
+            ],
+            "title": "Claim",
+            "type": "string"
+          },
+          "explanation": {
+            "description": "Why the witness proves the answer",
+            "title": "Explanation",
+            "type": "string"
+          },
+          "holds": {
+            "description": "Whether the graph has the property; the witness proves this answer, yes or no",
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "What the witness is, e.g. odd_cycle or kuratowski_subdivision",
+            "title": "Kind",
+            "type": "string"
+          },
+          "witness": {
+            "description": "The vertices, edges or numbers that prove it",
+            "title": "Witness",
+            "type": "object"
+          }
+        },
+        "required": [
+          "claim",
+          "holds",
+          "kind",
+          "witness",
+          "explanation"
+        ],
+        "title": "CertificateInfo",
+        "type": "object"
+      },
+      "CertificatesRequest": {
+        "description": "A graph whose yes/no invariants are to be proved.",
+        "properties": {
+          "input_type": {
+            "description": "Parsing strategy: 'edge_list' | 'formula' | 'json'",
+            "enum": [
+              "edge_list",
+              "formula",
+              "json"
+            ],
+            "examples": [
+              "edge_list"
+            ],
+            "title": "Input Type",
+            "type": "string"
+          },
+          "raw_data": {
+            "description": "Raw string representation of the mathematical object",
+            "examples": [
+              "0 1\n1 2\n2 3\n3 0"
+            ],
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Raw Data",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_type",
+          "raw_data"
+        ],
+        "title": "CertificatesRequest",
+        "type": "object"
+      },
+      "CertificatesResponse": {
+        "properties": {
+          "certificates": {
+            "items": {
+              "$ref": "#/components/schemas/CertificateInfo"
+            },
+            "title": "Certificates",
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "description": "What has no certificate, and why",
+            "title": "Note",
+            "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "certificates"
+        ],
+        "title": "CertificatesResponse",
+        "type": "object"
+      },
+      "CircuitRequest": {
+        "description": "Payload for Complexity Theory boolean circuit computations.",
+        "properties": {
+          "formula": {
+            "description": "Boolean logic formula string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "formula"
+        ],
+        "title": "CircuitRequest",
+        "type": "object"
+      },
+      "CircuitResponse": {
+        "description": "Response containing a DAG boolean circuit representation and complexity metrics.",
+        "properties": {
+          "edges": {
+            "description": "List of [source, target] directed edges",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "invariants": {
+            "description": "Circuit invariants (depth, num_gates, num_vars)",
+            "title": "Invariants",
+            "type": "object"
+          },
+          "nodes": {
+            "description": "List of nodes with id and gate_type",
+            "items": {
+              "type": "object"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "saliency_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Saliency mapping (1.0 on critical path, 0.2 otherwise)",
+            "title": "Saliency Scores",
+            "type": "object"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "invariants",
+          "saliency_scores"
+        ],
+        "title": "CircuitResponse",
+        "type": "object"
+      },
+      "ConjecturedLaw": {
+        "description": "A relation that holds on every row, and what happened when it was tried on small graphs.",
+        "properties": {
+          "coefficients": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Term -> integer coefficient; the combination is zero",
+            "title": "Coefficients",
+            "type": "object"
+          },
+          "counterexample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Counterexample"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The smallest of them that violates it, if any"
+          },
+          "equation": {
+            "title": "Equation",
+            "type": "string"
+          },
+          "graphs_tested": {
+            "description": "Small graphs it was tried on: every graph with 1 to 7 vertices",
+            "title": "Graphs Tested",
+            "type": "integer"
+          },
+          "held_out_samples": {
+            "description": "Rows it was only tested on",
+            "title": "Held Out Samples",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "linear",
+              "polynomial"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_residual": {
+            "description": "Largest deviation from zero over the rows, caused by rounding",
+            "title": "Max Residual",
+            "type": "number"
+          },
+          "training_samples": {
+            "description": "Rows the law was found on",
+            "title": "Training Samples",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "equation",
+          "coefficients",
+          "max_residual",
+          "training_samples",
+          "held_out_samples",
+          "graphs_tested",
+          "counterexample"
+        ],
+        "title": "ConjecturedLaw",
+        "type": "object"
+      },
+      "CostInfo": {
+        "description": "The measured cost of the domain's dominant algorithm (see mathcore.limits).",
+        "properties": {
+          "algorithm": {
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "hard_limit": {
+            "description": "Largest n the engine accepts",
+            "title": "Hard Limit",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "measured_range": {
+            "description": "Smallest and largest n measured when the power law was fitted",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Measured Range",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "seconds_at_limit": {
+            "description": "Predicted seconds at the hard limit on the reference machine",
+            "title": "Seconds At Limit",
+            "type": "number"
+          },
+          "size": {
+            "description": "What the input size n counts",
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "algorithm",
+          "size",
+          "hard_limit",
+          "measured_range",
+          "seconds_at_limit"
+        ],
+        "title": "CostInfo",
+        "type": "object"
+      },
+      "Counterexample": {
+        "description": "A graph that violates a law.",
+        "properties": {
+          "edges": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "invariants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Invariants",
+            "type": "object"
+          },
+          "vertices": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Vertices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "vertices",
+          "edges",
+          "invariants"
+        ],
+        "title": "Counterexample",
+        "type": "object"
+      },
+      "CreateSessionRequest": {
+        "properties": {
+          "title": {
+            "default": "Untitled Session",
+            "description": "Human-readable session title",
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "title": "CreateSessionRequest",
+        "type": "object"
+      },
+      "DomainManifest": {
+        "description": "A domain's self-description: enough for a client to build its form and pick a renderer.",
+        "properties": {
+          "cacheable": {
+            "title": "Cacheable",
+            "type": "boolean"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "docs": {
+            "title": "Docs",
+            "type": "string"
+          },
+          "endpoint": {
+            "description": "POST the input here",
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "examples": {
+            "description": "Valid request bodies",
+            "items": {
+              "type": "object"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "exports": {
+            "description": "Formats accepted by POST /api/v1/export",
+            "items": {
+              "enum": [
+                "python",
+                "sage",
+                "macaulay2",
+                "tikz"
+              ],
+              "type": "string"
+            },
+            "title": "Exports",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "input_schema": {
+            "description": "JSON Schema of the request body",
+            "title": "Input Schema",
+            "type": "object"
+          },
+          "legacy_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deprecated pre-v1 path for the same computation",
+            "title": "Legacy Endpoint"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "renderer": {
+            "enum": [
+              "graph-3d",
+              "knot-3d",
+              "surface-mesh",
+              "isosurface",
+              "circuit-dag",
+              "point-cloud",
+              "graph-pair",
+              "dataset",
+              "conjectures",
+              "zeta-poles",
+              "edge-curvature",
+              "newton-polygon",
+              "gnn-attention",
+              "invariants-table"
+            ],
+            "title": "Renderer",
+            "type": "string"
+          },
+          "result_schema": {
+            "description": "JSON Schema of the response body",
+            "title": "Result Schema",
+            "type": "object"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "version": {
+            "description": "Algorithm version; results are cached per version",
+            "title": "Version",
+            "type": "string"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkspaceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sidebar entry; null for domains used inside other views"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "summary",
+          "category",
+          "renderer",
+          "docs",
+          "endpoint",
+          "cacheable",
+          "version",
+          "input_schema",
+          "result_schema"
+        ],
+        "title": "DomainManifest",
+        "type": "object"
+      },
+      "Exploration": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "domain_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the domain when this was saved",
+            "title": "Domain Version"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mathcore_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of mathcore when this was saved",
+            "title": "Mathcore Version"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The body to POST to the domain to see it again. Null for explorations too old to replay.",
+            "title": "Request"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "domain",
+          "label",
+          "request",
+          "domain_version",
+          "mathcore_version",
+          "created_at"
+        ],
+        "title": "Exploration",
+        "type": "object"
+      },
+      "ExportRequest": {
+        "properties": {
+          "domain": {
+            "description": "Domain id",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Domain",
+            "type": "string"
+          },
+          "format": {
+            "description": "One of the domain's `exports`",
+            "enum": [
+              "python",
+              "sage",
+              "macaulay2",
+              "tikz"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "input": {
+            "description": "The domain's input, as sent to compute it",
+            "title": "Input",
+            "type": "object"
+          }
+        },
+        "required": [
+          "domain",
+          "format",
+          "input"
+        ],
+        "title": "ExportRequest",
+        "type": "object"
+      },
+      "ExportedFile": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content"
+        ],
+        "title": "ExportedFile",
+        "type": "object"
+      },
+      "GNNInspectRequest": {
+        "description": "Payload to inspect GNN internal representations, attention weights, and saliency.",
+        "properties": {
+          "edges": {
+            "description": "List of [source, target] edge pairs",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "maxItems": 5000,
+            "title": "Edges",
+            "type": "array"
+          },
+          "model_type": {
+            "default": "GCN",
+            "description": "GNN architecture",
+            "enum": [
+              "GCN",
+              "GAT",
+              "GraphSAGE"
+            ],
+            "title": "Model Type",
+            "type": "string"
+          },
+          "nodes": {
+            "description": "List of graph node IDs",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "maxItems": 500,
+            "title": "Nodes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ],
+        "title": "GNNInspectRequest",
+        "type": "object"
+      },
+      "GNNInspectResponse": {
+        "description": "GNN representations including attention coefficients and projected hidden embeddings.",
+        "properties": {
+          "attention_weights": {
+            "description": "Attention coefficients per directed edge",
+            "items": {
+              "type": "object"
+            },
+            "title": "Attention Weights",
+            "type": "array"
+          },
+          "embeddings_2d": {
+            "additionalProperties": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "description": "2D PCA projection of hidden layer embeddings",
+            "title": "Embeddings 2D",
+            "type": "object"
+          },
+          "model_type": {
+            "description": "Inspected model architecture name",
+            "title": "Model Type",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "What the model is and is not, in plain language",
+            "title": "Note",
+            "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "saliency_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Node saliency gradients [0, 1]",
+            "title": "Saliency Scores",
+            "type": "object"
+          },
+          "saliency_status": {
+            "default": "computed",
+            "description": "'unavailable' means the gradients vanished; saliency_scores is then empty",
+            "enum": [
+              "computed",
+              "uniform",
+              "unavailable"
+            ],
+            "title": "Saliency Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model_type",
+          "saliency_scores"
+        ],
+        "title": "GNNInspectResponse",
+        "type": "object"
+      },
+      "GraphMetadata": {
+        "description": "Fundamental topological invariants derived from the parsed NetworkX graph.",
+        "properties": {
+          "density": {
+            "description": "Graph density: 2|E| / (|V|(|V|-1)) in [0, 1]. 0 = empty graph, 1 = complete graph.",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Density",
+            "type": "number"
+          },
+          "is_connected": {
+            "description": "True if every vertex is reachable from every other vertex via a path (i.e., beta_0 = 1).",
+            "title": "Is Connected",
+            "type": "boolean"
+          },
+          "is_planar": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True if the graph is planar (Boyer-Myrvold test). None if the test is skipped for graphs with > 1,000 edges.",
+            "title": "Is Planar"
+          },
+          "num_connected_components": {
+            "description": "beta_0: the 0th Betti number -- number of path-connected components.",
+            "minimum": 0.0,
+            "title": "Num Connected Components",
+            "type": "integer"
+          },
+          "num_edges": {
+            "description": "Cardinality of the edge set |E|.",
+            "minimum": 0.0,
+            "title": "Num Edges",
+            "type": "integer"
+          },
+          "num_nodes": {
+            "description": "Cardinality of the vertex set |V|.",
+            "minimum": 0.0,
+            "title": "Num Nodes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "num_nodes",
+          "num_edges",
+          "density",
+          "is_connected",
+          "num_connected_components"
+        ],
+        "title": "GraphMetadata",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "IharaPole": {
+        "description": "Pole of the Ihara zeta function in the complex plane.",
+        "properties": {
+          "abs": {
+            "description": "Absolute modulus |u|",
+            "title": "Abs",
+            "type": "number"
+          },
+          "im": {
+            "description": "Imaginary part of pole",
+            "title": "Im",
+            "type": "number"
+          },
+          "re": {
+            "description": "Real part of pole",
+            "title": "Re",
+            "type": "number"
+          }
+        },
+        "required": [
+          "re",
+          "im",
+          "abs"
+        ],
+        "title": "IharaPole",
+        "type": "object"
+      },
+      "IharaRequest": {
+        "description": "Payload to compute the Ihara Zeta function of a graph.",
+        "properties": {
+          "input_type": {
+            "default": "edge_list",
+            "description": "Input parser mode: edge_list | formula | json",
+            "enum": [
+              "edge_list",
+              "formula",
+              "json"
+            ],
+            "title": "Input Type",
+            "type": "string"
+          },
+          "raw_data": {
+            "description": "Graph (edge list or formula)",
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Raw Data",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_data"
+        ],
+        "title": "IharaRequest",
+        "type": "object"
+      },
+      "IharaResponse": {
+        "description": "Computed Ihara Zeta function, Bass determinant, and Ramanujan certificate.",
+        "properties": {
+          "bass_polynomial_coeffs": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Bass Polynomial Coeffs",
+            "type": "array"
+          },
+          "critical_radius": {
+            "title": "Critical Radius",
+            "type": "number"
+          },
+          "cyclomatic_rank": {
+            "title": "Cyclomatic Rank",
+            "type": "integer"
+          },
+          "degree": {
+            "title": "Degree",
+            "type": "number"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "girth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Girth"
+          },
+          "is_ramanujan": {
+            "title": "Is Ramanujan",
+            "type": "boolean"
+          },
+          "is_regular": {
+            "title": "Is Regular",
+            "type": "boolean"
+          },
+          "lambda_2": {
+            "title": "Lambda 2",
+            "type": "number"
+          },
+          "latex_formula": {
+            "title": "Latex Formula",
+            "type": "string"
+          },
+          "num_edges": {
+            "title": "Num Edges",
+            "type": "integer"
+          },
+          "num_vertices": {
+            "title": "Num Vertices",
+            "type": "integer"
+          },
+          "poles": {
+            "items": {
+              "$ref": "#/components/schemas/IharaPole"
+            },
+            "title": "Poles",
+            "type": "array"
+          },
+          "poles_count": {
+            "title": "Poles Count",
+            "type": "integer"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "ramanujan_bound": {
+            "title": "Ramanujan Bound",
+            "type": "number"
+          }
+        },
+        "required": [
+          "num_vertices",
+          "num_edges",
+          "cyclomatic_rank",
+          "bass_polynomial_coeffs",
+          "is_regular",
+          "degree",
+          "is_ramanujan",
+          "ramanujan_bound",
+          "critical_radius",
+          "lambda_2",
+          "poles_count",
+          "poles",
+          "latex_formula",
+          "explanation"
+        ],
+        "title": "IharaResponse",
+        "type": "object"
+      },
+      "JobError": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "error_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Reference id of an internal error, as logged on the server",
+            "title": "Error Id"
+          },
+          "status": {
+            "description": "The HTTP status the same failure gets from the synchronous route",
+            "title": "Status",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "detail"
+        ],
+        "title": "JobError",
+        "type": "object"
+      },
+      "JobRequest": {
+        "properties": {
+          "domain": {
+            "description": "A domain id from GET /api/v1/domains",
+            "examples": [
+              "polynomials"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "input": {
+            "description": "The request body the domain's POST route takes",
+            "examples": [
+              {
+                "input_type": "formula",
+                "raw_data": "Petersen"
+              }
+            ],
+            "title": "Input",
+            "type": "object"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "title": "JobRequest",
+        "type": "object"
+      },
+      "JobView": {
+        "properties": {
+          "cache_hit": {
+            "default": false,
+            "title": "Cache Hit",
+            "type": "boolean"
+          },
+          "complete": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "False for a degraded result (skipped, partial, timed out)",
+            "title": "Complete"
+          },
+          "created_at": {
+            "description": "Unix time",
+            "title": "Created At",
+            "type": "number"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "elapsed_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Running time so far, or in total once finished",
+            "title": "Elapsed Ms"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The domain's result once the job has succeeded",
+            "title": "Result"
+          },
+          "sequence": {
+            "description": "Increases by one at every change of state",
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "cancelled",
+              "timed_out"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "state",
+          "sequence",
+          "created_at"
+        ],
+        "title": "JobView",
+        "type": "object"
+      },
+      "KnotRequest": {
+        "description": "Payload for Knot Theory computations.",
+        "properties": {
+          "formula": {
+            "description": "Knot formula, e.g., T_3_2",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "formula"
+        ],
+        "title": "KnotRequest",
+        "type": "object"
+      },
+      "KnotResponse": {
+        "description": "Response containing 3D coordinates and topological invariants of a knot.",
+        "properties": {
+          "alexander_polynomial": {
+            "default": "",
+            "description": "Alexander polynomial Delta(t) of the knot",
+            "title": "Alexander Polynomial",
+            "type": "string"
+          },
+          "bridge_index": {
+            "default": 1,
+            "description": "Bridge index min(p, q)",
+            "title": "Bridge Index",
+            "type": "integer"
+          },
+          "edges": {
+            "description": "List of [source, target] edge pairs",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "genus": {
+            "default": 0,
+            "description": "Seifert genus g = (p-1)(q-1)/2",
+            "title": "Genus",
+            "type": "integer"
+          },
+          "invariants": {
+            "description": "Knot invariants (crossing_number, p, q, type, writhe)",
+            "title": "Invariants",
+            "type": "object"
+          },
+          "nodes": {
+            "description": "List of nodes with id, fx, fy, fz",
+            "items": {
+              "type": "object"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "saliency_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Local entanglement saliency scores mapping node ID to [0.0, 1.0].",
+            "title": "Saliency Scores",
+            "type": "object"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "invariants",
+          "saliency_scores"
+        ],
+        "title": "KnotResponse",
+        "type": "object"
+      },
+      "LabInfo": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/LabStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "category",
+          "description",
+          "steps"
+        ],
+        "title": "LabInfo",
+        "type": "object"
+      },
+      "LabStep": {
+        "properties": {
+          "answer_kind": {
+            "enum": [
+              "number",
+              "boolean"
+            ],
+            "title": "Answer Kind",
+            "type": "string"
+          },
+          "domain": {
+            "description": "Domain to open",
+            "title": "Domain",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "request": {
+            "description": "The input to open it with",
+            "title": "Request",
+            "type": "object"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          },
+          "theory": {
+            "title": "Theory",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "theory",
+          "task",
+          "domain",
+          "request",
+          "question",
+          "answer_kind"
+        ],
+        "title": "LabStep",
+        "type": "object"
+      },
+      "ManifoldRequest": {
+        "description": "Payload for Manifold computations.",
+        "properties": {
+          "deformation": {
+            "default": "none",
+            "description": "Deformation type",
+            "enum": [
+              "none",
+              "stretch",
+              "ripple"
+            ],
+            "title": "Deformation",
+            "type": "string"
+          },
+          "deleted_nodes": {
+            "description": "Node IDs to excise from the mesh",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 1024,
+            "title": "Deleted Nodes",
+            "type": "array"
+          },
+          "expr_x": {
+            "default": "",
+            "description": "Custom parametric equation for X(u, v)",
+            "maxLength": 500,
+            "title": "Expr X",
+            "type": "string"
+          },
+          "expr_y": {
+            "default": "",
+            "description": "Custom parametric equation for Y(u, v)",
+            "maxLength": 500,
+            "title": "Expr Y",
+            "type": "string"
+          },
+          "expr_z": {
+            "default": "",
+            "description": "Custom parametric equation for Z(u, v)",
+            "maxLength": 500,
+            "title": "Expr Z",
+            "type": "string"
+          },
+          "parameter_t": {
+            "default": 0.0,
+            "description": "Morphing parameter t",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "Parameter T",
+            "type": "number"
+          },
+          "resolution": {
+            "default": 15,
+            "description": "Resolution of the parametric grid",
+            "maximum": 32.0,
+            "minimum": 4.0,
+            "title": "Resolution",
+            "type": "integer"
+          },
+          "shape": {
+            "description": "Manifold shape: 'Sphere', 'Torus', or 'Custom'",
+            "enum": [
+              "Sphere",
+              "Torus",
+              "Custom",
+              "sphere",
+              "torus",
+              "custom"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "u_max": {
+            "default": 6.28318,
+            "description": "Maximum value for u",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "U Max",
+            "type": "number"
+          },
+          "u_min": {
+            "default": 0.0,
+            "description": "Minimum value for u",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "U Min",
+            "type": "number"
+          },
+          "v_max": {
+            "default": 6.28318,
+            "description": "Maximum value for v",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "V Max",
+            "type": "number"
+          },
+          "v_min": {
+            "default": 0.0,
+            "description": "Minimum value for v",
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "title": "V Min",
+            "type": "number"
+          }
+        },
+        "required": [
+          "shape"
+        ],
+        "title": "ManifoldRequest",
+        "type": "object"
+      },
+      "ManifoldResponse": {
+        "description": "Response containing 3D coordinates and invariants of a manifold mesh.",
+        "properties": {
+          "edges": {
+            "description": "List of [source, target] edge pairs",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "faces": {
+            "description": "List of [node_i, node_j, node_k] triangular faces",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Faces",
+            "type": "array"
+          },
+          "gaussian_curvature": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Discrete Gaussian curvature K_i per vertex",
+            "title": "Gaussian Curvature",
+            "type": "object"
+          },
+          "harmonics": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "2nd non-zero eigenvector of the Combinatorial Laplacian",
+            "title": "Harmonics",
+            "type": "object"
+          },
+          "invariants": {
+            "description": "Manifold invariants (vertices, edges, euler_characteristic)",
+            "title": "Invariants",
+            "type": "object"
+          },
+          "mean_curvature": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Discrete Mean curvature H_i per vertex",
+            "title": "Mean Curvature",
+            "type": "object"
+          },
+          "nodes": {
+            "description": "List of nodes with id, fx, fy, fz",
+            "items": {
+              "type": "object"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "faces",
+          "invariants",
+          "harmonics"
+        ],
+        "title": "ManifoldResponse",
+        "type": "object"
+      },
+      "MathRequest": {
+        "description": "Payload sent to describe a mathematical object for graph ingestion.",
+        "properties": {
+          "input_type": {
+            "description": "Parsing strategy: 'edge_list' | 'formula' | 'json'",
+            "enum": [
+              "edge_list",
+              "formula",
+              "json"
+            ],
+            "examples": [
+              "edge_list"
+            ],
+            "title": "Input Type",
+            "type": "string"
+          },
+          "raw_data": {
+            "description": "Raw string representation of the mathematical object",
+            "examples": [
+              "0 1\n1 2\n2 3\n3 0"
+            ],
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Raw Data",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_type",
+          "raw_data"
+        ],
+        "title": "MathRequest",
+        "type": "object"
+      },
+      "MathResponse": {
+        "description": "Standardised response returned after parsing and computing graph invariants.",
+        "properties": {
+          "edges": {
+            "description": "Edge list as [[source, target], ...] pairs.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/GraphMetadata",
+            "description": "Computed topological invariants of the graph."
+          },
+          "nodes": {
+            "description": "Sorted list of node identifiers (int or str).",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "topology": {
+            "$ref": "#/components/schemas/TopologyMetadata",
+            "description": "Spectral topological features (Laplacian)."
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "metadata",
+          "topology"
+        ],
+        "title": "MathResponse",
+        "type": "object"
+      },
+      "NarratorRequest": {
+        "description": "Payload for generating mathematical narrative commentary.",
+        "properties": {
+          "domain": {
+            "description": "Active mathematical domain",
+            "maxLength": 200,
+            "title": "Domain",
+            "type": "string"
+          },
+          "formula": {
+            "default": "",
+            "description": "Input formula or raw expression",
+            "maxLength": 500000,
+            "title": "Formula",
+            "type": "string"
+          },
+          "invariants": {
+            "description": "Invariants dictionary computed for the object",
+            "maxProperties": 200,
+            "title": "Invariants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "title": "NarratorRequest",
+        "type": "object"
+      },
+      "NarratorResponse": {
+        "description": "Structured narrative commentary explaining the mathematical structure.",
+        "properties": {
+          "key_insights": {
+            "description": "Key mathematical insights and properties observed",
+            "items": {
+              "type": "string"
+            },
+            "title": "Key Insights",
+            "type": "array"
+          },
+          "open_questions": {
+            "description": "Thought-provoking questions for mathematical discovery",
+            "items": {
+              "type": "string"
+            },
+            "title": "Open Questions",
+            "type": "array"
+          },
+          "summary": {
+            "description": "High-level synopsis of the mathematical object",
+            "title": "Summary",
+            "type": "string"
+          },
+          "theoretical_connections": {
+            "description": "Classical theorems and mathematical frameworks that apply",
+            "items": {
+              "type": "string"
+            },
+            "title": "Theoretical Connections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "key_insights",
+          "theoretical_connections",
+          "open_questions"
+        ],
+        "title": "NarratorResponse",
+        "type": "object"
+      },
+      "OracleRequest": {
+        "description": "Payload for Conjecture Oracle linear law discovery.",
+        "properties": {
+          "batch_data": {
+            "description": "List of graph invariants dictionaries",
+            "items": {
+              "type": "object"
+            },
+            "maxItems": 5000,
+            "title": "Batch Data",
+            "type": "array"
+          }
+        },
+        "required": [
+          "batch_data"
+        ],
+        "title": "OracleRequest",
+        "type": "object"
+      },
+      "OracleResponse": {
+        "description": "Response containing discovered mathematical conjectures and anomalies.",
+        "properties": {
+          "anomalies": {
+            "description": "Outlier graphs detected via Isolation Forest",
+            "items": {
+              "type": "object"
+            },
+            "title": "Anomalies",
+            "type": "array"
+          },
+          "conjectures": {
+            "description": "All discovered mathematical relationships",
+            "items": {
+              "type": "string"
+            },
+            "title": "Conjectures",
+            "type": "array"
+          },
+          "laws": {
+            "description": "The same laws, with their evidence",
+            "items": {
+              "$ref": "#/components/schemas/ConjecturedLaw"
+            },
+            "title": "Laws",
+            "type": "array"
+          },
+          "linear_conjectures": {
+            "description": "Discovered linear null-space laws",
+            "items": {
+              "type": "string"
+            },
+            "title": "Linear Conjectures",
+            "type": "array"
+          },
+          "polynomial_conjectures": {
+            "description": "Discovered non-linear polynomial cross-term laws",
+            "items": {
+              "type": "string"
+            },
+            "title": "Polynomial Conjectures",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          }
+        },
+        "title": "OracleResponse",
+        "type": "object"
+      },
+      "Polynomial": {
+        "description": "An integer polynomial in x. Coefficients are decimal strings: they can exceed 2^53.",
+        "properties": {
+          "coefficients": {
+            "description": "Exact integer coefficients, highest degree first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Coefficients",
+            "type": "array"
+          },
+          "content": {
+            "description": "Integer constant multiplying the factors",
+            "title": "Content",
+            "type": "string"
+          },
+          "degree": {
+            "title": "Degree",
+            "type": "integer"
+          },
+          "factored_latex": {
+            "description": "Factored form",
+            "title": "Factored Latex",
+            "type": "string"
+          },
+          "factors": {
+            "description": "Irreducible factors over the integers, with multiplicity",
+            "items": {
+              "$ref": "#/components/schemas/PolynomialFactor"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "latex": {
+            "description": "Expanded form",
+            "title": "Latex",
+            "type": "string"
+          }
+        },
+        "required": [
+          "degree",
+          "coefficients",
+          "latex",
+          "content",
+          "factors",
+          "factored_latex"
+        ],
+        "title": "Polynomial",
+        "type": "object"
+      },
+      "PolynomialFactor": {
+        "properties": {
+          "coefficients": {
+            "description": "The factor's integer coefficients, highest degree first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Coefficients",
+            "type": "array"
+          },
+          "degree": {
+            "title": "Degree",
+            "type": "integer"
+          },
+          "factor": {
+            "description": "An irreducible factor over the integers, in LaTeX",
+            "title": "Factor",
+            "type": "string"
+          },
+          "multiplicity": {
+            "title": "Multiplicity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "factor",
+          "coefficients",
+          "multiplicity",
+          "degree"
+        ],
+        "title": "PolynomialFactor",
+        "type": "object"
+      },
+      "PolynomialsRequest": {
+        "description": "A graph, in any of the engine's input notations.",
+        "properties": {
+          "input_type": {
+            "default": "formula",
+            "description": "Parsing strategy: 'edge_list' | 'formula' | 'json'",
+            "enum": [
+              "edge_list",
+              "formula",
+              "json"
+            ],
+            "title": "Input Type",
+            "type": "string"
+          },
+          "raw_data": {
+            "description": "The graph, e.g. K_5 or an edge list",
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Raw Data",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_data"
+        ],
+        "title": "PolynomialsRequest",
+        "type": "object"
+      },
+      "PolynomialsResponse": {
+        "description": "Exact polynomial invariants of a graph.",
+        "properties": {
+          "characteristic_polynomial": {
+            "$ref": "#/components/schemas/Polynomial",
+            "description": "det(xI - A), A the adjacency matrix"
+          },
+          "chromatic_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Least k with P(G, k) > 0",
+            "title": "Chromatic Number"
+          },
+          "chromatic_polynomial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Polynomial"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "P(G, x): proper colourings with x colours. Null when a block is too large."
+          },
+          "exactness": {
+            "const": "exact",
+            "default": "exact",
+            "enum": [
+              "exact"
+            ],
+            "title": "Exactness",
+            "type": "string"
+          },
+          "laplacian_polynomial": {
+            "$ref": "#/components/schemas/Polynomial",
+            "description": "det(xI - L), L = D - A the Laplacian"
+          },
+          "note": {
+            "default": "",
+            "description": "Caveats, in plain language",
+            "title": "Note",
+            "type": "string"
+          },
+          "num_edges": {
+            "title": "Num Edges",
+            "type": "integer"
+          },
+          "num_vertices": {
+            "title": "Num Vertices",
+            "type": "integer"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "spanning_trees": {
+            "description": "Number of spanning trees (matrix-tree theorem), as a decimal string",
+            "title": "Spanning Trees",
+            "type": "string"
+          },
+          "status": {
+            "default": "ok",
+            "description": "'partial' when the chromatic polynomial was skipped",
+            "enum": [
+              "ok",
+              "partial"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "num_vertices",
+          "num_edges",
+          "characteristic_polynomial",
+          "laplacian_polynomial",
+          "spanning_trees"
+        ],
+        "title": "PolynomialsResponse",
+        "type": "object"
+      },
+      "ProvenanceInfo": {
+        "description": "How a value was computed, and how far it can be trusted.",
+        "properties": {
+          "algorithm": {
+            "description": "What was computed and how",
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "complexity": {
+            "default": "",
+            "description": "Asymptotic cost",
+            "title": "Complexity",
+            "type": "string"
+          },
+          "error_bound": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Upper bound on the absolute error of every float; null: none claimed",
+            "title": "Error Bound"
+          },
+          "exactness": {
+            "description": "exact: the true answer (a float is the true value rounded for display); numeric: floating-point, within error_bound when one is given; heuristic: no guarantee",
+            "enum": [
+              "exact",
+              "numeric",
+              "heuristic"
+            ],
+            "title": "Exactness",
+            "type": "string"
+          },
+          "libraries": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Library versions the result depends on",
+            "title": "Libraries",
+            "type": "object"
+          },
+          "note": {
+            "default": "",
+            "description": "Caveats, in plain language",
+            "title": "Note",
+            "type": "string"
+          },
+          "parts": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ProvenanceInfo"
+            },
+            "description": "Provenance of individual fields or groups, where it differs from the whole",
+            "title": "Parts",
+            "type": "object"
+          },
+          "seconds": {
+            "default": 0.0,
+            "description": "Wall-clock time of the computation",
+            "title": "Seconds",
+            "type": "number"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Random seed of a sampled result: send it back to get the same result",
+            "title": "Seed"
+          },
+          "status": {
+            "default": "ok",
+            "description": "Whether the whole value was computed",
+            "enum": [
+              "ok",
+              "partial",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "algorithm",
+          "exactness"
+        ],
+        "title": "ProvenanceInfo",
+        "type": "object"
+      },
+      "RicciEdge": {
+        "description": "Edge with computed Ollivier-Ricci curvature.",
+        "properties": {
+          "curvature": {
+            "title": "Curvature",
+            "type": "number"
+          },
+          "type": {
+            "description": "'cluster' (k > 0.1), 'flat' (-0.1 <= k <= 0.1), or 'bottleneck' (k < -0.1)",
+            "title": "Type",
+            "type": "string"
+          },
+          "u": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "U"
+          },
+          "v": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "V"
+          }
+        },
+        "required": [
+          "u",
+          "v",
+          "curvature",
+          "type"
+        ],
+        "title": "RicciEdge",
+        "type": "object"
+      },
+      "RicciRequest": {
+        "description": "Payload to compute Ollivier-Ricci curvature on a graph.",
+        "properties": {
+          "alpha": {
+            "default": 0.0,
+            "description": "Idleness parameter in [0, 1) for lazy random walk measure",
+            "exclusiveMaximum": 1.0,
+            "minimum": 0.0,
+            "title": "Alpha",
+            "type": "number"
+          },
+          "input_type": {
+            "default": "edge_list",
+            "description": "Input parser mode",
+            "enum": [
+              "edge_list",
+              "formula",
+              "json"
+            ],
+            "title": "Input Type",
+            "type": "string"
+          },
+          "raw_data": {
+            "description": "Graph (edge list or formula)",
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Raw Data",
+            "type": "string"
+          }
+        },
+        "required": [
+          "raw_data"
+        ],
+        "title": "RicciRequest",
+        "type": "object"
+      },
+      "RicciResponse": {
+        "description": "Ollivier-Ricci curvature spectrum and network bottleneck geometry.",
+        "properties": {
+          "average_curvature": {
+            "title": "Average Curvature",
+            "type": "number"
+          },
+          "bottlenecks": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Bottlenecks",
+            "type": "array"
+          },
+          "clusters": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Clusters",
+            "type": "array"
+          },
+          "diameter": {
+            "title": "Diameter",
+            "type": "integer"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/RicciEdge"
+            },
+            "title": "Edges",
+            "type": "array"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "max_curvature": {
+            "title": "Max Curvature",
+            "type": "number"
+          },
+          "min_curvature": {
+            "title": "Min Curvature",
+            "type": "number"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          }
+        },
+        "required": [
+          "edges",
+          "average_curvature",
+          "min_curvature",
+          "max_curvature",
+          "bottlenecks",
+          "clusters",
+          "diameter",
+          "explanation"
+        ],
+        "title": "RicciResponse",
+        "type": "object"
+      },
+      "RuntimeView": {
+        "properties": {
+          "busy": {
+            "title": "Busy",
+            "type": "integer"
+          },
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "job_timeout_sec": {
+            "title": "Job Timeout Sec",
+            "type": "number"
+          },
+          "jobs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Jobs",
+            "type": "object"
+          },
+          "max_waiting": {
+            "title": "Max Waiting",
+            "type": "integer"
+          },
+          "mode": {
+            "enum": [
+              "processes",
+              "threads"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "rejected": {
+            "title": "Rejected",
+            "type": "integer"
+          },
+          "request_timeout_sec": {
+            "title": "Request Timeout Sec",
+            "type": "number"
+          },
+          "restarts": {
+            "title": "Restarts",
+            "type": "integer"
+          },
+          "starting": {
+            "description": "Workers still starting (importing their libraries) or being replaced",
+            "title": "Starting",
+            "type": "integer"
+          },
+          "timed_out": {
+            "title": "Timed Out",
+            "type": "integer"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          },
+          "workers": {
+            "title": "Workers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "workers",
+          "starting",
+          "busy",
+          "waiting",
+          "max_waiting",
+          "completed",
+          "failed",
+          "timed_out",
+          "cancelled",
+          "rejected",
+          "restarts",
+          "request_timeout_sec",
+          "job_timeout_sec",
+          "jobs"
+        ],
+        "title": "RuntimeView",
+        "type": "object"
+      },
+      "SaveExplorationRequest": {
+        "properties": {
+          "domain": {
+            "description": "Domain id",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Domain",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "description": "What to call it in lists",
+            "maxLength": 200,
+            "title": "Label",
+            "type": "string"
+          },
+          "request": {
+            "description": "The domain's input, as sent to compute it",
+            "title": "Request",
+            "type": "object"
+          }
+        },
+        "required": [
+          "domain",
+          "request"
+        ],
+        "title": "SaveExplorationRequest",
+        "type": "object"
+      },
+      "SessionDetail": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "exploration_count": {
+            "title": "Exploration Count",
+            "type": "integer"
+          },
+          "explorations": {
+            "items": {
+              "$ref": "#/components/schemas/Exploration"
+            },
+            "title": "Explorations",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "shared": {
+            "description": "Saved before workspaces existed: visible to every caller",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "exploration_count",
+          "shared",
+          "explorations"
+        ],
+        "title": "SessionDetail",
+        "type": "object"
+      },
+      "SessionInfo": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "number"
+          },
+          "exploration_count": {
+            "title": "Exploration Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "shared": {
+            "description": "Saved before workspaces existed: visible to every caller",
+            "title": "Shared",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "exploration_count",
+          "shared"
+        ],
+        "title": "SessionInfo",
+        "type": "object"
+      },
+      "TDARequest": {
+        "description": "Payload for Topological Data Analysis (Persistent Homology) computations.",
+        "properties": {
+          "noise_level": {
+            "default": 0.15,
+            "description": "Std. dev. of Gaussian coordinate noise",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Noise Level",
+            "type": "number"
+          },
+          "num_points": {
+            "default": 150,
+            "description": "Number of sample points",
+            "maximum": 600.0,
+            "minimum": 3.0,
+            "title": "Num Points",
+            "type": "integer"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Random seed; omitted, a fresh one is drawn and reported in the provenance",
+            "title": "Seed"
+          },
+          "shape": {
+            "default": "noisy_circle",
+            "description": "Point cloud shape: 'noisy_circle', 'noisy_sphere', or 'random_noise'",
+            "maxLength": 200,
+            "title": "Shape",
+            "type": "string"
+          }
+        },
+        "title": "TDARequest",
+        "type": "object"
+      },
+      "TDAResponse": {
+        "description": "Response containing 3D coordinates and persistence barcodes.",
+        "properties": {
+          "barcodes": {
+            "additionalProperties": {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "description": "Persistence barcodes for H0 and H1 with [birth, death] pairs",
+            "title": "Barcodes",
+            "type": "object"
+          },
+          "nodes": {
+            "description": "List of nodes with id, fx, fy, fz",
+            "items": {
+              "type": "object"
+            },
+            "title": "Nodes",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          }
+        },
+        "required": [
+          "nodes",
+          "barcodes"
+        ],
+        "title": "TDAResponse",
+        "type": "object"
+      },
+      "TopologyMetadata": {
+        "description": "Spectral and topological features computed from the graph's Laplacian and Simplicial Complex.",
+        "properties": {
+          "algebraic_connectivity": {
+            "description": "Second smallest eigenvalue of the Laplacian (algebraic connectivity).",
+            "title": "Algebraic Connectivity",
+            "type": "number"
+          },
+          "betti_numbers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Betti numbers (beta_0, beta_1, beta_2) of the clique complex. None when homology_status is 'skipped' or 'failed' - never a guess.",
+            "title": "Betti Numbers"
+          },
+          "cheeger_bounds": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Cheeger inequality conductance bounds: {'lower': ..., 'upper': ...}.",
+            "title": "Cheeger Bounds",
+            "type": "object"
+          },
+          "fiedler_vector": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Fiedler vector mapping node ID to its float value.",
+            "title": "Fiedler Vector",
+            "type": "object"
+          },
+          "graph_family": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Classification of graph family properties (is_tree, is_bipartite, is_eulerian, girth, etc.).",
+            "title": "Graph Family",
+            "type": "object"
+          },
+          "h1_generators": {
+            "description": "Independent 1-cycle generators representing topological holes.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "H1 Generators",
+            "type": "array"
+          },
+          "heat_kernel_signatures": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "number"
+              },
+              "type": "object"
+            },
+            "description": "Multi-scale Heat Kernel Signatures at diffusion timescales t=0.1, t=1.0, t=10.0.",
+            "title": "Heat Kernel Signatures",
+            "type": "object"
+          },
+          "homology_note": {
+            "default": "",
+            "description": "Caveats about the homology computation, in plain language.",
+            "title": "Homology Note",
+            "type": "string"
+          },
+          "homology_status": {
+            "default": "computed",
+            "description": "Whether betti_numbers were computed, skipped for size, or failed.",
+            "enum": [
+              "computed",
+              "skipped",
+              "failed"
+            ],
+            "title": "Homology Status",
+            "type": "string"
+          },
+          "ihara_zeta": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ihara zeta polynomial, poles, and Ramanujan expander verification.",
+            "title": "Ihara Zeta"
+          },
+          "laplacian_eigenvalues": {
+            "description": "Sorted eigenvalues of the Laplacian matrix.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Laplacian Eigenvalues",
+            "type": "array"
+          },
+          "normalized_eigenvalues": {
+            "description": "Sorted eigenvalues of the normalized Laplacian L_norm = D^{-1/2} L D^{-1/2}.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Normalized Eigenvalues",
+            "type": "array"
+          },
+          "ricci_curvature": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Discrete Ollivier-Ricci edge curvature and bottleneck analysis.",
+            "title": "Ricci Curvature"
+          },
+          "saliency_method": {
+            "default": "",
+            "description": "Exact definition of the saliency score.",
+            "title": "Saliency Method",
+            "type": "string"
+          },
+          "saliency_note": {
+            "default": "",
+            "description": "Caveats about the saliency scores (e.g. uniform on regular graphs).",
+            "title": "Saliency Note",
+            "type": "string"
+          },
+          "saliency_scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Structural saliency scores mapping node ID to a float between 0.0 and 1.0.",
+            "title": "Saliency Scores",
+            "type": "object"
+          },
+          "spectral_gap": {
+            "default": 0.0,
+            "description": "Normalized spectral gap nu_1 (rate of convergence of random walk).",
+            "title": "Spectral Gap",
+            "type": "number"
+          },
+          "torsion": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Torsion of H0, H1 and H2 with integer coefficients: the orders of their finite cyclic summands. [[], [2], []] means that H1 contains Z/2. None when betti_numbers is.",
+            "title": "Torsion"
+          },
+          "triangles": {
+            "description": "2-simplices (triangles) forming the 2-skeleton of the clique complex.",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Triangles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "laplacian_eigenvalues",
+          "fiedler_vector",
+          "algebraic_connectivity",
+          "betti_numbers",
+          "saliency_scores"
+        ],
+        "title": "TopologyMetadata",
+        "type": "object"
+      },
+      "TropicalRequest": {
+        "description": "Payload to analyze a polynomial under tropical geometry.",
+        "properties": {
+          "formula": {
+            "description": "Polynomial in x and y, e.g., 'y**2 - x**3 - x - 1'",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Formula",
+            "type": "string"
+          }
+        },
+        "required": [
+          "formula"
+        ],
+        "title": "TropicalRequest",
+        "type": "object"
+      },
+      "TropicalResponse": {
+        "description": "Newton polygon, Pick's theorem genus, and tropical corner locus.",
+        "properties": {
+          "area": {
+            "title": "Area",
+            "type": "number"
+          },
+          "boundary_points_count": {
+            "title": "Boundary Points Count",
+            "type": "integer"
+          },
+          "corner_vertices": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Corner Vertices",
+            "type": "array"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "interior_lattice_points": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Interior Lattice Points",
+            "type": "array"
+          },
+          "latex_summary": {
+            "title": "Latex Summary",
+            "type": "string"
+          },
+          "monomials": {
+            "items": {
+              "type": "object"
+            },
+            "title": "Monomials",
+            "type": "array"
+          },
+          "newton_polygon_vertices": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Newton Polygon Vertices",
+            "type": "array"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "tropical_genus": {
+            "title": "Tropical Genus",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "formula",
+          "monomials",
+          "newton_polygon_vertices",
+          "area",
+          "boundary_points_count",
+          "interior_lattice_points",
+          "tropical_genus",
+          "corner_vertices",
+          "latex_summary",
+          "explanation"
+        ],
+        "title": "TropicalResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WLRequest": {
+        "description": "Payload for Weisfeiler-Lehman Isomorphism Test.",
+        "properties": {
+          "formula1": {
+            "description": "First graph formula or edge list",
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Formula1",
+            "type": "string"
+          },
+          "formula2": {
+            "description": "Second graph formula or edge list",
+            "maxLength": 500000,
+            "minLength": 1,
+            "title": "Formula2",
+            "type": "string"
+          }
+        },
+        "required": [
+          "formula1",
+          "formula2"
+        ],
+        "title": "WLRequest",
+        "type": "object"
+      },
+      "WLResponse": {
+        "description": "Response containing two graphs and their WL color steps.",
+        "properties": {
+          "graph1_edges": {
+            "description": "List of edges for Graph 1",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Graph1 Edges",
+            "type": "array"
+          },
+          "graph1_nodes": {
+            "description": "List of nodes for Graph 1 with id, fx, fy, fz optional",
+            "items": {
+              "type": "object"
+            },
+            "title": "Graph1 Nodes",
+            "type": "array"
+          },
+          "graph2_edges": {
+            "description": "List of edges for Graph 2",
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Graph2 Edges",
+            "type": "array"
+          },
+          "graph2_nodes": {
+            "description": "List of nodes for Graph 2 with id, fx, fy, fz optional",
+            "items": {
+              "type": "object"
+            },
+            "title": "Graph2 Nodes",
+            "type": "array"
+          },
+          "is_isomorphic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exact isomorphism verdict (VF2++). None if the graphs were too large to check exactly.",
+            "title": "Is Isomorphic"
+          },
+          "isomorphism_method": {
+            "default": "",
+            "description": "How the exact verdict was reached, in plain language",
+            "title": "Isomorphism Method",
+            "type": "string"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProvenanceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this result was computed"
+          },
+          "wl_indistinguishable": {
+            "description": "True when 1-WL colour refinement stabilised without separating the graphs. This is NOT a proof of isomorphism (e.g. C_6 vs C_3 + C_3).",
+            "title": "Wl Indistinguishable",
+            "type": "boolean"
+          },
+          "wl_steps1": {
+            "description": "WL color evolution for Graph 1",
+            "items": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Wl Steps1",
+            "type": "array"
+          },
+          "wl_steps2": {
+            "description": "WL color evolution for Graph 2",
+            "items": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Wl Steps2",
+            "type": "array"
+          }
+        },
+        "required": [
+          "graph1_nodes",
+          "graph1_edges",
+          "graph2_nodes",
+          "graph2_edges",
+          "wl_steps1",
+          "wl_steps2",
+          "wl_indistinguishable"
+        ],
+        "title": "WLResponse",
+        "type": "object"
+      },
+      "WorkspaceInfo": {
+        "properties": {
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "subtitle": {
+            "title": "Subtitle",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "subtitle",
+          "icon",
+          "color",
+          "order"
+        ],
+        "title": "WorkspaceInfo",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Multi-domain mathematical engine providing exact symbolic computation, spectral topology, persistent homology, and conjecture discovery.",
+    "title": "Visual Mathematical Discovery Engine",
+    "version": "0.3.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/cache/clear": {
+      "post": {
+        "description": "Flushes the entire LRU cache.",
+        "operationId": "clear_cache",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Clear Cache",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Purge all cached mathematical computations",
+        "tags": [
+          "Computation Cache"
+        ]
+      }
+    },
+    "/api/v1/cache/stats": {
+      "get": {
+        "description": "Returns real-time cache sizing, hit counts, miss counts, and hit ratio.",
+        "operationId": "get_cache_stats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Cache Stats",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get calculation cache telemetry and hit ratio",
+        "tags": [
+          "Computation Cache"
+        ]
+      }
+    },
+    "/api/v1/domains": {
+      "get": {
+        "description": "Every domain the engine serves, in sidebar order for those with a workspace.",
+        "operationId": "list_domains",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DomainManifest"
+                  },
+                  "title": "Response List Domains",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the registered domains",
+        "tags": [
+          "Domains"
+        ]
+      }
+    },
+    "/api/v1/domains/batch": {
+      "post": {
+        "description": "Samples random Erdos-Renyi graphs and tabulates their invariants for statistical exploration.\n\nReturns `num_samples` random graphs with vertex and edge counts, density, algebraic connectivity and Betti numbers. The samples are random, so responses are never cached. The same ensemble can be streamed sample by sample from GET /api/v1/stream-batch.",
+        "operationId": "compute_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Batch Ensemble Explorer",
+        "tags": [
+          "Machine Discovery"
+        ]
+      }
+    },
+    "/api/v1/domains/certificates": {
+      "post": {
+        "description": "A short, checkable proof of every yes/no invariant: connected, acyclic, bipartite, Eulerian, regular, chordal, planar.\n\nEach answer comes with a witness that settles it: a spanning tree or a set of vertices that no edge leaves, a two-colouring or an odd cycle, a drawing (the order of the edges around each vertex) or a subdivision of K5 or K3,3, and so on. Every witness is checked from the definition, by code that shares nothing with the search, before it is returned.",
+        "operationId": "compute_certificates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CertificatesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificatesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Graph Certificates",
+        "tags": [
+          "Combinatorics"
+        ]
+      }
+    },
+    "/api/v1/domains/circuit": {
+      "post": {
+        "description": "Parses a Boolean formula into a gate DAG and reports its depth, size and critical path.\n\nOperators, by precedence: NOT (`not`, `~`, `!`, `¬`) > AND (`and`, `&`, `&&`, `∧`) > XOR (`xor`, `^`, `⊕`) > OR (`or`, `|`, `||`, `∨`); parentheses group. Variables are identifiers such as `a` or `x1`.",
+        "operationId": "compute_circuit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircuitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircuitResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Boolean Circuit Complexity",
+        "tags": [
+          "Complexity Theory"
+        ]
+      }
+    },
+    "/api/v1/domains/gnn": {
+      "post": {
+        "description": "Attention weights, 2D embeddings and gradient saliency from an untrained, fixed-seed graph network.\n\nThe network is untrained: the output shows how each architecture mixes information along edges, not anything learned. The seed is fixed, so the same graph always gives the same output.",
+        "operationId": "compute_gnn",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GNNInspectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GNNInspectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "GNN Playground",
+        "tags": [
+          "Machine Learning on Graphs"
+        ]
+      }
+    },
+    "/api/v1/domains/graph": {
+      "post": {
+        "description": "Laplacian spectra, Cheeger bounds, heat kernels, Betti numbers of the clique complex and graph families.\n\nAccepts an edge list (one `u v` pair per line), a formula (`K_5`, `C_6`, `P_10`, `S_6`, `B_4_2`, `G_4_5`, `ER_30_0.2` or `ER_30_0.2_7` with a seed) or node-link JSON. Returns the graph with its combinatorial and normalised Laplacian spectra, Fiedler vector, Cheeger bounds, heat-kernel signatures, Betti numbers of the clique complex, a family classification, and the Ihara zeta and Ollivier-Ricci summaries for small graphs.",
+        "operationId": "compute_graph",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MathRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MathResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Spectral Graph Theory & Simplicial Homology",
+        "tags": [
+          "Topology & Networks"
+        ]
+      }
+    },
+    "/api/v1/domains/ihara": {
+      "post": {
+        "description": "Bass determinant formula, zeta poles and a Ramanujan certificate for regular graphs.\n\nzeta_G(u)^-1 = (1 - u^2)^(|E| - |V|) det(I - Au + (D - I)u^2). Returns the polynomial's coefficients, its poles, and for regular graphs whether the graph is Ramanujan.",
+        "operationId": "compute_ihara",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IharaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IharaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Ihara Zeta Function",
+        "tags": [
+          "Mathematical Frontiers"
+        ]
+      }
+    },
+    "/api/v1/domains/isomorphism": {
+      "post": {
+        "description": "Colour refinement on two graphs, then an exact VF2++ verdict when refinement cannot separate them.\n\nEach graph is a formula (`C_6`) or an edge list. If 1-WL colour refinement separates the graphs they are certainly not isomorphic. If it does not, that proves nothing (C_6 and two triangles look alike to 1-WL), so the exact verdict decides.",
+        "operationId": "compute_isomorphism",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WLRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WLResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Weisfeiler-Lehman Graph Isomorphism",
+        "tags": [
+          "Graph Isomorphism"
+        ]
+      }
+    },
+    "/api/v1/domains/knot": {
+      "post": {
+        "description": "Torus knots T(p, q): 3D geometry, crossing number, Seifert genus, bridge index and Alexander polynomial.\n\nAccepts `T_p_q` with gcd(p, q) = 1, e.g. `T_3_2` (trefoil) or `T_5_2` (cinquefoil). The invariants of torus knots have closed forms, so every invariant returned is exact.",
+        "operationId": "compute_knot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnotResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Knot Theory & Alexander Invariants",
+        "tags": [
+          "Topology & Knots"
+        ]
+      }
+    },
+    "/api/v1/domains/oracle": {
+      "post": {
+        "description": "Finds linear and quadratic laws among invariants, tests them on held-out samples and small graphs, and flags outliers.\n\nAccepts rows of numeric invariants (as produced by the batch domain). A law is reported when it holds on every row, those held out of the search included. It is then tried on all 1,252 graphs with 1 to 7 vertices, and the smallest counterexample is given if there is one. Laws are observations about the sample, not theorems. An isolation forest flags anomalous rows.",
+        "operationId": "compute_oracle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OracleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OracleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Conjecture Oracle",
+        "tags": [
+          "Machine Discovery"
+        ]
+      }
+    },
+    "/api/v1/domains/polynomials": {
+      "post": {
+        "description": "Exact characteristic, Laplacian and chromatic polynomials, spanning trees and chromatic number.\n\nEverything is computed over the integers, so every coefficient is the true value (they are returned as strings because they can exceed 2^53). The number of spanning trees is read off the Laplacian polynomial by the matrix-tree theorem. The chromatic polynomial is computed block by block; a block that is neither a cycle nor a clique is limited to 15 vertices, and larger ones make the result partial.",
+        "operationId": "compute_polynomials",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolynomialsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolynomialsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Graph Polynomials",
+        "tags": [
+          "Algebraic Graph Theory"
+        ]
+      }
+    },
+    "/api/v1/domains/ricci": {
+      "post": {
+        "description": "Edge curvature by optimal transport between neighbourhoods; negative edges are bottlenecks.\n\nkappa(u, v) = 1 - W1(m_u, m_v), where m_x keeps mass alpha at x and spreads the rest over its neighbours. Each W1 is an exact linear programme.",
+        "operationId": "compute_ricci",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RicciRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RicciResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Ollivier-Ricci Curvature",
+        "tags": [
+          "Mathematical Frontiers"
+        ]
+      }
+    },
+    "/api/v1/domains/surface": {
+      "post": {
+        "description": "Sphere, torus or custom parametric surfaces: Euler characteristic, angle-deficit and mean curvature, harmonics.\n\nMeshes a sphere, a torus or a custom surface (x(u, v), y(u, v), z(u, v)) on a resolution x resolution grid. Returns the exact Euler characteristic of the mesh, discrete Gaussian curvature (angle deficits, so Gauss-Bonnet holds exactly), mean curvature and the second Laplacian eigenvector. Vertices can be deleted to cut holes and watch the Euler characteristic change.",
+        "operationId": "compute_surface",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManifoldRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManifoldResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Riemannian Manifolds & Curvature",
+        "tags": [
+          "Differential Geometry"
+        ]
+      }
+    },
+    "/api/v1/domains/tda": {
+      "post": {
+        "description": "Vietoris-Rips persistence barcodes (H0, H1) of a noisy circle, sphere or random cloud.\n\nSamples `num_points` points from `noisy_circle`, `noisy_sphere` or `random_noise` with Gaussian noise of standard deviation `noise_level`, then computes persistent homology. Long bars are features; short bars are noise.",
+        "operationId": "compute_tda",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TDARequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TDAResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Topological Data Analysis",
+        "tags": [
+          "Topological Data Analysis"
+        ]
+      }
+    },
+    "/api/v1/domains/tropical": {
+      "post": {
+        "description": "Newton polygon, lattice points and tropical genus of a plane curve f(x, y) = 0.\n\nAccepts a polynomial in x and y. The genus of a smooth curve with this Newton polygon equals the number of interior lattice points (Baker's theorem), which is computed exactly.",
+        "operationId": "compute_tropical",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TropicalRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TropicalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Tropical Geometry",
+        "tags": [
+          "Mathematical Frontiers"
+        ]
+      }
+    },
+    "/api/v1/domains/variety": {
+      "post": {
+        "description": "The surface F(x, y, z) = 0 by marching cubes, with its singular points solved exactly.\n\nAccepts a polynomial (or elementary) expression in x, y, z and an optional parameter t. The surface is extracted numerically from a resolution^3 grid; the singular locus F = grad F = 0 is solved symbolically within a time budget, and symbolic_status says whether that finished.",
+        "operationId": "compute_variety",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlgebraicRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlgebraicResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The input cannot be computed with; `detail` says why"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Every worker is busy and the waiting line is full; retry after `Retry-After` seconds"
+          },
+          "504": {
+            "description": "The computation ran past the request time limit and was stopped; submit it as a job"
+          }
+        },
+        "summary": "Algebraic Varieties & Singularity Theory",
+        "tags": [
+          "Algebraic Geometry"
+        ]
+      }
+    },
+    "/api/v1/domains/{domain_id}": {
+      "get": {
+        "operationId": "get_domain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "domain_id",
+            "required": true,
+            "schema": {
+              "title": "Domain Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainManifest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No domain has this id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get one domain's manifest",
+        "tags": [
+          "Domains"
+        ]
+      }
+    },
+    "/api/v1/export": {
+      "post": {
+        "description": "A program that rebuilds the object and recomputes its invariants there, or a drawing of it.",
+        "operationId": "export_object",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportedFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "This input cannot be written in this format"
+          },
+          "404": {
+            "description": "No such domain, or it has no such export"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export an object to another system",
+        "tags": [
+          "Export"
+        ]
+      }
+    },
+    "/api/v1/export-python": {
+      "post": {
+        "description": "The same script as `export` with domain `graph` and format `python`, as plain text.",
+        "operationId": "export_python",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MathRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A runnable Python script reproducing the graph"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export a graph to a Python script",
+        "tags": [
+          "Export"
+        ]
+      }
+    },
+    "/api/v1/jobs": {
+      "post": {
+        "description": "Validates `input` against the domain's input schema and starts the computation, which may run for up to\nthe job time limit. Answers at once with the job (its `Location` header names it); follow it with\nGET /api/v1/jobs/{id} or its event stream.",
+        "operationId": "submit_job",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown domain"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Too many jobs are already running or waiting"
+          }
+        },
+        "summary": "Start a computation in the background",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "delete": {
+        "description": "Stops the job; if it is running, the worker process running it is stopped and replaced.",
+        "operationId": "cancel_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or expired job"
+          },
+          "409": {
+            "description": "The job has already finished"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel a job",
+        "tags": [
+          "Jobs"
+        ]
+      },
+      "get": {
+        "operationId": "get_job",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Unknown or expired job"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A job's state, and its result once finished",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/events": {
+      "get": {
+        "description": "Sends the job's current state at once, then an event at each change (the event id is the job's\n`sequence`), and a keep-alive comment while nothing changes. The last event is the finished job, with its\nresult; then the stream ends. A client reconnecting with `Last-Event-ID` gets only newer states.",
+        "operationId": "job_events",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Resume after this event (sent by reconnecting clients)",
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resume after this event (sent by reconnecting clients)",
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "One `state` event per change of state"
+          },
+          "404": {
+            "description": "Unknown or expired job"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Follow a job with Server-Sent Events",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/api/v1/labs": {
+      "get": {
+        "description": "Every lab with its steps. The answers are left out: check one with POST.",
+        "operationId": "list_labs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabInfo"
+                  },
+                  "title": "Response List Labs",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List the guided labs",
+        "tags": [
+          "Labs"
+        ]
+      }
+    },
+    "/api/v1/labs/{lab_id}/steps/{step_id}/answer": {
+      "post": {
+        "operationId": "check_answer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lab_id",
+            "required": true,
+            "schema": {
+              "title": "Lab Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "title": "Step Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such lab or step"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check the answer to a lab step",
+        "tags": [
+          "Labs"
+        ]
+      }
+    },
+    "/api/v1/narrate": {
+      "post": {
+        "description": "Generates structured notes, theoretical connections and open questions for the computed invariants.",
+        "operationId": "narrate_mathematics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NarratorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NarratorResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate mathematical commentary",
+        "tags": [
+          "Mathematical Narrator"
+        ]
+      }
+    },
+    "/api/v1/runtime": {
+      "get": {
+        "operationId": "runtime_stats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Worker pool and job counters",
+        "tags": [
+          "Jobs",
+          "Meta"
+        ]
+      }
+    },
+    "/api/v1/sessions": {
+      "get": {
+        "operationId": "list_sessions",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionInfo"
+                  },
+                  "title": "Response List Sessions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the workspace's sessions",
+        "tags": [
+          "Sessions"
+        ]
+      },
+      "post": {
+        "operationId": "create_session",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create a session",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}": {
+      "delete": {
+        "operationId": "delete_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete a session and its explorations",
+        "tags": [
+          "Sessions"
+        ]
+      },
+      "get": {
+        "operationId": "get_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A session and its explorations",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}/explorations": {
+      "post": {
+        "operationId": "save_exploration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveExplorationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Exploration"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save an exploration",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/{session_id}/explorations/{exploration_id}": {
+      "delete": {
+        "operationId": "delete_exploration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "exploration_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
+              "title": "Exploration Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-workspace-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Key"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete an exploration",
+        "tags": [
+          "Sessions"
+        ]
+      }
+    },
+    "/api/v1/stream-batch": {
+      "get": {
+        "description": "Streams evaluated graph invariant vectors one by one via Server-Sent Events (SSE).",
+        "operationId": "stream_batch",
+        "parameters": [
+          {
+            "description": "Total number of graphs to generate and stream",
+            "in": "query",
+            "name": "num_samples",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "description": "Total number of graphs to generate and stream",
+              "maximum": 500,
+              "minimum": 5,
+              "title": "Num Samples",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Ensemble seed; omitted, a fresh one is drawn and sent in the meta event",
+            "in": "query",
+            "name": "seed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ensemble seed; omitted, a fresh one is drawn and sent in the meta event",
+              "title": "Seed"
+            }
+          },
+          {
+            "description": "Resume after this sample (sent by reconnecting clients)",
+            "in": "header",
+            "name": "last-event-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Resume after this sample (sent by reconnecting clients)",
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "meta, then one event per sample, then complete"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream random graph evaluations progressively via Server-Sent Events",
+        "tags": [
+          "Batch Dataset Explorer"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "description": "Simple liveness probe.\nReturns 200 when the service is running and core libraries are available.",
+        "operationId": "health_check",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Health Check",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Service liveness and library versions"
+          }
+        },
+        "summary": "Health check",
+        "tags": [
+          "Meta"
+        ]
+      }
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "live",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Live",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Liveness: the process answers",
+        "tags": [
+          "Meta"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "ready",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Ready",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "description": "Every worker is still starting"
+          }
+        },
+        "summary": "Readiness: at least one worker can compute",
+        "tags": [
+          "Meta"
+        ]
+      }
+    }
+  }
+}

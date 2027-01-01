@@ -5,7 +5,7 @@ import { ProfessorNotes } from "@/components/ProfessorNotes";
 import React from "react";
 import { Domain } from "@/types/domain";
 import { ManifoldResponse } from "@/lib/api";
-import GraphVisualizer, { ViewMode } from "@/components/GraphVisualizer";
+import GraphVisualizer, { NO_NODES, ViewMode } from "@/components/GraphVisualizer";
 
 export interface ManifoldResultViewProps {
   manifoldResult: ManifoldResponse;
@@ -17,7 +17,6 @@ export interface ManifoldResultViewProps {
 
 export function ManifoldResultView({
   manifoldResult,
-  domain: _domain,
   viewMode,
   setViewMode,
   onNodeRemove,
@@ -25,11 +24,11 @@ export function ManifoldResultView({
   const inv = manifoldResult.invariants;
   const rows = [
     { name: "Vertices V", value: inv.vertices, color: "#D19E4A", desc: "Mesh vertex count" },
-    { name: "Edges E", value: inv.edges, color: "#C05640", desc: "Mesh edge count" },
+    { name: "Edges E", value: inv.edges, color: "#E2806A", desc: "Mesh edge count" },
     {
       name: "Euler Characteristic",
       value: inv.euler_characteristic,
-      color: inv.euler_characteristic === 2 ? "#6B8075" : "#D19E4A",
+      color: inv.euler_characteristic === 2 ? "#8FA698" : "#D19E4A",
       desc: "χ = V − E + F  (Sphere: 2, Torus: 0)",
     },
   ];
@@ -40,11 +39,11 @@ export function ManifoldResultView({
       <div style={{ display: "flex", gap: 12 }}>
         {[
           { label: "V", value: inv.vertices, color: "#D19E4A" },
-          { label: "E", value: inv.edges, color: "#C05640" },
+          { label: "E", value: inv.edges, color: "#E2806A" },
           {
             label: "χ",
             value: inv.euler_characteristic,
-            color: inv.euler_characteristic === 2 ? "#6B8075" : "#D19E4A",
+            color: inv.euler_characteristic === 2 ? "#8FA698" : "#D19E4A",
           },
         ].map((s) => (
           <div
@@ -72,7 +71,7 @@ export function ManifoldResultView({
             </div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
@@ -101,7 +100,7 @@ export function ManifoldResultView({
                   key={h}
                   style={{
                     padding: "10px 14px",
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontWeight: 600,
                     fontSize: 10,
                     letterSpacing: "0.08em",
@@ -155,7 +154,7 @@ export function ManifoldResultView({
                     {String(row.value)}
                   </span>
                 </td>
-                <td style={{ padding: "11px 14px", color: "#888C8E", fontSize: 11, lineHeight: 1.5 }}>
+                <td style={{ padding: "11px 14px", color: "#989C9E", fontSize: 11, lineHeight: 1.5 }}>
                   {row.desc}
                 </td>
               </tr>
@@ -183,7 +182,7 @@ export function ManifoldResultView({
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 9,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
@@ -193,6 +192,8 @@ export function ManifoldResultView({
           </div>
           {/* View mode toggle */}
           <div
+            role="group"
+            aria-label="View mode"
             style={{
               display: "flex",
               background: "#1C1F21",
@@ -211,16 +212,18 @@ export function ManifoldResultView({
               return (
                 <button
                   key={mode}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setViewMode(mode)}
                   style={{
                     background: isActive
                       ? mode === "saliency"
-                        ? "#C05640"
-                        : "#6B8075"
+                        ? "#E2806A"
+                        : "#8FA698"
                       : "transparent",
                     border: "none",
                     borderRadius: 6,
-                    color: isActive ? "#E6E4DF" : "#888C8E",
+                    color: isActive ? "#141617" : "#989C9E",
                     cursor: "pointer",
                     fontSize: 10,
                     fontWeight: isActive ? 700 : 400,
@@ -240,11 +243,11 @@ export function ManifoldResultView({
         <div style={{ display: "flex", gap: 14, marginBottom: 8, flexWrap: "wrap" }}>
           {(viewMode === "saliency"
             ? [
-                { color: "#C05640", label: "+ amplitude" },
+                { color: "#E2806A", label: "+ amplitude" },
                 { color: "#D19E4A", label: "≈ nodal line" },
-                { color: "#6B8075", label: "− amplitude" },
+                { color: "#8FA698", label: "− amplitude" },
               ]
-            : [{ color: "#6B8075", label: "Mesh vertices" }]
+            : [{ color: "#8FA698", label: "Mesh vertices" }]
           ).map(({ color, label }) => (
             <span
               key={label}
@@ -253,7 +256,7 @@ export function ManifoldResultView({
                 alignItems: "center",
                 gap: 5,
                 fontSize: 9,
-                color: "#888C8E",
+                color: "#989C9E",
               }}
             >
               <span
@@ -271,8 +274,8 @@ export function ManifoldResultView({
           ))}
         </div>
         <GraphVisualizer
-          nodes={[]}
-          edges={manifoldResult.edges.map((e) => e as (string | number)[])}
+          nodes={NO_NODES}
+          edges={manifoldResult.edges as (string | number)[][]}
           knotNodes={manifoldResult.nodes}
           faces={manifoldResult.faces}
           harmonics={manifoldResult.harmonics}
@@ -303,7 +306,7 @@ export function ManifoldResultView({
             <div>
               <div
                 style={{
-                  color: "#6B8075",
+                  color: "#8FA698",
                   fontSize: 10,
                   fontWeight: 700,
                   letterSpacing: "0.1em",
@@ -312,7 +315,7 @@ export function ManifoldResultView({
               >
                 Discrete Differential Geometry & Gauss-Bonnet Theorem
               </div>
-              <div style={{ color: "#888C8E", fontSize: 11, marginTop: 2 }}>
+              <div style={{ color: "#989C9E", fontSize: 11, marginTop: 2 }}>
                 Gauss-Bonnet Integral: ∫_M K dA = 2π χ(M)
               </div>
             </div>
@@ -339,7 +342,7 @@ export function ManifoldResultView({
                 padding: "10px 14px",
               }}
             >
-              <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase", marginBottom: 4 }}>
+              <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase", marginBottom: 4 }}>
                 Gaussian Curvature K_i (Angle Deficit)
               </div>
               <div style={{ color: "#E6E4DF", fontSize: 11 }}>
@@ -354,7 +357,7 @@ export function ManifoldResultView({
                 padding: "10px 14px",
               }}
             >
-              <div style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase", marginBottom: 4 }}>
+              <div style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase", marginBottom: 4 }}>
                 Mean Curvature H_i (Laplace-Beltrami)
               </div>
               <div style={{ color: "#E6E4DF", fontSize: 11 }}>

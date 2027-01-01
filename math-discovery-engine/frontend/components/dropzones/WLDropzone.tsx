@@ -23,7 +23,7 @@ export function WLDropzone({
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div
           style={{
-            color: "#888C8E",
+            color: "#989C9E",
             fontSize: 11,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
@@ -32,6 +32,7 @@ export function WLDropzone({
           Graph A
         </div>
         <textarea
+          aria-label="Graph A"
           value={formula1}
           onChange={(e) => setFormula1(e.target.value)}
           placeholder="E.g., C_6 or paste an edge list"
@@ -59,7 +60,7 @@ export function WLDropzone({
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div
           style={{
-            color: "#888C8E",
+            color: "#989C9E",
             fontSize: 11,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
@@ -68,6 +69,7 @@ export function WLDropzone({
           Graph B
         </div>
         <textarea
+          aria-label="Graph B"
           value={formula2}
           onChange={(e) => setFormula2(e.target.value)}
           placeholder="E.g., C_6 or paste an edge list"

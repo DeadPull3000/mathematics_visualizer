@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mde-client"
+version = "0.1.0"
+description = "Notebook client for the Visual Mathematical Discovery Engine: compute, read provenance, open share links."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = []
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mde_client"]

@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "math-discovery-engine"
+version = "0.3.0"
+description = "Backend of the Visual Mathematical Discovery Engine: serves the mathcore library over HTTP."
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "mathcore[gnn]",
+    "fastapi>=0.115.5",
+    "uvicorn[standard]>=0.32.1",
+    "pydantic>=2.9.2",
+    "pydantic-settings>=2.7",
+    "networkx>=3.4.2",
+    "numpy>=2.1.3",
+    "alembic>=1.14",
+    "prometheus-client>=0.21",
+]
+
+[project.optional-dependencies]
+otel = ["opentelemetry-sdk>=1.30", "opentelemetry-exporter-otlp-proto-http>=1.30"]
+
+[project.scripts]
+mde-server = "mde.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "pytest-cov>=7",
+    "httpx>=0.28.1",
+    # The otel extra, so its code is type-checked and tested.
+    "opentelemetry-sdk>=1.30",
+    "opentelemetry-exporter-otlp-proto-http>=1.30",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mde"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+
+[tool.coverage.run]
+source = ["mde"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+skip_covered = true

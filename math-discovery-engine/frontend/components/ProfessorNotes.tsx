@@ -9,34 +9,39 @@ interface ProfessorNotesProps {
   formula?: string;
 }
 
+function narratorRequestKey(domain: string, invariantsJson: string, formula: string | undefined, reloads: number) {
+  return JSON.stringify([domain, invariantsJson, formula ?? "", reloads]);
+}
+
 export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesProps) {
   const [data, setData] = useState<NarratorResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The request that finished last. Until it matches the current request, the notes are loading.
+  const [settled, setSettled] = useState<{ key: string; error: string | null } | null>(null);
+  const [reloads, setReloads] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const fetchNotes = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await processNarrator({
-        domain,
-        invariants,
-        formula: formula ?? "",
-      });
-      setData(res);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load commentary");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const invariantsJson = JSON.stringify(invariants);
+  const loading = settled?.key !== narratorRequestKey(domain, invariantsJson, formula, reloads);
+  const error = loading ? null : (settled?.error ?? null);
 
   useEffect(() => {
-    fetchNotes();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [domain, JSON.stringify(invariants), formula]);
+    const key = narratorRequestKey(domain, invariantsJson, formula, reloads);
+    let cancelled = false;
+    processNarrator({ domain, invariants: JSON.parse(invariantsJson), formula: formula ?? "" })
+      .then((res) => {
+        if (cancelled) return;
+        setData(res);
+        setSettled({ key, error: null });
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setSettled({ key, error: err instanceof Error ? err.message : "Failed to load commentary" });
+      });
+    return () => {
+      cancelled = true; // a newer request (or unmount) supersedes this one
+    };
+  }, [domain, invariantsJson, formula, reloads]);
 
   const copyToClipboard = () => {
     if (!data) return;
@@ -95,7 +100,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
             >
               Professor&apos;s Notes · Mathematical Commentary
             </div>
-            <div style={{ color: "#888C8E", fontSize: 10, marginTop: 2 }}>
+            <div style={{ color: "#989C9E", fontSize: 10, marginTop: 2 }}>
               Automated analytical deconstruction of invariant spectra & topological obstructions
             </div>
           </div>
@@ -103,7 +108,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button
-            onClick={fetchNotes}
+            onClick={() => setReloads((n) => n + 1)}
             disabled={loading}
             style={{
               background: "#2C3133",
@@ -123,7 +128,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
             <button
               onClick={copyToClipboard}
               style={{
-                background: copied ? "#6B8075" : "#2C313380",
+                background: copied ? "#8FA698" : "#2C313380",
                 border: "1px solid #2C3133",
                 borderRadius: 6,
                 color: copied ? "#141617" : "#E6E4DF",
@@ -142,7 +147,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
             style={{
               background: "transparent",
               border: "none",
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 14,
               cursor: "pointer",
               padding: "2px 6px",
@@ -154,13 +159,13 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
       </div>
 
       {loading && !data && (
-        <div style={{ color: "#888C8E", fontSize: 12, padding: "12px 0", fontStyle: "italic" }}>
+        <div style={{ color: "#989C9E", fontSize: 12, padding: "12px 0", fontStyle: "italic" }}>
           Deconstructing simplicial homology, spectral bounds, and algebraic invariants...
         </div>
       )}
 
       {error && (
-        <div style={{ color: "#C05640", fontSize: 12, padding: "8px 0" }}>
+        <div style={{ color: "#E2806A", fontSize: 12, padding: "8px 0" }}>
           Error: {error}
         </div>
       )}
@@ -187,7 +192,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
           <div>
             <div
               style={{
-                color: "#6B8075",
+                color: "#8FA698",
                 fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
@@ -213,7 +218,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
                     gap: 8,
                   }}
                 >
-                  <span style={{ color: "#C05640", fontWeight: 700 }}>▸</span>
+                  <span style={{ color: "#E2806A", fontWeight: 700 }}>▸</span>
                   <span>{insight}</span>
                 </div>
               ))}
@@ -259,7 +264,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
           <div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 fontWeight: 700,
                 letterSpacing: "0.08em",
@@ -274,7 +279,7 @@ export function ProfessorNotes({ domain, invariants, formula }: ProfessorNotesPr
                 <div
                   key={idx}
                   style={{
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontSize: 11,
                     fontStyle: "italic",
                     paddingLeft: 6,

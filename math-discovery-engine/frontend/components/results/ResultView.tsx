@@ -5,6 +5,8 @@ import { Domain } from "@/types/domain";
 import { MathResponse } from "@/lib/api";
 import GraphVisualizer, { ViewMode } from "@/components/GraphVisualizer";
 import { generateLaTeXTable } from "@/lib/exportUtils";
+import { CertificatesPanel } from "@/components/CertificatesPanel";
+import { groupText } from "@/lib/graph-text";
 import { ProfessorNotes } from "@/components/ProfessorNotes";
 import { GNNPlayground } from "@/components/GNNPlayground";
 import { FrontiersInspector } from "@/components/FrontiersInspector";
@@ -27,43 +29,53 @@ export function ResultView({
   deletedEdges,
 }: ResultViewProps) {
   const m = result.metadata;
-  const densityColor = m.density > 0.7 ? "#C05640" : m.density > 0.3 ? "#D19E4A" : "#6B8075";
+  const densityColor = m.density > 0.7 ? "#E2806A" : m.density > 0.3 ? "#D19E4A" : "#8FA698";
   const densityPct = (m.density * 100).toFixed(1);
   const planarLabel =
     m.is_planar === null ? "Skipped (|E| > 1 000)" : m.is_planar ? "Yes ✓" : "No ✗";
-  const planarColor = m.is_planar === null ? "#888C8E" : m.is_planar ? "#6B8075" : "#C05640";
+  const planarColor = m.is_planar === null ? "#989C9E" : m.is_planar ? "#8FA698" : "#E2806A";
 
   const [copiedLatex, setCopiedLatex] = React.useState(false);
+  // Saliency from the GNN playground, shown instead of the default overlay until the result changes.
+  const [gnnSaliency, setGnnSaliency] = React.useState<{ result: MathResponse; scores: Record<string, number> } | null>(null);
+  const playgroundSaliency = gnnSaliency?.result === result ? gnnSaliency.scores : null;
+  // betti_numbers is null when exact homology was skipped (complex too large) or failed.
+  // Show "—" in that case: a missing value must never be displayed as a 0.
+  const homologyKnown = Array.isArray(result.topology?.betti_numbers);
   const betti = result.topology?.betti_numbers ?? [];
+  const bettiText = (i: number): string => (homologyKnown ? String(betti[i] ?? 0) : "—");
   const beta1 = betti[1] ?? 0;
   const beta2 = betti[2] ?? 0;
+  const group = (i: number): string => groupText(betti[i] ?? 0, result.topology?.torsion?.[i]);
+  const unknownColor = "#989C9E";
+  const homologyNote = result.topology?.homology_note ?? "";
 
   const rows = [
     { name: "Vertices |V|", value: m.num_nodes, color: "#D19E4A", desc: "Cardinality of the vertex set" },
-    { name: "Edges |E|", value: m.num_edges, color: "#C05640", desc: "Cardinality of the edge set" },
+    { name: "Edges |E|", value: m.num_edges, color: "#E2806A", desc: "Cardinality of the edge set" },
     {
       name: "Connected",
       value: m.is_connected ? "Yes ✓" : "No ✗",
-      color: m.is_connected ? "#6B8075" : "#C05640",
+      color: m.is_connected ? "#8FA698" : "#E2806A",
       desc: "All vertices reachable from each other",
     },
     {
       name: "β₀ Components",
       value: m.num_connected_components,
-      color: m.num_connected_components === 1 ? "#6B8075" : "#D19E4A",
+      color: m.num_connected_components === 1 ? "#8FA698" : "#D19E4A",
       desc: "0th Betti number — path-connected components",
     },
     {
       name: "β₁ Cycles (Holes)",
-      value: beta1,
-      color: beta1 === 0 ? "#888C8E" : "#C05640",
-      desc: "1st Betti number — 1D loops / tunnels",
+      value: bettiText(1),
+      color: !homologyKnown || beta1 === 0 ? unknownColor : "#E2806A",
+      desc: homologyKnown ? `1st Betti number — 1D loops / tunnels; H₁ ≅ ${group(1)}` : "Not computed — see the homology note",
     },
     {
       name: "β₂ Voids (Bubbles)",
-      value: beta2,
-      color: beta2 === 0 ? "#888C8E" : "#D19E4A",
-      desc: "2nd Betti number — 2D enclosed voids",
+      value: bettiText(2),
+      color: !homologyKnown || beta2 === 0 ? unknownColor : "#D19E4A",
+      desc: homologyKnown ? `2nd Betti number — 2D enclosed voids; H₂ ≅ ${group(2)}` : "Not computed — see the homology note",
     },
     { name: "Density", value: `${densityPct}%`, color: densityColor, desc: "2|E| / (|V|(|V|−1))  ∈ [0, 1]" },
     { name: "Planar", value: planarLabel, color: planarColor, desc: "Boyer–Myrvold planarity test" },
@@ -75,8 +87,8 @@ export function ResultView({
       <div style={{ display: "flex", gap: 12 }}>
         {[
           { label: "Nodes", value: m.num_nodes, color: "#D19E4A" },
-          { label: "Edges", value: m.num_edges, color: "#C05640" },
-          { label: "Components", value: m.num_connected_components, color: "#6B8075" },
+          { label: "Edges", value: m.num_edges, color: "#E2806A" },
+          { label: "Components", value: m.num_connected_components, color: "#8FA698" },
         ].map((s) => (
           <div
             key={s.label}
@@ -103,7 +115,7 @@ export function ResultView({
             </div>
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 10,
                 letterSpacing: "0.08em",
                 textTransform: "uppercase",
@@ -131,7 +143,7 @@ export function ResultView({
           }}
         >
           <div>
-            <span style={{ color: "#888C8E", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+            <span style={{ color: "#989C9E", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em" }}>
               Graph Family:{" "}
             </span>
             <span style={{ color: "#D19E4A", fontWeight: 700, fontSize: 13, fontFamily: "'Georgia', serif" }}>
@@ -140,7 +152,7 @@ export function ResultView({
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             {result.topology.graph_family.is_tree && (
-              <span style={{ background: "#6B807530", color: "#6B8075", border: "1px solid #6B8075", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700 }}>
+              <span style={{ background: "#8FA69830", color: "#8FA698", border: "1px solid #8FA698", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700 }}>
                 TREE
               </span>
             )}
@@ -150,7 +162,7 @@ export function ResultView({
               </span>
             )}
             {result.topology.graph_family.is_eulerian && (
-              <span style={{ background: "#C0564030", color: "#C05640", border: "1px solid #C05640", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700 }}>
+              <span style={{ background: "#E2806A30", color: "#E2806A", border: "1px solid #E2806A", borderRadius: 4, padding: "2px 8px", fontSize: 10, fontWeight: 700 }}>
                 EULERIAN
               </span>
             )}
@@ -185,7 +197,7 @@ export function ResultView({
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
           <span
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 10,
               fontWeight: 600,
               letterSpacing: "0.08em",
@@ -216,7 +228,7 @@ export function ResultView({
             }}
           />
         </div>
-        <div style={{ color: "#888C8E", fontSize: 10, marginTop: 6 }}>
+        <div style={{ color: "#989C9E", fontSize: 10, marginTop: 6 }}>
           2|E| / (|V|(|V|−1)) — 0 = empty, 1 = complete graph
         </div>
       </div>
@@ -241,20 +253,20 @@ export function ResultView({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ color: "#888C8E", fontSize: 10, letterSpacing: "0.08em", fontWeight: 700, textTransform: "uppercase" }}>
+            <span style={{ color: "#989C9E", fontSize: 10, letterSpacing: "0.08em", fontWeight: 700, textTransform: "uppercase" }}>
               Topological Invariants Ledger
             </span>
             {(result._cacheStatus || result._latencyMs !== undefined) && (
               <span
                 style={{
-                  background: result._cacheStatus === "HIT" ? "#6B807530" : "#2C313380",
-                  border: `1px solid ${result._cacheStatus === "HIT" ? "#6B8075" : "#2C3133"}`,
+                  background: result._cacheStatus === "HIT" ? "#8FA69830" : "#2C313380",
+                  border: `1px solid ${result._cacheStatus === "HIT" ? "#8FA698" : "#2C3133"}`,
                   borderRadius: 4,
                   padding: "2px 7px",
                   fontSize: 9,
                   fontFamily: "'Courier New', monospace",
                   fontWeight: 700,
-                  color: result._cacheStatus === "HIT" ? "#6B8075" : "#888C8E",
+                  color: result._cacheStatus === "HIT" ? "#8FA698" : "#989C9E",
                 }}
                 title="Response served from sub-millisecond calculation cache"
               >
@@ -276,7 +288,7 @@ export function ResultView({
               setTimeout(() => setCopiedLatex(false), 2000);
             }}
             style={{
-              background: copiedLatex ? "#6B8075" : "#2C313380",
+              background: copiedLatex ? "#8FA698" : "#2C313380",
               border: "1px solid #2C3133",
               borderRadius: 5,
               color: copiedLatex ? "#141617" : "#E6E4DF",
@@ -299,7 +311,7 @@ export function ResultView({
                   key={h}
                   style={{
                     padding: "10px 14px",
-                    color: "#888C8E",
+                    color: "#989C9E",
                     fontWeight: 600,
                     fontSize: 10,
                     letterSpacing: "0.08em",
@@ -353,7 +365,7 @@ export function ResultView({
                     {String(row.value)}
                   </span>
                 </td>
-                <td style={{ padding: "11px 14px", color: "#888C8E", fontSize: 11, lineHeight: 1.5 }}>
+                <td style={{ padding: "11px 14px", color: "#989C9E", fontSize: 11, lineHeight: 1.5 }}>
                   {row.desc}
                 </td>
               </tr>
@@ -382,7 +394,7 @@ export function ResultView({
         >
           <div
             style={{
-              color: "#888C8E",
+              color: "#989C9E",
               fontSize: 9,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
@@ -392,6 +404,8 @@ export function ResultView({
           </div>
           {/* View Mode Toggle — premium segmented control */}
           <div
+            role="group"
+            aria-label="View mode"
             id="view-mode-toggle"
             style={{
               display: "flex",
@@ -412,16 +426,18 @@ export function ResultView({
                 <button
                   key={mode}
                   id={`view-toggle-${mode}`}
+                  type="button"
+                  aria-pressed={isActive}
                   onClick={() => setViewMode(mode)}
                   style={{
                     background: isActive
                       ? mode === "saliency"
-                        ? "#C05640"
-                        : "#6B8075"
+                        ? "#E2806A"
+                        : "#8FA698"
                       : "transparent",
                     border: "none",
                     borderRadius: 6,
-                    color: isActive ? "#E6E4DF" : "#888C8E",
+                    color: isActive ? "#141617" : "#989C9E",
                     cursor: "pointer",
                     fontSize: 10,
                     fontWeight: isActive ? 700 : 400,
@@ -436,7 +452,7 @@ export function ResultView({
                   }}
                   onMouseLeave={(e) => {
                     if (!isActive)
-                      (e.currentTarget as HTMLButtonElement).style.color = "#888C8E";
+                      (e.currentTarget as HTMLButtonElement).style.color = "#989C9E";
                   }}
                 >
                   {labels[mode]}
@@ -450,8 +466,8 @@ export function ResultView({
           {viewMode === "spectral" ? (
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
               {[
-                { color: "#C05640", label: "Partition A  (Fiedler > 0)" },
-                { color: "#6B8075", label: "Partition B  (Fiedler < 0)" },
+                { color: "#E2806A", label: "Partition A  (Fiedler > 0)" },
+                { color: "#8FA698", label: "Partition B  (Fiedler < 0)" },
                 { color: "#D19E4A", label: "Bridge / Isolated" },
               ].map(({ color, label }) => (
                 <span
@@ -461,7 +477,7 @@ export function ResultView({
                     alignItems: "center",
                     gap: 5,
                     fontSize: 9,
-                    color: "#888C8E",
+                    color: "#989C9E",
                     letterSpacing: "0.04em",
                   }}
                 >
@@ -482,9 +498,9 @@ export function ResultView({
           ) : (
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
               {[
-                { color: "#C05640", label: "High Saliency  (> 0.6)" },
+                { color: "#E2806A", label: "High Saliency  (> 0.6)" },
                 { color: "#D19E4A", label: "Moderate  (0.3–0.6)" },
-                { color: "#888C8E", label: "Low  (< 0.3)" },
+                { color: "#989C9E", label: "Low  (< 0.3)" },
               ].map(({ color, label }) => (
                 <span
                   key={label}
@@ -493,7 +509,7 @@ export function ResultView({
                     alignItems: "center",
                     gap: 5,
                     fontSize: 9,
-                    color: "#888C8E",
+                    color: "#989C9E",
                     letterSpacing: "0.04em",
                   }}
                 >
@@ -510,8 +526,13 @@ export function ResultView({
                   {label}
                 </span>
               ))}
-              <span style={{ fontSize: 9, color: "#888C8E", marginLeft: 4 }}>
-                · node size ∝ saliency score
+              <span
+                style={{ fontSize: 9, color: "#989C9E", marginLeft: 4 }}
+                title={playgroundSaliency ? undefined : result.topology?.saliency_method || undefined}
+              >
+                {playgroundSaliency
+                  ? "· node size ∝ gradient saliency from the GNN playground (untrained model)"
+                  : `· node size ∝ two-step random-walk in-flow${result.topology?.saliency_note ? ` — ${result.topology.saliency_note}` : ""}`}
               </span>
             </div>
           )}
@@ -521,7 +542,7 @@ export function ResultView({
           edges={result.edges}
           deletedEdges={deletedEdges}
           fiedlerVector={result.topology?.fiedler_vector}
-          saliencyScores={result.topology?.saliency_scores}
+          saliencyScores={playgroundSaliency ?? result.topology?.saliency_scores}
           viewMode={viewMode}
           height={380}
           onEdgeRemove={onEdgeRemove}
@@ -542,7 +563,7 @@ export function ResultView({
           >
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 9,
                 fontWeight: 600,
                 letterSpacing: "0.1em",
@@ -563,7 +584,7 @@ export function ResultView({
             >
               {result.topology.algebraic_connectivity.toFixed(4)}
             </div>
-            <div style={{ color: "#888C8E", fontSize: 10, lineHeight: 1.6 }}>
+            <div style={{ color: "#989C9E", fontSize: 10, lineHeight: 1.6 }}>
               λ₂ = 0 → disconnected graph
               <br />
               λ₂ ↑ → more robust connectivity
@@ -581,7 +602,7 @@ export function ResultView({
           >
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 9,
                 fontWeight: 600,
                 letterSpacing: "0.1em",
@@ -596,9 +617,9 @@ export function ResultView({
                 <span
                   key={i}
                   style={{
-                    background: i === 0 ? "#6B807520" : i === 1 ? "#D19E4A20" : "#2C3133",
-                    border: `1px solid ${i === 0 ? "#6B8075" : i === 1 ? "#D19E4A" : "#2C3133"}`,
-                    color: i === 0 ? "#6B8075" : i === 1 ? "#D19E4A" : "#E6E4DF",
+                    background: i === 0 ? "#8FA69820" : i === 1 ? "#D19E4A20" : "#2C3133",
+                    border: `1px solid ${i === 0 ? "#8FA698" : i === 1 ? "#D19E4A" : "#2C3133"}`,
+                    color: i === 0 ? "#8FA698" : i === 1 ? "#D19E4A" : "#E6E4DF",
                     borderRadius: 5,
                     padding: "3px 10px",
                     fontFamily: "'Courier New', monospace",
@@ -610,8 +631,8 @@ export function ResultView({
                 </span>
               ))}
             </div>
-            <div style={{ color: "#888C8E", fontSize: 10, lineHeight: 1.6 }}>
-              <span style={{ color: "#6B8075" }}>λ₁ = 0</span> always ·{" "}
+            <div style={{ color: "#989C9E", fontSize: 10, lineHeight: 1.6 }}>
+              <span style={{ color: "#8FA698" }}>λ₁ = 0</span> always ·{" "}
               <span style={{ color: "#D19E4A" }}>λ₂</span> = Fiedler value
             </div>
           </div>
@@ -627,7 +648,7 @@ export function ResultView({
           >
             <div
               style={{
-                color: "#888C8E",
+                color: "#989C9E",
                 fontSize: 9,
                 fontWeight: 600,
                 letterSpacing: "0.1em",
@@ -646,27 +667,30 @@ export function ResultView({
                 lineHeight: 1.5,
               }}
             >
-              <span style={{ color: "#888C8E" }}>(β₀, β₁, β₂) =</span>{" "}
+              <span style={{ color: "#989C9E" }}>(β₀, β₁, β₂) =</span>{" "}
               <span style={{ color: "#D19E4A", fontWeight: 700, fontSize: 18 }}>
-                ({result.topology.betti_numbers[0] ?? 0},{" "}
-                {result.topology.betti_numbers[1] ?? 0},{" "}
-                {result.topology.betti_numbers[2] ?? 0})
+                ({bettiText(0)}, {bettiText(1)}, {bettiText(2)})
               </span>
             </div>
+            {homologyNote && (
+              <p role="note" style={{ color: "#989C9E", fontSize: 10, lineHeight: 1.5, margin: "0 0 8px" }}>
+                {homologyNote}
+              </p>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               {[
-                { label: "β₀", desc: "Components", val: result.topology.betti_numbers[0] ?? 0, color: "#6B8075" },
+                { label: "β₀", desc: "Components", val: bettiText(0), color: homologyKnown ? "#8FA698" : unknownColor },
                 {
                   label: "β₁",
                   desc: "1D Holes",
-                  val: result.topology.betti_numbers[1] ?? 0,
-                  color: result.topology.betti_numbers[1] ? "#C05640" : "#888C8E",
+                  val: bettiText(1),
+                  color: homologyKnown && beta1 ? "#E2806A" : unknownColor,
                 },
                 {
                   label: "β₂",
                   desc: "2D Voids",
-                  val: result.topology.betti_numbers[2] ?? 0,
-                  color: result.topology.betti_numbers[2] ? "#D19E4A" : "#888C8E",
+                  val: bettiText(2),
+                  color: homologyKnown && beta2 ? "#D19E4A" : unknownColor,
                 },
               ].map(({ label, desc, val, color }) => (
                 <div key={label} style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -681,7 +705,7 @@ export function ResultView({
                   >
                     {label}
                   </span>
-                  <span style={{ color: "#888C8E", fontSize: 10 }}>{desc}</span>
+                  <span style={{ color: "#989C9E", fontSize: 10 }}>{desc}</span>
                   <span
                     style={{
                       marginLeft: "auto",
@@ -733,7 +757,7 @@ export function ResultView({
               >
                 Cheeger Conductance Bounds & Spectral Gap
               </div>
-              <div style={{ color: "#888C8E", fontSize: 11, marginTop: 2 }}>
+              <div style={{ color: "#989C9E", fontSize: 11, marginTop: 2 }}>
                 Cheeger Inequality: ν₁ / 2 ≤ h(G) ≤ √(2ν₁)
               </div>
             </div>
@@ -745,7 +769,7 @@ export function ResultView({
                   padding: "4px 10px",
                   fontSize: 11,
                   fontFamily: "'Courier New', monospace",
-                  color: "#6B8075",
+                  color: "#8FA698",
                   fontWeight: 700,
                 }}
               >
@@ -758,7 +782,7 @@ export function ResultView({
                   padding: "4px 10px",
                   fontSize: 11,
                   fontFamily: "'Courier New', monospace",
-                  color: "#C05640",
+                  color: "#E2806A",
                   fontWeight: 700,
                 }}
               >
@@ -787,7 +811,7 @@ export function ResultView({
         >
           <div
             style={{
-              color: "#6B8075",
+              color: "#8FA698",
               fontSize: 10,
               fontWeight: 700,
               letterSpacing: "0.1em",
@@ -798,23 +822,23 @@ export function ResultView({
             Simplicial Complex: 2-Simplices & Non-Bounding Cycle Generators
           </div>
           <div style={{ display: "flex", gap: 16, marginBottom: 12 }}>
-            <div style={{ fontSize: 12, color: "#888C8E" }}>
+            <div style={{ fontSize: 12, color: "#989C9E" }}>
               Filled 2-Simplices (Triangles):{" "}
               <span style={{ color: "#E6E4DF", fontWeight: 700 }}>
                 {result.topology.triangles?.length ?? 0}
               </span>
             </div>
-            <div style={{ fontSize: 12, color: "#888C8E" }}>
-              H₁ Homology Rank (Holes):{" "}
-              <span style={{ color: "#C05640", fontWeight: 700 }}>
-                {result.topology.betti_numbers[1] ?? 0}
+            <div style={{ fontSize: 12, color: "#989C9E" }}>
+              H₁ over the integers:{" "}
+              <span data-testid="h1-group" style={{ color: "#E2806A", fontWeight: 700 }}>
+                {homologyKnown ? group(1) : "—"}
               </span>
             </div>
           </div>
 
           {result.topology.h1_generators && result.topology.h1_generators.length > 0 ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ fontSize: 11, color: "#888C8E", marginBottom: 4 }}>
+              <div style={{ fontSize: 11, color: "#989C9E", marginBottom: 4 }}>
                 Independent Non-Bounding 1-Cycle Generators (ker D₁ / im D₂):
               </div>
               {result.topology.h1_generators.map((gen, idx) => (
@@ -833,28 +857,30 @@ export function ResultView({
                     gap: 8,
                   }}
                 >
-                  <span style={{ color: "#888C8E" }}>Generator #{idx + 1}:</span>
+                  <span style={{ color: "#989C9E" }}>Generator #{idx + 1}:</span>
                   <span>[{gen.join(" → ")} → {gen[0]}]</span>
                 </div>
               ))}
             </div>
           ) : (
-            <div style={{ fontSize: 11, color: "#888C8E", fontStyle: "italic" }}>
-              All 1-cycles boundary-fill completely into 2-simplices (no non-bounding 1-holes).
+            <div style={{ fontSize: 11, color: "#989C9E", fontStyle: "italic" }}>
+              {!homologyKnown || beta1 > 0
+                ? "The cycle generators were not computed."
+                : result.topology.torsion?.[1]?.length
+                  ? "Every cycle is filled by triangles, but some only after going round more than once: that is the torsion."
+                  : "Every 1-cycle is filled by triangles: there is no hole."}
             </div>
           )}
         </div>
       )}
 
+      <CertificatesPanel key={JSON.stringify(result.edges)} nodes={result.nodes} edges={result.edges} />
+
       {/* ── GNN Message Passing & Architecture Playground ── */}
       <GNNPlayground
         nodes={result.nodes}
         edges={result.edges}
-        onSaliencyUpdate={(newSaliency) => {
-          if (result.topology) {
-            result.topology.saliency_scores = newSaliency;
-          }
-        }}
+        onSaliencyUpdate={(scores) => setGnnSaliency({ result, scores })}
       />
 
       {/* ── Mathematical Frontiers (Ihara Zeta & Ollivier-Ricci Curvature) ── */}

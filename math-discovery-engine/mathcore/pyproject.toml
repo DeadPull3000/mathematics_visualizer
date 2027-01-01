@@ -1,0 +1,80 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mathcore"
+version = "0.1.0"
+description = "The mathematics behind the Visual Mathematical Discovery Engine, as a library: graph spectra and homology, isomorphism, knots, surfaces, varieties, persistence. No web framework, no I/O."
+requires-python = ">=3.13"
+license = "MIT"
+dependencies = [
+    "networkx>=3.4.2",
+    "numpy>=2.1.3",
+    "scipy>=1.18",
+    "sympy>=1.14",
+    "scikit-image>=0.26",
+    "scikit-learn>=1.9",
+    "ripser>=0.6.15",
+    "threadpoolctl>=3.6",
+]
+
+[project.optional-dependencies]
+# Only mathcore.gnn needs PyTorch; everything else works without it.
+gnn = ["torch>=2.13"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "pytest-cov>=7",
+    "hypothesis>=6.100",
+    "import-linter>=2.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mathcore"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config"]
+
+[tool.coverage.run]
+source = ["mathcore"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+
+# `lint-imports` (run from this directory) enforces these.
+[tool.importlinter]
+root_packages = ["mathcore"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "mathcore never imports the web layer"
+type = "forbidden"
+source_modules = ["mathcore"]
+forbidden_modules = ["mde", "fastapi", "starlette", "pydantic", "pydantic_settings", "uvicorn", "httpx"]
+
+[[tool.importlinter.contracts]]
+name = "Only mathcore.gnn imports torch, which is the optional 'gnn' extra"
+type = "forbidden"
+source_modules = [
+    "mathcore.provenance",
+    "mathcore.limits",
+    "mathcore.expressions",
+    "mathcore.timeouts",
+    "mathcore.graph",
+    "mathcore.frontiers",
+    "mathcore.knot",
+    "mathcore.manifold",
+    "mathcore.variety",
+    "mathcore.circuit",
+    "mathcore.tda",
+    "mathcore.oracle",
+    "mathcore.smith",
+    "mathcore.export",
+]
+forbidden_modules = ["torch"]

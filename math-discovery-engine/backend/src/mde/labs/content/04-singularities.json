@@ -1,0 +1,84 @@
+{
+  "id": "singularities",
+  "order": 4,
+  "title": "Smooth or singular?",
+  "category": "Algebraic geometry",
+  "description": "A surface F = 0 is singular where F and its whole gradient vanish at once. A Gröbner basis finds every such point.",
+  "steps": [
+    {
+      "id": "sphere",
+      "title": "The sphere",
+      "theory": "The gradient of the sphere’s equation is (2x, 2y, 2z), which vanishes only at the origin.",
+      "task": "Compute the unit sphere and look at its Gröbner basis.",
+      "domain": "variety",
+      "request": {
+        "formula": "x**2 + y**2 + z**2 - 1"
+      },
+      "question": "How many singular points does it have?",
+      "answer": {
+        "kind": "number",
+        "value": 0,
+        "tolerance": 0,
+        "computed_by": {
+          "domain": "variety",
+          "request": {
+            "formula": "x**2 + y**2 + z**2 - 1"
+          },
+          "path": "exact_singularities.#"
+        }
+      },
+      "hint": "Is the origin on the sphere?",
+      "explanation": "None. The basis is just 1, so F and its gradient have no common zero anywhere, not even at complex points."
+    },
+    {
+      "id": "cone",
+      "title": "The double cone",
+      "theory": "At a singular point the surface has no single tangent plane.",
+      "task": "Compute the double cone x² + y² = z².",
+      "domain": "variety",
+      "request": {
+        "formula": "x**2 + y**2 - z**2"
+      },
+      "question": "How many singular points does it have?",
+      "answer": {
+        "kind": "number",
+        "value": 1,
+        "tolerance": 0,
+        "computed_by": {
+          "domain": "variety",
+          "request": {
+            "formula": "x**2 + y**2 - z**2"
+          },
+          "path": "exact_singularities.#"
+        }
+      },
+      "hint": "Look for the point where the two halves meet.",
+      "explanation": "One: the origin, where the two halves meet."
+    },
+    {
+      "id": "cayley",
+      "title": "Cayley’s cubic",
+      "theory": "A cubic surface with finitely many singular points has at most four.",
+      "task": "Compute x² + y² + z² + 2xyz = 1.",
+      "domain": "variety",
+      "request": {
+        "formula": "x**2 + y**2 + z**2 + 2*x*y*z - 1"
+      },
+      "question": "How many singular points does it have?",
+      "answer": {
+        "kind": "number",
+        "value": 4,
+        "tolerance": 0,
+        "computed_by": {
+          "domain": "variety",
+          "request": {
+            "formula": "x**2 + y**2 + z**2 + 2*x*y*z - 1"
+          },
+          "path": "exact_singularities.#"
+        }
+      },
+      "hint": "Count the points listed as exact singularities.",
+      "explanation": "Four, the most a cubic can have. They are the corners of a tetrahedron."
+    }
+  ]
+}

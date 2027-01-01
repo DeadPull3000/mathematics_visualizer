@@ -1,0 +1,218 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workspace:
+    name: Python workspace · lint, types, backend tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.1"
+          enable-cache: true
+          cache-dependency-glob: math-discovery-engine/uv.lock
+
+      - name: Install the locked workspace (backend, mathcore, every dev group)
+        run: uv sync --locked
+
+      - name: Ruff
+        run: uv run ruff check --output-format=github
+
+      - name: Mypy
+        run: uv run mypy
+
+      # The web app's TypeScript types are generated from this document (frontend job), so it must
+      # match the code that serves it.
+      - name: OpenAPI schema is current
+        working-directory: math-discovery-engine/backend
+        run: |
+          uv run --no-sync python -m mde.openapi ../frontend/lib/generated/openapi.json
+          git diff --exit-code -- ../frontend/lib/generated/openapi.json \
+            || { echo "::error::The API changed. Run: cd backend && uv run python -m mde.openapi ../frontend/lib/generated/openapi.json, then cd ../frontend && npm run generate:api"; exit 1; }
+
+      # From backend/, so that pytest and coverage read backend/pyproject.toml, which holds the minimum.
+      - name: Backend tests with coverage (minimum in backend/pyproject.toml)
+        working-directory: math-discovery-engine/backend
+        run: uv run --no-sync pytest --cov --cov-report=term
+
+  mathcore:
+    name: mathcore · standalone install, tests, import contracts
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.1"
+          enable-cache: true
+          cache-dependency-glob: math-discovery-engine/uv.lock
+          # This job installs only part of the workspace: keep its cache apart from the workspace job's.
+          cache-suffix: mathcore
+
+      # mathcore with its gnn extra and dev group, and no backend: no FastAPI, no pydantic.
+      # Later steps use `uv run --no-sync`. A plain `uv run` syncs first, and from math-discovery-engine/
+      # it would install the whole workspace, so the checks below would prove nothing.
+      - name: Install mathcore on its own
+        run: uv sync --locked --package mathcore --extra gnn
+
+      - name: Check that the web layer is not installed
+        run: |
+          uv run --no-sync python -I - <<'EOF'
+          import importlib.util
+          import sys
+
+          found = [name for name in ("fastapi", "pydantic", "mde") if importlib.util.find_spec(name) is not None]
+          if found:
+              sys.exit(f"Importable next to mathcore: {', '.join(found)}. mathcore must not need the web layer.")
+          print("fastapi, pydantic and mde are not importable.")
+          EOF
+
+      # From mathcore/, so that pytest and coverage read mathcore/pyproject.toml, which holds the minimum.
+      - name: Tests with coverage (minimum in mathcore/pyproject.toml)
+        working-directory: math-discovery-engine/mathcore
+        env:
+          HYPOTHESIS_PROFILE: ci
+        run: uv run --no-sync pytest --cov --cov-report=term
+
+      - name: Import contracts (in mathcore/pyproject.toml)
+        working-directory: math-discovery-engine/mathcore
+        run: uv run --no-sync lint-imports
+
+  frontend:
+    name: Frontend · types, lint, unit tests, audit, build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine/frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: math-discovery-engine/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: math-discovery-engine/frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Generated API types match the OpenAPI schema
+        run: npm run check:api
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and component tests (Vitest)
+        run: npm test
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: End-to-end · every domain in a browser, axe checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine/frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.1"
+          enable-cache: true
+          cache-dependency-glob: math-discovery-engine/uv.lock
+
+      # Only what the server needs (no dev groups): Playwright starts it with `uv run --no-sync`.
+      - name: Install the backend
+        working-directory: math-discovery-engine
+        run: uv sync --locked --no-dev --package math-discovery-engine
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: math-discovery-engine/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: math-discovery-engine/frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build
+        run: npm run build
+
+      - name: Playwright (starts the backend and the standalone web server)
+        run: npm run test:e2e
+
+      - name: Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            math-discovery-engine/frontend/playwright-report
+            math-discovery-engine/frontend/test-results
+          retention-days: 7
+
+  docker:
+    name: Docker · build and smoke test
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: math-discovery-engine
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start the stack and wait for the backend health check
+        run: docker compose up --detach --wait --wait-timeout 180
+
+      - name: Smoke test
+        run: |
+          curl --fail --silent --show-error http://localhost:8000/health
+          curl --fail --silent --show-error --output /dev/null http://localhost:3000/
+          curl --fail --silent --show-error --output /dev/null http://localhost:8000/api/v1/domains
+          curl --fail --silent --show-error -X POST http://localhost:8000/api/v1/domains/graph \
+            -H 'Content-Type: application/json' \
+            -d '{"input_type": "formula", "raw_data": "C_5"}' --output /dev/null
+          # The pre-v1 path still answers.
+          curl --fail --silent --show-error -X POST http://localhost:8000/api/process-object \
+            -H 'Content-Type: application/json' \
+            -d '{"input_type": "formula", "raw_data": "C_5"}' --output /dev/null
+
+      - name: Container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes
