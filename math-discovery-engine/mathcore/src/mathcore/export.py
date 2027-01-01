@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 
 import networkx as nx
@@ -122,12 +123,43 @@ print("Independence number (dimension): " | toString dim I)
 _LATEX = {
     "\\": r"\textbackslash{}", "{": r"\{", "}": r"\}", "$": r"\$", "&": r"\&", "#": r"\#", "%": r"\%", "_": r"\_",
     "^": r"\textasciicircum{}", "~": r"\textasciitilde{}",
+    "ß": r"\ss{}", "æ": r"\ae{}", "Æ": r"\AE{}", "œ": r"\oe{}", "Œ": r"\OE{}", "ø": r"\o{}", "Ø": r"\O{}",
+    "ł": r"\l{}", "Ł": r"\L{}", "ı": r"\i{}",
+}
+_GREEK = dict(zip(
+    "αβγδεζηθικλμνξπρστυφχψωςΓΔΘΛΞΠΣΥΦΨΩ",
+    "alpha beta gamma delta varepsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau upsilon varphi chi "
+    "psi omega varsigma Gamma Delta Theta Lambda Xi Pi Sigma Upsilon Phi Psi Omega".split(),
+    strict=True,
+))
+#: LaTeX's accent commands, by the code point of Unicode's combining mark.
+_ACCENTS = {
+    "0300": "`", "0301": "'", "0302": "^", "0303": "~", "0304": "=", "0306": "u", "0307": ".", "0308": '"', "030A": "r",
+    "030B": "H", "030C": "v", "0323": "d", "0327": "c",
 }
 
 
+def _latex_character(c: str) -> str:
+    """One character in ASCII, because pdflatex stops at any character its fonts do not have."""
+    if c in _LATEX:
+        return _LATEX[c]
+    if c.isascii():
+        return c
+    if c in _GREEK:
+        return f"$\\{_GREEK[c]}$"
+    match unicodedata.decomposition(c).split():
+        case ["<sub>", code]:
+            return f"\\textsubscript{{{_latex_character(chr(int(code, 16)))}}}"
+        case ["<super>", code]:
+            return f"\\textsuperscript{{{_latex_character(chr(int(code, 16)))}}}"
+        case [letter, mark] if mark in _ACCENTS and unicodedata.name(c).startswith("LATIN"):
+            return f"\\{_ACCENTS[mark]}{{{_latex_character(chr(int(letter, 16)))}}}"
+    return f"U+{ord(c):04X}"
+
+
 def _latex(label: object) -> str:
-    printable = "".join(c if c.isprintable() else " " for c in str(label))
-    return "".join(_LATEX.get(c, c) for c in printable)
+    printable = "".join(c if c.isprintable() else " " for c in unicodedata.normalize("NFC", str(label)))
+    return "".join(map(_latex_character, printable))
 
 
 def _positions(G: nx.Graph) -> Mapping:
@@ -170,7 +202,10 @@ def _surface(formula: str, parameter_t: float) -> sp.Expr:
         expr = to_sympy(parse_expression(formula, VARIABLES))
     except ExpressionError as exc:
         raise ValueError(str(exc)) from None
-    return expr.subs(sp.Symbol("t"), sp.Rational(repr(float(parameter_t))))
+    F = expr.subs(sp.Symbol("t"), sp.Rational(repr(float(parameter_t))))
+    if not sp.expand(F).free_symbols:
+        raise ValueError("The formula does not depend on x, y or z, so it does not define a surface.")
+    return F
 
 
 def _rational_polynomial(F: sp.Expr) -> str | None:

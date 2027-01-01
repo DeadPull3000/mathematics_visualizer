@@ -906,13 +906,16 @@ Done on `feat/phase-7-capabilities`. All ten items are built; item 9 is not on P
 - **7.6 Certificates** (`mathcore/graph/certificates.py`, the `certificates` domain). A witness for each of seven yes or no questions, planarity included. A separate checker verifies each one.
   - Found on the way: cutting a vertex's only edge also deleted the vertex, which changed β₀. It now stays, isolated.
 - **7.7 Exports** (`mathcore/export.py`, `POST /api/v1/export`). Python, SageMath, Macaulay2 and TikZ, for the domains that declare them.
+  - Found by running them: one Greek letter in a vertex label stopped `pdflatex` completely. Labels are now written in plain LaTeX commands; a character LaTeX has no command for appears as its code, such as U+4E2D.
+  - A formula that does not depend on x, y or z is refused, as it is in the app.
 - **7.8 Guided labs** (`backend/src/mde/labs/`). Five labs with 13 steps, stored as JSON. The server checks the answers and does not send them with the lab. They replace the old curriculum dialog, whose text mixed up λ₁ and λ₂.
 - **7.9 Notebook client** (`client/`). Standard library only: compute, run jobs, export, and make or open share links. **Different from the plan:** it is installed from the repository. Publishing to PyPI is the owner's decision, and it needs an account and a name.
 - **7.10 Plugins** (`backend/src/mde/domains/external.py`). An installed package adds a domain through the `mde.domains` entry point. A broken plugin is logged and left out. There is no sandbox. `examples/mde-partitions` is a working example.
-- **Checks:** 873 mathcore, 397 backend and 135 frontend unit tests, and 38 browser tests in Edge with axe. The exported Python scripts are run by the tests.
+- **Checks:** 884 mathcore, 397 backend and 135 frontend unit tests, and 38 browser tests in Edge with axe. The exported Python scripts are run by the tests.
   - **Docker:** both images build from a clean checkout, pass CI's smoke test, and pass the same 38 browser tests.
-  - **Linux:** every step of CI's Python and frontend jobs passes in Linux containers, with coverage of 96% (mathcore) and 92% (backend).
-  - **Not checked:** SageMath, Macaulay2 and TikZ exports were never run, because none of those programs is installed here. Tests only read the files back and compare them with the input.
+  - **Linux:** every step of CI's Python, frontend and browser jobs passes in Linux containers, the last in Playwright's Chromium on four CPUs. Coverage is 96% (mathcore) and 92% (backend).
+  - **Exports:** sample files run in Macaulay2 1.21 and compile in pdflatex. The test suite does not do this; it reads the files back and compares them with the input.
+  - **Not checked:** the SageMath exports have not been run. The functions they call were looked up in the source of SageMath 9.5 and 11.0.
 
 ---
 

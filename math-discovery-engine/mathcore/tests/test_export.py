@@ -74,6 +74,17 @@ def test_the_tikz_picture_draws_every_vertex_and_edge_once(graph):
     assert picture == export.graph_to_tikz(graph)
 
 
+def test_tikz_writes_any_label_in_ascii():
+    """pdflatex stops at a character its fonts lack, and then makes no picture at all."""
+    labels = {
+        "α₁": r"$\alpha$\textsubscript{1}", "Ω": r"$\Omega$", "x²": r"x\textsuperscript{2}", "é": r"\'{e}", "e\u0301t": r"\'{e}t",
+        "ế": r"\'{\^{e}}", "Łódź": r"\L{}\'{o}d\'{z}", "中": "U+4E2D", "ά": "U+03AC", "ℝ": "U+211D", "a\tb": "a b",
+    }
+    picture = export.graph_to_tikz(nx.complete_graph(list(labels)))
+    assert picture.isascii()
+    assert re.findall(r"\) \{(.*)\};", picture) == list(labels.values())
+
+
 def test_limits():
     with pytest.raises(ValueError, match="100 vertices"):
         export.graph_to_tikz(nx.path_graph(101))
@@ -82,7 +93,7 @@ def test_limits():
     assert "\n-- betti res I" in export.graph_to_macaulay2(nx.path_graph(13))
 
 
-POLYNOMIALS = ["x**2 + y**2 - z**2", "x", "7", "0.1*x*y*z - x**3/3 + t", "(x + y)**3 - z", "x - x"]
+POLYNOMIALS = ["x**2 + y**2 - z**2", "x", "0.1*x*y*z - x**3/3 + t", "(x + y)**3 - z"]
 
 
 @pytest.mark.parametrize("formula", POLYNOMIALS)
@@ -94,6 +105,13 @@ def test_sage_and_macaulay2_get_the_same_polynomial(formula):
     ):
         text = re.search(pattern, script, re.MULTILINE)[1]
         assert sp.expand(to_sympy(parse_expression(text.replace("^", "**"), ("x", "y", "z"))) - F) == 0
+
+
+@pytest.mark.parametrize("formula", ["7", "x - x", "(x + y)**2 - x**2 - 2*x*y - y**2", "t + sin(1)"])
+@pytest.mark.parametrize("write", [export.variety_to_python, export.variety_to_sage, export.variety_to_macaulay2])
+def test_a_constant_formula_is_not_a_surface(write, formula):
+    with pytest.raises(ValueError, match="does not define a surface"):
+        write(formula)
 
 
 def test_the_python_script_decides_smoothness():
