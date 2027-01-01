@@ -906,13 +906,13 @@ Done on `feat/phase-7-capabilities`. All ten items are built; item 9 is not on P
 - **7.6 Certificates** (`mathcore/graph/certificates.py`, the `certificates` domain). A witness for each of seven yes or no questions, planarity included. A separate checker verifies each one.
   - Found on the way: cutting a vertex's only edge also deleted the vertex, which changed β₀. It now stays, isolated.
 - **7.7 Exports** (`mathcore/export.py`, `POST /api/v1/export`). Python, SageMath, Macaulay2 and TikZ, for the domains that declare them.
-- **7.8 Guided labs** (`backend/src/mde/labs/`). Five labs with 14 steps, stored as JSON. The server checks the answers and does not send them with the lab. They replace the old curriculum dialog, whose text mixed up λ₁ and λ₂.
+- **7.8 Guided labs** (`backend/src/mde/labs/`). Five labs with 13 steps, stored as JSON. The server checks the answers and does not send them with the lab. They replace the old curriculum dialog, whose text mixed up λ₁ and λ₂.
 - **7.9 Notebook client** (`client/`). Standard library only: compute, run jobs, export, and make or open share links. **Different from the plan:** it is installed from the repository. Publishing to PyPI is the owner's decision, and it needs an account and a name.
 - **7.10 Plugins** (`backend/src/mde/domains/external.py`). An installed package adds a domain through the `mde.domains` entry point. A broken plugin is logged and left out. There is no sandbox. `examples/mde-partitions` is a working example.
-- **Checks:** 873 mathcore, 397 backend and 135 frontend unit tests, and 38 browser tests in Edge with axe. The exported Python scripts are run by the tests. Not checked:
-  - SageMath, Macaulay2 and TikZ exports were never run, because none of those programs is installed here. Tests only read the files back and compare them with the input.
-  - The Docker images have not been built since Phase 4.
-  - CI has never run, because nothing has been pushed.
+- **Checks:** 873 mathcore, 397 backend and 135 frontend unit tests, and 38 browser tests in Edge with axe. The exported Python scripts are run by the tests.
+  - **Docker:** both images build from a clean checkout, pass CI's smoke test, and pass the same 38 browser tests.
+  - **Linux:** every step of CI's Python and frontend jobs passes in Linux containers, with coverage of 96% (mathcore) and 92% (backend).
+  - **Not checked:** SageMath, Macaulay2 and TikZ exports were never run, because none of those programs is installed here. Tests only read the files back and compare them with the input.
 
 ---
 
